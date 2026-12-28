@@ -3,9 +3,9 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from smly.constants import Roles
+from smly_apps.access.permission_registry import Perm
 from smly_apps.common.pagination import get_all_serializer
-from smly_apps.common.permissions import has_role
+from smly_apps.common.permissions import by_method, has_permission
 from smly_apps.common.serializer_validations import SerializerValidations
 from smly_apps.common.swagger import SwaggerPage, envelope, page_of
 from smly_apps.organizations.serializers.request.organization import (
@@ -16,7 +16,8 @@ from smly_apps.organizations.serializers.response.schema import OrganizationData
 from smly_apps.organizations.views.organization import OrganizationView
 
 TAGS = ["super-admin"]
-IsRwpAdmin = has_role(Roles.rwp_super_admin)
+CanView = has_permission(Perm.organization_view)
+CanViewOrManage = by_method(GET=CanView, PATCH=has_permission(Perm.organization_manage))
 ListSerializer = get_all_serializer("OrganizationListSerializer", sort_fields={"name": "name"})
 OrganizationResponse = envelope("Organization", OrganizationData())
 SettingsResponse = envelope("OrganizationSettings", SettingsData())
@@ -40,7 +41,7 @@ class OrganizationController:
         tags=TAGS,
     )
     @api_view(["GET"])
-    @permission_classes([IsRwpAdmin])
+    @permission_classes([CanView])
     @SerializerValidations(serializer=ListSerializer).validate
     def get_all(request: Request) -> Response:
         return OrganizationView().get_all_extract(request.params, request.scope)
@@ -50,7 +51,7 @@ class OrganizationController:
         methods=["PATCH"], request=UpdateOrganizationSerializer, responses=OrganizationResponse, tags=TAGS
     )
     @api_view(["GET", "PATCH"])
-    @permission_classes([IsRwpAdmin])
+    @permission_classes([CanViewOrManage])
     def detail(request: Request, organization_id: int) -> Response:
         if request.method == "PATCH":
             return _update(request, organization_id=organization_id)
@@ -59,7 +60,7 @@ class OrganizationController:
     @extend_schema(methods=["GET"], responses=SettingsResponse, tags=TAGS)
     @extend_schema(methods=["PATCH"], request=UpdateSettingsSerializer, responses=SettingsResponse, tags=TAGS)
     @api_view(["GET", "PATCH"])
-    @permission_classes([IsRwpAdmin])
+    @permission_classes([CanViewOrManage])
     def settings(request: Request) -> Response:
         if request.method == "PATCH":
             return _update_settings(request)

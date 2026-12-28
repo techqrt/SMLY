@@ -41,6 +41,9 @@ Changes approved 2026-12-28 with M01:
 | 023 | Built in M02 | Settings resolve as defaults, then organization, then society; keys are declared in code | Organization settings act as society defaults |
 | 024 | Accepted | Society admins edit only address and contacts; settings are timezone and currency | User, 2026-12-28 |
 
+| 025 | Accepted | Only RWP manages roles; RWP may edit the society admin's permissions; custom roles are shared by all societies | User, 2026-12-28 |
+| 026 | Built in M03 | Custom roles are society level only; the super admin holds every permission implicitly | No escalation, no lockout |
+
 ## Open questions (with the module that needs the answer)
 1. M08: one Razorpay account per society, or one RWP account that settles to societies?
 2. M01/M14: SMS, WhatsApp and email providers?

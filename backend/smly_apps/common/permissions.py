@@ -38,6 +38,11 @@ def has_role(*roles: str) -> type[BasePermission]:
     return _scoped_permission(lambda scope: scope.restrict_to_roles(roles))
 
 
+def has_permission(*permissions: str) -> type[BasePermission]:
+    """Allows users whose roles grant any of the permissions, limited to where they are granted."""
+    return _scoped_permission(lambda scope: scope.restrict_to_permissions(permissions))
+
+
 IsMember = _scoped_permission(lambda scope: scope)
 """Any active membership, whatever the role."""
 

@@ -13,7 +13,9 @@ class Constants:
     otp_invalid = "Invalid or expired code"
     otp_wait = "Please wait before asking for another code"
     otp_hourly_limit = "Too many codes requested, try again later"
-    admin_exists = "This person is already an admin of the society"
+    role_already_held = "This person already holds this role in the society"
+    role_in_use = "This role is still assigned to someone"
+    role_built_in = "Built-in roles cannot be changed this way"
     page_num_exceeded = "The given page number is greater than maximum available limit"
 
 

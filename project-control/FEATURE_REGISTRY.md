@@ -6,7 +6,7 @@ Status: Not started · Planned · In progress · Verified
 | M00 | P0 | Foundation | Project skeleton, common layer, tenancy base, audit writer, storage, Celery, `/health/` (`docs/M00_PLAN.md`) | — | Verified 2026-12-28 (54 tests); real Redis and Celery worker not tried |
 | M01 | P0 | `auth/` | User, login, OTP, JWT refresh, password recovery, sessions, profile (`docs/M01_PLAN.md`) | M00 | Verified 2026-12-28 (86 tests total); production OTP sender missing |
 | M02 | P0 | `super-admin/`, `societies/` | Organization, societies, settings, society admins (`docs/M02_PLAN.md`) | M01 | Verified 2026-12-28 (114 tests total) |
-| M03 | P0 | Roles & permissions (`system/roles`, `permissions`) | Data-driven RBAC, memberships, `GET auth/permissions/` (moved from M01) | M02 | Not started |
+| M03 | P0 | Roles & permissions (`system/roles`, `permissions`) | Data-driven RBAC, memberships, `GET auth/permissions/` (moved from M01) (`docs/M03_PLAN.md`) | M02 | Verified 2026-12-28 (129 tests total) |
 | M04 | P0 | `units/` | Building, wing, floor, flat, occupancy, bulk import | M03 | Not started |
 | M05 | P0 | `users/` | Residents, family access, staff, invitations | M04 | Not started |
 | M06 | P0 | `finance/` core | Funds, ledger, fund transfers | M05 | Not started |

@@ -1,8 +1,22 @@
 # Implementation Status
 
-**Active module:** none · M00–M02 done · **Next:** M03 plan (awaiting the user)
+**Active module:** none · M00–M03 done · **Next:** M04 plan (awaiting the user)
 
 ## Log
+### 2026-12-28 — M03 Roles and permissions built and committed
+- `smly_apps/access`: registry, urls, controllers, views, serializers, dataclasses,
+  migrations 0004 (permissions, role_permissions, role fields) and 0005 (seed).
+- APIs: `system/permissions/`, `system/roles/` (+detail, `{id}/permissions/`),
+  `auth/permissions/`. `super-admin/admins/` takes `role_id`, returns `roleId`/`role`, and
+  lists custom-role assignments too.
+- M02 endpoints now check permission codes; M02 tests unchanged.
+- Results: 129 tests and schema validation pass on PostgreSQL 16.2.
+- Next: plan M04 (units) when the user asks.
+### 2026-12-28 — Commit and M03 plan
+- Committed M00–M02 on `main` (`5b0a03c`); added `origin`; not pushed. The remote repository
+  is public and these docs describe PMS security flaws: decide visibility before pushing.
+- Wrote `docs/M03_PLAN.md`. No code.
+- Next: user approves and answers its three questions.
 ### 2026-12-28 — M02 Organization, societies, admins built
 - `smly_apps/organizations`: urls, controllers, views, serializers, dataclasses,
   `settings_registry.py`, migration 0002 (address, contacts, `settings`).

@@ -3,9 +3,9 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from smly.constants import Roles
+from smly_apps.access.permission_registry import Perm
 from smly_apps.common.pagination import get_all_serializer
-from smly_apps.common.permissions import IsMember, by_method, has_role
+from smly_apps.common.permissions import IsMember, by_method, has_permission
 from smly_apps.common.serializer_validations import SerializerValidations
 from smly_apps.common.swagger import SwaggerPage, envelope, page_of
 from smly_apps.organizations.serializers.request.organization import UpdateSettingsSerializer
@@ -14,8 +14,11 @@ from smly_apps.organizations.serializers.response.schema import SettingsData, So
 from smly_apps.organizations.views.society import SocietyView
 
 TAGS = ["societies"]
-IsRwpAdmin = has_role(Roles.rwp_super_admin)
-IsManager = has_role(Roles.rwp_super_admin, Roles.society_admin)
+CanCreate = has_permission(Perm.society_create)
+CanManage = has_permission(Perm.society_manage)
+CanDeactivate = has_permission(Perm.society_deactivate)
+CanEdit = has_permission(Perm.society_manage, Perm.society_update_contact)
+CanManageSettings = has_permission(Perm.society_settings_manage)
 SORT_FIELDS = {"name": "name", "code": "code", "createdAt": "created_at"}
 FILTER_FIELDS = {"city": "city", "state": "state", "isActive": "is_active__exact"}
 ListSerializer = get_all_serializer("SocietyListSerializer", sort_fields=SORT_FIELDS, filter_fields=FILTER_FIELDS)
@@ -85,20 +88,20 @@ class SocietyController:
     @_list_schema("societies_list")
     @CreateSchema
     @api_view(["GET", "POST"])
-    @permission_classes([by_method(GET=IsMember, POST=IsRwpAdmin)])
+    @permission_classes([by_method(GET=IsMember, POST=CanCreate)])
     def collection(request: Request) -> Response:
         return _collection(request)
 
     @_detail_schema
     @api_view(["GET", "PATCH", "DELETE"])
-    @permission_classes([by_method(GET=IsMember, PATCH=IsManager, DELETE=IsRwpAdmin)])
+    @permission_classes([by_method(GET=IsMember, PATCH=CanEdit, DELETE=CanDeactivate)])
     def detail(request: Request, society_id: int) -> Response:
         return _detail(request, society_id)
 
     @extend_schema(methods=["GET"], responses=SettingsResponse, tags=TAGS)
     @extend_schema(methods=["PATCH"], request=UpdateSettingsSerializer, responses=SettingsResponse, tags=TAGS)
     @api_view(["GET", "PATCH"])
-    @permission_classes([IsManager])
+    @permission_classes([CanManageSettings])
     def settings(request: Request, society_id: int) -> Response:
         if request.method == "PATCH":
             return _update_settings(request, society_id=society_id)
@@ -111,12 +114,12 @@ class SuperAdminSocietyController:
     @_list_schema("super_admin_societies_list")
     @CreateSchema
     @api_view(["GET", "POST"])
-    @permission_classes([IsRwpAdmin])
+    @permission_classes([by_method(GET=CanManage, POST=CanCreate)])
     def collection(request: Request) -> Response:
         return _collection(request)
 
     @_detail_schema
     @api_view(["GET", "PATCH", "DELETE"])
-    @permission_classes([IsRwpAdmin])
+    @permission_classes([by_method(GET=CanManage, PATCH=CanManage, DELETE=CanDeactivate)])
     def detail(request: Request, society_id: int) -> Response:
         return _detail(request, society_id)

@@ -1,5 +1,5 @@
 from django.db import transaction
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 from django.http import Http404
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
@@ -26,6 +26,8 @@ ADMIN_COLUMNS = {
     "user__email": "email",
     "society_id": "societyId",
     "society__name": "societyName",
+    "role_id": "roleId",
+    "role__code": "role",
     "is_active": "isActive",
     "created_at": "createdAt",
 }
@@ -54,8 +56,9 @@ class AdminView:
             raise Http404
         self._require_active_society(society)
         with transaction.atomic():
+            role = self._assignable_role(params.role_id, society.organization_id)
             user = self._find_or_create_user(params)
-            membership = self._assign(user, society, actor)
+            membership = self._assign(user, society, role, actor)
         return success_response(self.data_create, self._data(scope, membership.pk), status.HTTP_201_CREATED)
 
     def status_extract(self, is_active: bool, scope: TenantScope, actor, admin_id: int) -> Response:
@@ -66,6 +69,7 @@ class AdminView:
             if is_active:
                 self._require_active_society(membership.society)
                 self._require_active_user(membership.user)
+                self._assignable_role(membership.role_id, membership.organization_id)
             action = "society_admin_reactivated" if is_active else "society_admin_removed"
             apply_changes(
                 membership, {"is_active": is_active}, actor, action,
@@ -77,8 +81,10 @@ class AdminView:
 
     @staticmethod
     def _admins(scope: TenantScope) -> QuerySet:
+        # The built-in society admin role and every custom role.
         return Membership.objects.filter(
-            role__code=Roles.society_admin, organization_id__in=scope.organization_ids
+            Q(role__code=Roles.society_admin) | Q(role__organization__isnull=False),
+            organization_id__in=scope.organization_ids,
         )
 
     def _data(self, scope: TenantScope, admin_id: int) -> dict:
@@ -97,11 +103,21 @@ class AdminView:
         return user
 
     @staticmethod
-    def _assign(user: User, society: Society, actor) -> Membership:
-        role = Role.objects.get(code=Roles.society_admin)
+    def _assignable_role(role_id: int | None, organization_id: int) -> Role:
+        """Locks the role, so it cannot be deactivated while it is being given out."""
+        allowed = Role.objects.select_for_update().filter(
+            Q(code=Roles.society_admin) | Q(organization_id=organization_id), is_active=True
+        )
+        role = allowed.filter(pk=role_id).first() if role_id else allowed.filter(code=Roles.society_admin).first()
+        if role is None:
+            raise ValidationError({"role_id": "This role cannot be assigned"})
+        return role
+
+    @staticmethod
+    def _assign(user: User, society: Society, role: Role, actor) -> Membership:
         existing = Membership.objects.filter(user=user, society=society, role=role).order_by("-is_active", "-pk").first()
         if existing and existing.is_active:
-            raise Conflict(Constants.admin_exists)
+            raise Conflict(Constants.role_already_held)
         membership = existing or Membership(
             user=user, organization_id=society.organization_id, society=society, role=role
         )
@@ -113,7 +129,7 @@ class AdminView:
             actor=actor,
             organization_id=society.organization_id,
             society_id=society.pk,
-            new_values={"user_id": user.pk},
+            new_values={"user_id": user.pk, "role": role.code},
         )
         return membership
 

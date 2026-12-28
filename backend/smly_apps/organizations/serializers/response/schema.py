@@ -32,6 +32,8 @@ class AdminData(serializers.Serializer):
     email = serializers.CharField(allow_null=True)
     societyId = serializers.IntegerField()
     societyName = serializers.CharField()
+    roleId = serializers.IntegerField()
+    role = serializers.CharField()
     isActive = serializers.BooleanField()
     createdAt = serializers.DateTimeField()
 

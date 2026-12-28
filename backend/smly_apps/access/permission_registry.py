@@ -1,0 +1,32 @@
+"""Every permission the code checks. A module adds its codes here and seeds them in a migration."""
+
+ORGANIZATION = "organization"
+SOCIETY = "society"
+
+
+class Perm:
+    organization_view = "organization.view"
+    organization_manage = "organization.manage"
+    society_create = "society.create"
+    society_manage = "society.manage"
+    society_deactivate = "society.deactivate"
+    society_update_contact = "society.update_contact"
+    society_settings_manage = "society_settings.manage"
+    admin_manage = "admin.manage"
+    role_view = "role.view"
+    role_manage = "role.manage"
+
+
+# code: (name, module, level)
+PERMISSIONS = {
+    Perm.organization_view: ("View the organization", "organization", ORGANIZATION),
+    Perm.organization_manage: ("Manage the organization and its settings", "organization", ORGANIZATION),
+    Perm.society_create: ("Create societies", "society", ORGANIZATION),
+    Perm.society_manage: ("Manage every society", "society", ORGANIZATION),
+    Perm.society_deactivate: ("Deactivate societies", "society", ORGANIZATION),
+    Perm.society_update_contact: ("Edit society address and contacts", "society", SOCIETY),
+    Perm.society_settings_manage: ("View and change society settings", "society", SOCIETY),
+    Perm.admin_manage: ("Appoint and remove society admins", "access", ORGANIZATION),
+    Perm.role_view: ("View roles and permissions", "access", ORGANIZATION),
+    Perm.role_manage: ("Create roles and set their permissions", "access", ORGANIZATION),
+}

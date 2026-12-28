@@ -26,6 +26,10 @@ Open: real OTP sender (send through Celery), real Redis, proxy count at hosting.
 Passed: plan approved, role and isolation matrix, allowlists, audit, schema, 114 tests.
 Open: no live-server smoke test for M02; new admins need a real OTP sender.
 
+## M03 record (2026-12-28)
+Passed: plan approved, role matrix, escalation and isolation tests, M02 tests unchanged,
+audit, schema, 129 tests. Open: no live-server smoke test.
+
 ## Before production
 - [ ] `DEBUG` off; hosts and CORS restricted; secrets from environment
 - [ ] HTTPS; rate limits on login, OTP and webhooks

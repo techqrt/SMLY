@@ -3,9 +3,9 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from smly.constants import Roles
+from smly_apps.access.permission_registry import Perm
 from smly_apps.common.pagination import get_all_serializer
-from smly_apps.common.permissions import has_role
+from smly_apps.common.permissions import has_permission
 from smly_apps.common.serializer_validations import SerializerValidations
 from smly_apps.common.swagger import SwaggerPage, envelope, page_of
 from smly_apps.organizations.serializers.request.admin import AdminStatusSerializer, CreateAdminSerializer
@@ -13,9 +13,9 @@ from smly_apps.organizations.serializers.response.schema import AdminData
 from smly_apps.organizations.views.admin import AdminView
 
 TAGS = ["super-admin"]
-IsRwpAdmin = has_role(Roles.rwp_super_admin)
+CanManageAdmins = has_permission(Perm.admin_manage)
 SORT_FIELDS = {"name": "user__name", "societyName": "society__name", "createdAt": "created_at"}
-FILTER_FIELDS = {"societyId": "society_id__exact", "isActive": "is_active__exact"}
+FILTER_FIELDS = {"societyId": "society_id__exact", "roleId": "role_id__exact", "isActive": "is_active__exact"}
 ListSerializer = get_all_serializer("AdminListSerializer", sort_fields=SORT_FIELDS, filter_fields=FILTER_FIELDS)
 AdminResponse = envelope("Admin", AdminData())
 
@@ -48,7 +48,7 @@ class AdminController:
         responses=SwaggerPage.response(response=AdminResponse, status_code=201), tags=TAGS,
     )
     @api_view(["GET", "POST"])
-    @permission_classes([IsRwpAdmin])
+    @permission_classes([CanManageAdmins])
     def collection(request: Request) -> Response:
         return _create(request) if request.method == "POST" else _get_all(request)
 
@@ -56,7 +56,7 @@ class AdminController:
     @extend_schema(methods=["PATCH"], request=AdminStatusSerializer, responses=AdminResponse, tags=TAGS)
     @extend_schema(methods=["DELETE"], responses=envelope("AdminMessage"), tags=TAGS)
     @api_view(["GET", "PATCH", "DELETE"])
-    @permission_classes([IsRwpAdmin])
+    @permission_classes([CanManageAdmins])
     def detail(request: Request, admin_id: int) -> Response:
         if request.method == "PATCH":
             return _set_status(request, admin_id=admin_id)

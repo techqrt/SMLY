@@ -1,7 +1,9 @@
 from django.db import transaction
 from rest_framework.response import Response
 
-from smly_apps.access.models import Membership
+from smly.constants import Roles
+from smly_apps.access.models import Membership, RolePermission
+from smly_apps.access.permission_registry import PERMISSIONS
 from smly_apps.accounts.dataclasses.request.auth import UpdateProfileRequest
 from smly_apps.accounts.models import User
 from smly_apps.audit.writer import record_audit
@@ -25,6 +27,27 @@ def membership_data(user: User) -> list:
     return map_rows(list(Membership.in_force(user).values(*MEMBERSHIP_COLUMNS)), MEMBERSHIP_COLUMNS)
 
 
+def permission_data(user: User) -> list:
+    """What the user may do, one entry per society (and one for the organization)."""
+    memberships = list(
+        Membership.in_force(user).values("organization_id", "society_id", "role_id", "role__code")
+    )
+    granted: dict = {}
+    for role_id, code in RolePermission.objects.filter(
+        role_id__in=[row["role_id"] for row in memberships]
+    ).values_list("role_id", "permission__code"):
+        granted.setdefault(role_id, set()).add(code)
+
+    places: dict = {}
+    for row in memberships:
+        codes = places.setdefault((row["organization_id"], row["society_id"]), set())
+        codes.update(PERMISSIONS if row["role__code"] == Roles.rwp_super_admin else granted.get(row["role_id"], ()))
+    return [
+        {"organizationId": organization_id, "societyId": society_id, "permissions": sorted(codes)}
+        for (organization_id, society_id), codes in places.items()
+    ]
+
+
 class ProfileView:
     data_get = "Data fetched successfully"
     data_update = "Profile updated successfully"
@@ -34,6 +57,9 @@ class ProfileView:
 
     def roles_extract(self, user: User) -> Response:
         return success_response(self.data_get, membership_data(user))
+
+    def permissions_extract(self, user: User) -> Response:
+        return success_response(self.data_get, permission_data(user))
 
     def update_extract(self, params: UpdateProfileRequest, user: User) -> Response:
         with transaction.atomic():

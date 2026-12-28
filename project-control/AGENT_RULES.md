@@ -57,4 +57,11 @@ Binding rules: `MASTER_PROMPT.md` sections 3 and 6–9. This file collects what 
   deactivated societies stay visible (`visible_societies`).
 - Audit edits with `apply_changes`, which records only what differed.
 - RWP is the only organization; `create_rwp_admin` refuses a second one.
+
+### 2026-12-28 — M03
+- New endpoints gate on `has_permission(Perm.x)`, not role names.
+- A new permission goes in `permission_registry.py` and in a data migration with its default
+  grants; a test compares the registry with the table.
+- Commit messages carry no `Co-Authored-By: Claude` line (user, 2026-12-28).
+- A role change is read per request; do not cache permissions without invalidation.
 (add dated entries: what happened → rule)

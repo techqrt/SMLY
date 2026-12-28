@@ -16,12 +16,41 @@ class Role(ActiveModel):
     name = models.CharField(max_length=100)
     level = models.CharField(max_length=20, choices=Level.choices)
     is_system = models.BooleanField(default=False)
+    description = models.CharField(max_length=300, blank=True, default="")
+    # Empty for built-in roles.
+    organization = models.ForeignKey(
+        "organizations.Organization", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    permissions = models.ManyToManyField("Permission", through="RolePermission", related_name="+")
 
     class Meta:
         db_table = "roles"
 
     def __str__(self) -> str:
         return self.code
+
+
+class Permission(models.Model):
+    code = models.CharField(max_length=80, unique=True)
+    name = models.CharField(max_length=150)
+    module = models.CharField(max_length=50)
+    level = models.CharField(max_length=20, choices=Role.Level.choices)
+
+    class Meta:
+        db_table = "permissions"
+        ordering = ["code"]
+
+    def __str__(self) -> str:
+        return self.code
+
+
+class RolePermission(models.Model):
+    role = models.ForeignKey(Role, on_delete=models.CASCADE, related_name="+")
+    permission = models.ForeignKey(Permission, on_delete=models.CASCADE, related_name="+")
+
+    class Meta:
+        db_table = "role_permissions"
+        constraints = [models.UniqueConstraint(fields=["role", "permission"], name="role_permissions_unique")]
 
 
 class Membership(ActiveModel):
@@ -57,6 +86,8 @@ class Membership(ActiveModel):
             raise ValidationError("Organization roles take no society; society roles require one")
         if self.society_id and self.society.organization_id != self.organization_id:
             raise ValidationError("The society does not belong to the organization")
+        if self.role.organization_id and self.role.organization_id != self.organization_id:
+            raise ValidationError("The role does not belong to the organization")
 
     @staticmethod
     def in_force(user) -> models.QuerySet:
@@ -69,11 +100,18 @@ class Membership(ActiveModel):
 
     @staticmethod
     def get_grants(user) -> list[tuple]:
-        """Returns (role code, organization id, society ids) for every membership in force."""
+        """Returns (role code, organization id, society ids, permission codes) per membership in force."""
         if not user.is_active:
             return []
-        rows = list(Membership.in_force(user).values_list("role__code", "organization_id", "society_id"))
-        organization_ids = [organization_id for _, organization_id, society_id in rows if society_id is None]
+        rows = list(
+            Membership.in_force(user).values_list("role__code", "organization_id", "society_id", "role_id")
+        )
+        permissions: dict = {}
+        for role_id, code in RolePermission.objects.filter(role_id__in=[row[3] for row in rows]).values_list(
+            "role_id", "permission__code"
+        ):
+            permissions.setdefault(role_id, set()).add(code)
+        organization_ids = [organization_id for _, organization_id, society_id, _ in rows if society_id is None]
         societies: dict = {}
         if organization_ids:
             for society_id, organization_id in Society.objects.filter(
@@ -81,6 +119,11 @@ class Membership(ActiveModel):
             ).values_list("id", "organization_id"):
                 societies.setdefault(organization_id, set()).add(society_id)
         return [
-            (role, organization_id, frozenset({society_id} if society_id else societies.get(organization_id, ())))
-            for role, organization_id, society_id in rows
+            (
+                role,
+                organization_id,
+                frozenset({society_id} if society_id else societies.get(organization_id, ())),
+                frozenset(permissions.get(role_id, ())),
+            )
+            for role, organization_id, society_id, role_id in rows
         ]

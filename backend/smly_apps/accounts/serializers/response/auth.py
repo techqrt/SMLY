@@ -32,6 +32,12 @@ class MembershipData(serializers.Serializer):
     societyName = serializers.CharField(allow_null=True)
 
 
+class PermissionData(serializers.Serializer):
+    organizationId = serializers.IntegerField()
+    societyId = serializers.IntegerField(allow_null=True)
+    permissions = serializers.ListField(child=serializers.CharField())
+
+
 class ProfileData(UserData):
     memberships = MembershipData(many=True)
 

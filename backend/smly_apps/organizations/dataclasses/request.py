@@ -18,6 +18,7 @@ class CreateAdminRequest:
     society_id: int
     name: str
     identifier: str
+    role_id: int | None = None
 
 
 @dataclass

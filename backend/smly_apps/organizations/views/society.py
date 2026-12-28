@@ -6,6 +6,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 from smly.constants import Constants, Roles
+from smly_apps.access.permission_registry import Perm
 from smly_apps.audit.writer import record_audit
 from smly_apps.common.mapper import map_rows
 from smly_apps.common.pagination import GetAll, apply_list_params, paginate
@@ -28,8 +29,8 @@ SOCIETY_COLUMNS = {
     "is_active": "isActive",
     "created_at": "createdAt",
 }
-# What a society admin may change. Everything else is the RWP admin's.
-SOCIETY_ADMIN_FIELDS = frozenset({"address", "city", "state", "pincode", "contact_phone", "contact_email"})
+# What `society.update_contact` allows. Everything else needs `society.manage`.
+CONTACT_FIELDS = frozenset({"address", "city", "state", "pincode", "contact_phone", "contact_email"})
 
 
 def rwp_organization_ids(scope: TenantScope) -> set:
@@ -73,8 +74,8 @@ class SocietyView:
     def update_extract(self, changes: dict, scope: TenantScope, actor, society_id: int) -> Response:
         with transaction.atomic():
             society = self._find(scope, society_id, lock=True)
-            is_rwp = society.organization_id in rwp_organization_ids(scope)
-            if not is_rwp and set(changes) - SOCIETY_ADMIN_FIELDS:
+            manages = society.organization_id in scope.organization_ids_allowing(Perm.society_manage)
+            if not manages and set(changes) - CONTACT_FIELDS:
                 raise PermissionDenied(Constants.forbidden)
             apply_changes(society, changes, actor, "society_updated", **self._audit_scope(society))
         return success_response(self.data_update, self._data(society))

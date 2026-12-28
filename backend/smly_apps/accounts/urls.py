@@ -17,6 +17,7 @@ urlpatterns = [
     path("profile/", ProfileController.get),
     path("profile/update/", ProfileController.update),
     path("roles/", ProfileController.roles),
+    path("permissions/", ProfileController.permissions),
     path("sessions/", SessionController.get_all),
     path("sessions/<uuid:session_id>/", SessionController.revoke),
 ]
