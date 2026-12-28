@@ -1,0 +1,36 @@
+# Release Checklist
+
+## Per module
+- [ ] Plan approved
+- [ ] Endpoints match the spec (path, verb, envelope, status codes, pagination)
+- [ ] Every endpoint: authentication + permission check, denied-role test
+- [ ] Every endpoint and task: cross-society access test
+- [ ] No endpoint without an explicit permission class (automated test)
+- [ ] Sort/filter allowlisted
+- [ ] Money paths: atomic, locked, ledgered, idempotent, retry tested
+- [ ] Sensitive actions audited; no secrets in responses or logs
+- [ ] Uploads validated and private
+- [ ] Tests pass on PostgreSQL; `check`, `makemigrations --check`, schema generation clean
+- [ ] Memory files updated
+
+## M00 record (2026-12-28)
+Passed: plan approved, permission and isolation tests, allowlists, audit, `check`,
+`makemigrations --check`, schema, 54 tests on PostgreSQL 16.2.
+Open: real Redis and Celery worker; Docker file not run; HSTS subdomains/preload warnings.
+
+## M01 record (2026-12-28)
+Passed: plan approved, 86 tests (incl. locking), schema, live register/verify/refresh/reuse.
+Open: real OTP sender (send through Celery), real Redis, proxy count at hosting.
+
+## M02 record (2026-12-28)
+Passed: plan approved, role and isolation matrix, allowlists, audit, schema, 114 tests.
+Open: no live-server smoke test for M02; new admins need a real OTP sender.
+
+## Before production
+- [ ] `DEBUG` off; hosts and CORS restricted; secrets from environment
+- [ ] HTTPS; rate limits on login, OTP and webhooks
+- [ ] WebSocket authentication and group isolation tested
+- [ ] Celery Beat schedules verified (billing, penalties, reminders)
+- [ ] Backup taken and restored successfully
+- [ ] Health check, error monitoring and logging in place
+- [ ] Razorpay live keys and webhook secret configured and tested

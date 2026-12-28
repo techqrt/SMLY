@@ -1,0 +1,34 @@
+# Feature Registry
+Status: Not started · Planned · In progress · Verified
+
+| ID | Pri | Module (spec base path) | Scope | Depends on | Status |
+|---|---|---|---|---|---|
+| M00 | P0 | Foundation | Project skeleton, common layer, tenancy base, audit writer, storage, Celery, `/health/` (`docs/M00_PLAN.md`) | — | Verified 2026-12-28 (54 tests); real Redis and Celery worker not tried |
+| M01 | P0 | `auth/` | User, login, OTP, JWT refresh, password recovery, sessions, profile (`docs/M01_PLAN.md`) | M00 | Verified 2026-12-28 (86 tests total); production OTP sender missing |
+| M02 | P0 | `super-admin/`, `societies/` | Organization, societies, settings, society admins (`docs/M02_PLAN.md`) | M01 | Verified 2026-12-28 (114 tests total) |
+| M03 | P0 | Roles & permissions (`system/roles`, `permissions`) | Data-driven RBAC, memberships, `GET auth/permissions/` (moved from M01) | M02 | Not started |
+| M04 | P0 | `units/` | Building, wing, floor, flat, occupancy, bulk import | M03 | Not started |
+| M05 | P0 | `users/` | Residents, family access, staff, invitations | M04 | Not started |
+| M06 | P0 | `finance/` core | Funds, ledger, fund transfers | M05 | Not started |
+| M07 | P0 | `maintenance/` | Categories, plans, bills, monthly generation, penalties, adjustments | M06 | Not started |
+| M08 | P0 | `payments/` | Razorpay, webhooks, receipts, refunds, reconciliation | M07 | Not started |
+| M09 | P0 | `finance/` rest | Income, expenses and approval, dashboard, statements | M08 | Not started |
+| M10 | P0 | `security/` | Guards, gates, shifts, attendance, incidents, handover | M05 | Not started |
+| M11 | P0 | `visitors/`, `gate-operations/` | Visitors, approvals, pre-approval codes, OCR (optional), deliveries, vehicles, material; minimal push + WebSocket | M10 | Not started |
+| M12 | P1 | `service-providers/` | Categories, providers, services, reviews, invoices, marketplace browse and book (no platform payment, ADR 018) | M09 | Not started |
+| M13 | P1 | `complaints/`, `work-orders/` | Lifecycle, assignment, approval, expenses, feedback | M12 | Not started |
+| M14 | P1 | `notifications/` | Preferences, templates, broadcast, SMS, WhatsApp, email | M11 | Not started |
+| M15 | P1 | `community/` | Announcements, notices, events, polls | M14 | Not started |
+| M16 | P1 | `documents/` | Categories, upload, authorized download | M05 | Not started |
+| M17 | P2 | `amenities/`, `parking/` | Booking, slots, allocations, resident vehicles | M08 | Not started |
+| M18 | P2 | `assets/` | Assets, maintenance history, inventory | M05 | Not started |
+| M19 | P2 | `reports/` | Dashboards, analytics, PDF/Excel/CSV | all above | Not started |
+| M20 | P2 | `system/` | Audit-log APIs, settings, backup status, backup/restore drill | M00 | Not started |
+
+WebSockets (`ws/notifications|visitors|visitor-approvals|guard-activity|dashboard|complaints/`)
+ship with the module that produces their events.
+
+## In the context/spec features but with no endpoints (needs a decision)
+Meeting management · Emergency contacts · Frequent visitors · Society directory ·
+Resident service booking · Domestic/society staff entry and attendance · Emergency alert
+(beyond `broadcast/`) · Provider login onboarding · Marketplace listing and booking (approved, ADR 015; endpoints to be designed with M12)

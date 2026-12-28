@@ -1,0 +1,21 @@
+from django.conf import settings
+from django.contrib import admin
+from django.urls import include, path
+from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
+
+from smly_apps.common.health import HealthController
+
+urlpatterns = [
+    path("health/", HealthController.get, name="health"),
+    path("api/v1/auth/", include("smly_apps.accounts.urls")),
+    path("api/v1/super-admin/", include("smly_apps.organizations.urls.super_admin")),
+    path("api/v1/societies/", include("smly_apps.organizations.urls.societies")),
+    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
+    path("api/schema/swagger-ui/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
+]
+
+if settings.ADMIN_ENABLED:
+    urlpatterns.append(path("admin/", admin.site.urls))
+
+handler404 = "smly_apps.common.exceptions.not_found_handler"
+handler500 = "smly_apps.common.exceptions.server_error_handler"

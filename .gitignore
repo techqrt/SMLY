@@ -1,0 +1,12 @@
+PMS_extracted/
+.DS_Store
+.vscode/
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+!.env.example
+*.log
+backend/.pgdata/
+backend/private_media/

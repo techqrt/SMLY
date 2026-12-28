@@ -1,0 +1,781 @@
+Product Concept: 
+A centralized, multi-tenant Society Management Platform designed to digitize, automate and simplify residential society operations, financial management, security, communication and resident services.
+The platform consists of four interconnected applications:
+	•	RWP Super Admin Application: Enables the central management organization to oversee multiple residential societies, manage society administrators, monitor financial performance and track operational activities across all societies.
+	•	Society Admin Application: Enables individual society administrators to manage residents, flats, monthly maintenance collections, expenses, society funds, complaints, maintenance projects, service providers, announcements and security operations.
+	•	Customer / Resident Application: Enables flat owners and tenants to manage maintenance payments, view financial records, receive visitor notifications, approve guest entries, raise complaints, book services, access society announcements and interact with society management.
+	•	Security Guard Application: Enables security personnel to manage visitor registrations, guest verification, entry and exit records, delivery tracking, vehicle entries and security incidents through manual forms or photographic documentation.
+	•	Service Provider Application: Handle by service provider for any maintenance assigned to any of them marketplace of services provider within the society admin or customer.
+Core Product Vision: Create a centralized digital ecosystem connecting society management organizations, individual residential societies, residents and security personnel through a unified platform with real-time information sharing, transparent financial operations, automated workflows and secure access control.
+Business Model: A scalable multi-society SaaS platform where RWP can manage multiple societies through a centralized administration system, with independent society-level operations, configurable features and isolated data for each society.
+Technology Foundation: Django REST Framework, PostgreSQL, JWT Authentication, Redis, Celery, WebSockets, Firebase Cloud Messaging and cloud-based media storage.
+
+
+Application
+User Role
+Primary Responsibility
+RWP Super Admin
+Main Admin
+Manage multiple societies, society admins, finances, configurations and overall operations.
+Society Admin
+Society Management
+Manage individual society operations, residents, maintenance, expenses, visitors, guards and service providers.
+Customer App
+Flat Owner / Tenant
+View maintenance bills, payments, society updates, visitor logs, complaints and services.
+Guard App
+Security Guard
+Manage visitor entries, exits, guest verification, delivery entries and security logs.
+Service App
+Freelancer/Service Provider
+Handle by service provider for any maintenance assigned to any of them marketplace of services provider within the society admin or customer.
+Core architecture: Multi-tenant SaaS architecture where one RWP Super Admin manages multiple societies, each having isolated data, independent admins and society-specific configurations.
+
+A. Multi-Society & User Management
+Feature
+Use case / Functionality (One-liner)
+Society Management
+Create, update, activate, deactivate and manage multiple societies under one RWP account.
+Society Admin Management
+Assign independent administrators to individual societies with configurable permissions.
+Flat/Unit Management
+Create buildings, wings, floors and flat units with unique unit identifiers.
+Resident Management
+Register owners, tenants, family members and associate them with flat units.
+Role-Based Access
+Implement role-based access control for Super Admin, Society Admin, Customer and Guard.
+Multiple Occupants
+Allow multiple family members to access the same flat with different permissions.
+Staff Management
+Manage guards, housekeeping staff, maintenance workers and other society employees.
+Account Management
+Handle invitations, account activation, suspension, password reset and account deletion.
+B. Maintenance & Financial Management
+Feature
+Use case / Functionality (One-liner)
+Maintenance Generation
+Generate monthly maintenance bills automatically for each flat based on configurable charges.
+Maintenance Collection
+Track maintenance payments, pending dues, partial payments and outstanding balances.
+Payment Gateway
+Integrate Razorpay or another payment gateway for online maintenance collection.
+Payment History
+Allow residents to view their complete maintenance payment history and receipts.
+Monthly Revenue
+Calculate total monthly maintenance collection across all flats and societies.
+Expense Management
+Record and categorize expenses against maintenance collections and other society funds.
+Expense Tracking
+Track where, when, why and how much society money was spent.
+Financial Dashboard
+Display total collections, expenses, outstanding dues, available balance and net funds.
+Fund Management
+Maintain separate financial ledgers for maintenance, reserve funds and special contributions.
+Late Payment Penalty
+Automatically calculate configurable late fees for overdue maintenance bills.
+Financial Reports
+Generate monthly, quarterly and yearly income, expense and collection reports.
+Invoice & Receipt
+Generate downloadable invoices and payment receipts for residents.
+Reconciliation
+Match payment gateway transactions with internal maintenance records.
+Refund Management
+Process and track refunds, adjustments and payment reversals.
+C. Society Work & Complaint Management
+Feature
+Use case / Functionality (One-liner)
+Work Requests
+Allow admins and residents to raise requests for repairs and improvements in common areas.
+Maintenance Projects
+Track society projects such as painting, plumbing, electrical work and infrastructure repairs.
+Complaint Management
+Allow residents to submit complaints with descriptions, photos and supporting documents.
+Complaint Assignment
+Assign complaints to administrators, internal staff or external service providers.
+Work Status Tracking
+Track requests through Pending, Assigned, In Progress, Completed and Rejected statuses.
+Work Approval
+Require admin approval for expenses and projects exceeding configurable budgets.
+Work History
+Maintain a historical record of all completed and ongoing society maintenance activities.
+Feedback & Rating
+Allow residents to rate completed maintenance work and service quality.
+D. Dynamic Service Provider Management
+Feature
+Use case / Functionality (One-liner)
+Service Categories
+Dynamically create categories such as plumbing, electrical, carpentry, cleaning and painting.
+Provider Management
+Add, update, activate and deactivate external service providers from the admin application.
+Provider Profiles
+Maintain provider contact information, business details, service areas and pricing.
+Provider Assignment
+Assign service providers to society complaints and maintenance projects.
+Service Tracking
+Track provider assignments, work progress, completion and payment status.
+Provider Ratings
+Maintain service provider ratings and feedback from residents and admins.
+Provider Payments
+Track provider invoices, service charges and payments made by the society.
+Dynamic Configuration
+Allow administrators to introduce new service categories without modifying backend code.
+E. Visitor & Guest Management
+Feature
+Use case / Functionality (One-liner)
+Visitor Registration
+Allow guards to register visitors against a specific flat unit.
+Visitor Photo
+Capture and upload visitor photographs during entry registration.
+Manual Entry
+Allow guards to manually enter visitor name, mobile number, purpose and other details.
+OCR Integration
+Extract visitor information from uploaded ID documents or images using OCR.
+Resident Notification
+Send real-time visitor arrival notifications to the associated flat residents.
+Visitor Approval
+Allow residents to approve or reject visitors before granting entry.
+Entry Timestamp
+Automatically record the exact visitor entry date and time.
+Exit Tracking
+Record visitor exit time and calculate total visit duration.
+Visitor History
+Allow residents to view their flat-specific visitor entry and exit history.
+Pre-Approved Visitors
+Allow residents to generate advance visitor invitations with unique QR codes or access codes.
+Frequent Visitors
+Maintain optional trusted visitor profiles for regular domestic workers and recurring visitors.
+Delivery Management
+Maintain separate visitor records for food deliveries, couriers and e-commerce deliveries.
+Emergency Access
+Allow authorized guards and admins to access relevant visitor information during emergencies.
+Visitor Search
+Search visitor records using name, phone number, flat number, date and entry status.
+F. Guard Management & Security
+Feature
+Use case / Functionality (One-liner)
+Guard Login
+Provide secure authentication for guards with society-specific access.
+Shift Management
+Record guard duty schedules, shifts and assigned entry gates.
+Gate Management
+Manage multiple entry and exit gates within a society.
+Visitor Verification
+Verify visitor identity and flat authorization before granting access.
+Vehicle Registration
+Record visitor vehicle registration numbers and vehicle types.
+Material Movement
+Track incoming and outgoing goods, furniture and other materials.
+Staff Entry
+Track domestic workers, delivery personnel and society staff attendance.
+Guard Activity Logs
+Maintain an auditable history of all actions performed by guards.
+Incident Reporting
+Allow guards to report suspicious activities, accidents and security incidents with photos.
+Guard Handover
+Provide shift handover reports containing pending visitors and unresolved incidents.
+G. Customer / Resident Application
+Feature
+Use case / Functionality (One-liner)
+Resident Dashboard
+Display flat details, maintenance dues, recent visitors, announcements and complaints.
+Visitor Notifications
+Receive real-time notifications whenever someone arrives at the flat.
+Visitor Approval
+Approve or reject visitor entry directly from the application.
+Maintenance Dashboard
+View current maintenance bills, pending dues, payments and financial receipts.
+Complaint Registration
+Submit complaints with images, descriptions and complaint categories.
+Complaint Tracking
+Track complaint assignment, progress and resolution status.
+Society Directory
+Access authorized society staff, emergency contacts and service provider information.
+Service Booking
+Discover and request services from society-approved service providers.
+Society Announcements
+Receive notices, circulars, events and important society announcements.
+Polls & Voting
+Participate in society surveys, polls and authorized decision-making activities.
+Document Repository
+Access society rules, policies, meeting minutes and important documents.
+Family Access
+Invite and manage family members associated with the same flat.
+Amenities Booking
+Reserve facilities such as clubhouses, swimming pools, gyms and community halls.
+H. Communication & Notifications
+Feature
+Use case / Functionality (One-liner)
+Push Notifications
+Send real-time notifications for visitors, maintenance bills, complaints and announcements.
+SMS Integration
+Send OTPs, payment confirmations and important security alerts through SMS.
+WhatsApp Integration
+Deliver maintenance reminders, receipts and important society updates through WhatsApp.
+Email Notifications
+Send invoices, reports and official communications through email.
+Notification Preferences
+Allow users to configure notification channels and communication preferences.
+Broadcast Messages
+Allow admins to send announcements to selected flats, buildings or entire societies.
+Emergency Alerts
+Broadcast urgent security and emergency notifications to all residents.
+I. Reports & Analytics
+Feature
+Use case / Functionality (One-liner)
+Society Dashboard
+Display real-time society-level operational and financial KPIs.
+RWP Dashboard
+Consolidate operational and financial performance across all managed societies.
+Collection Analytics
+Compare maintenance collections, pending payments and collection efficiency.
+Expense Analytics
+Analyze society expenditure by category, vendor, project and month.
+Occupancy Reports
+Track occupied, vacant, rented and owner-occupied flats.
+Visitor Analytics
+Analyze visitor volume, peak entry hours and visitor frequency.
+Complaint Analytics
+Measure complaint resolution time, pending requests and service quality.
+Export Reports
+Export authorized reports in PDF, Excel and CSV formats.
+J. Additional Recommended Features
+Feature
+Use case / Functionality (One-liner)
+Notice Board
+Publish society notices, events and important announcements.
+Amenities Management
+Configure facility availability, booking schedules, fees and usage limits.
+Parking Management
+Assign parking slots and track resident and visitor vehicles.
+Asset Management
+Maintain records of lifts, generators, pumps, CCTV and other society assets.
+Inventory Management
+Track common-area equipment, spare parts and consumables.
+Meeting Management
+Schedule committee meetings, share agendas and maintain meeting minutes.
+Document Management
+Store ownership documents, NOCs, agreements and society legal documents.
+Emergency Contacts
+Maintain ambulance, fire brigade, police and emergency maintenance contacts.
+Audit Logs
+Track financial modifications, user actions, approvals and administrative changes.
+Data Backup
+Maintain automated database backups and recovery procedures.
+
+
+1. Authentication & Authorization
+Base path: /api/v1/auth/
+Method	Endpoint	Functionality
+POST	/login/	Login using mobile/email and password.
+POST	/logout/	Logout and invalidate refresh token.
+POST	/register/	Register a new user.
+POST	/refresh-token/	Generate a new access token.
+POST	/send-otp/	Send OTP for authentication.
+POST	/verify-otp/	Verify OTP.
+POST	/forgot-password/	Initiate password recovery.
+POST	/reset-password/	Reset user password.
+POST	/change-password/	Change existing password.
+GET	/profile/	Retrieve logged-in user profile.
+PUT/PATCH	/profile/update/	Update user profile.
+GET	/roles/	Get available user roles.
+GET	/permissions/	Get user permissions.
+GET	/sessions/	Get active login sessions.
+DELETE	/sessions/{id}/	Revoke a login session.
+
+2. RWP Super Admin – Organization Management
+Base path: /api/v1/super-admin/
+Method	Endpoint	Functionality
+GET	/dashboard/	Get consolidated RWP dashboard.
+GET	/dashboard/financial-summary/	Get combined financial performance across societies.
+GET	/dashboard/operational-summary/	Get operational performance across societies.
+GET	/organizations/	List organizations.
+POST	/organizations/	Create organization.
+GET	/organizations/{id}/	Retrieve organization details.
+PATCH	/organizations/{id}/	Update organization.
+DELETE	/organizations/{id}/	Deactivate organization.
+GET	/societies/	List all societies under RWP.
+POST	/societies/	Register a new society.
+GET	/societies/{id}/	Get society details.
+PATCH	/societies/{id}/	Update society details.
+DELETE	/societies/{id}/	Deactivate society.
+GET	/societies/{id}/dashboard/	View individual society dashboard.
+GET	/societies/{id}/financial-summary/	View society financial summary.
+GET	/admins/	List society administrators.
+POST	/admins/	Create or assign society administrator.
+GET	/admins/{id}/	Get administrator details.
+PATCH	/admins/{id}/	Update administrator.
+DELETE	/admins/{id}/	Deactivate administrator.
+GET	/audit-logs/	View organization-wide audit logs.
+GET	/reports/	Generate consolidated RWP reports.
+GET	/settings/	Get organization-level configurations.
+PATCH	/settings/	Update organization-level configurations.
+
+3. Society Management
+Base path: /api/v1/societies/
+Method	Endpoint	Functionality
+GET	/	List accessible societies.
+POST	/	Create society (authorized roles only).
+GET	/{society_id}/	Get society details.
+PATCH	/{society_id}/	Update society information.
+DELETE	/{society_id}/	Deactivate society.
+GET	/{society_id}/dashboard/	Get society dashboard.
+GET	/{society_id}/settings/	Get society settings.
+PATCH	/{society_id}/settings/	Update society settings.
+GET	/{society_id}/statistics/	Get society statistics.
+GET	/{society_id}/staff/	List society staff.
+POST	/{society_id}/staff/	Add society staff.
+
+4. Building, Wing, Floor & Flat Management
+Base path: /api/v1/units/
+Method	Endpoint	Functionality
+GET	/buildings/	List society buildings.
+POST	/buildings/	Create building.
+GET	/buildings/{id}/	Get building details.
+PATCH	/buildings/{id}/	Update building.
+DELETE	/buildings/{id}/	Delete/deactivate building.
+GET	/wings/	List wings.
+POST	/wings/	Create wing.
+GET	/wings/{id}/	Get wing details.
+PATCH	/wings/{id}/	Update wing.
+DELETE	/wings/{id}/	Delete/deactivate wing.
+GET	/floors/	List floors.
+POST	/floors/	Create floor.
+GET	/floors/{id}/	Get floor details.
+PATCH	/floors/{id}/	Update floor.
+DELETE	/floors/{id}/	Delete/deactivate floor.
+GET	/flats/	List flats with filters.
+POST	/flats/	Create flat/unit.
+GET	/flats/{id}/	Get flat details.
+PATCH	/flats/{id}/	Update flat information.
+DELETE	/flats/{id}/	Deactivate flat.
+GET	/flats/{id}/residents/	Get residents associated with flat.
+GET	/flats/{id}/history/	Get flat occupancy history.
+GET	/occupancy-summary/	Get occupied and vacant flat statistics.
+POST	/bulk-import/	Bulk import building and flat information.
+
+5. User, Resident & Staff Management
+Base path: /api/v1/users/
+Method	Endpoint	Functionality
+GET	/	List users with filters.
+POST	/	Create user.
+GET	/{id}/	Get user details.
+PATCH	/{id}/	Update user details.
+DELETE	/{id}/	Deactivate user.
+GET	/residents/	List society residents.
+POST	/residents/	Register resident.
+GET	/residents/{id}/	Get resident details.
+PATCH	/residents/{id}/	Update resident details.
+DELETE	/residents/{id}/	Deactivate resident association.
+POST	/residents/{id}/assign-flat/	Assign resident to a flat.
+POST	/residents/{id}/transfer-flat/	Transfer resident to another flat.
+GET	/residents/{id}/family-members/	List family members.
+POST	/residents/{id}/family-members/	Add family member.
+PATCH	/family-members/{id}/	Update family member.
+DELETE	/family-members/{id}/	Remove family member.
+GET	/staff/	List society employees.
+POST	/staff/	Add employee/staff member.
+GET	/staff/{id}/	Get staff details.
+PATCH	/staff/{id}/	Update staff details.
+DELETE	/staff/{id}/	Deactivate staff member.
+POST	/invitations/	Invite resident or staff.
+GET	/invitations/	List invitations.
+POST	/invitations/{id}/resend/	Resend invitation.
+POST	/invitations/{id}/revoke/	Revoke invitation.
+
+6. Maintenance Management
+Base path: /api/v1/maintenance/
+Method	Endpoint	Functionality
+GET	/categories/	List maintenance charge categories.
+POST	/categories/	Create maintenance category.
+PATCH	/categories/{id}/	Update maintenance category.
+DELETE	/categories/{id}/	Deactivate category.
+GET	/plans/	List maintenance plans.
+POST	/plans/	Create maintenance plan.
+GET	/plans/{id}/	Get maintenance plan.
+PATCH	/plans/{id}/	Update maintenance plan.
+DELETE	/plans/{id}/	Deactivate maintenance plan.
+GET	/bills/	List maintenance bills.
+POST	/bills/	Generate individual maintenance bill.
+POST	/bills/generate-monthly/	Generate monthly bills for all eligible flats.
+GET	/bills/{id}/	Get bill details.
+PATCH	/bills/{id}/	Update permitted bill details.
+GET	/bills/{id}/receipt/	Download bill receipt.
+POST	/bills/{id}/cancel/	Cancel bill with authorization and audit trail.
+GET	/my-bills/	Get logged-in resident's maintenance bills.
+GET	/my-dues/	Get outstanding maintenance dues.
+GET	/payments/	List maintenance payment records.
+GET	/payments/{id}/	Get payment details.
+GET	/collection-summary/	Get total maintenance collections.
+GET	/pending-summary/	Get pending maintenance amounts.
+GET	/monthly-summary/	Get month-wise maintenance statistics.
+GET	/penalties/	List late payment penalties.
+POST	/penalties/calculate/	Calculate applicable penalties.
+POST	/adjustments/	Create maintenance bill adjustment.
+GET	/adjustments/	List maintenance adjustments.
+
+7. Finance, Income, Expenses & Fund Management
+Base path: /api/v1/finance/
+Method	Endpoint	Functionality
+GET	/dashboard/	Get financial dashboard.
+GET	/income/	List all income transactions.
+POST	/income/	Record additional society income.
+GET	/income/{id}/	Get income details.
+PATCH	/income/{id}/	Update income record with audit history.
+GET	/expenses/	List expenses.
+POST	/expenses/	Create expense record.
+GET	/expenses/{id}/	Get expense details.
+PATCH	/expenses/{id}/	Update expense record.
+DELETE	/expenses/{id}/	Cancel/deactivate expense record.
+POST	/expenses/{id}/submit/	Submit expense for approval.
+POST	/expenses/{id}/approve/	Approve expense.
+POST	/expenses/{id}/reject/	Reject expense.
+GET	/expense-categories/	List expense categories.
+POST	/expense-categories/	Create expense category.
+PATCH	/expense-categories/{id}/	Update expense category.
+DELETE	/expense-categories/{id}/	Deactivate expense category.
+GET	/funds/	List society funds.
+POST	/funds/	Create society fund.
+GET	/funds/{id}/	Get fund details.
+PATCH	/funds/{id}/	Update fund configuration.
+GET	/funds/{id}/transactions/	Get fund transaction history.
+POST	/fund-transfers/	Transfer funds between authorized accounts.
+GET	/ledger/	Get financial ledger entries.
+GET	/ledger/{id}/	Get individual ledger entry.
+GET	/balance-sheet/	Get financial position summary.
+GET	/cash-flow/	Get income and expense cash flow.
+GET	/reconciliation/	Get payment reconciliation records.
+POST	/reconciliation/run/	Run payment reconciliation.
+
+8. Payment Gateway & Transactions
+Base path: /api/v1/payments/
+Method	Endpoint	Functionality
+POST	/initiate/	Initiate online payment.
+POST	/verify/	Verify payment transaction.
+POST	/webhook/razorpay/	Receive Razorpay payment webhooks.
+GET	/transactions/	List transactions.
+GET	/transactions/{id}/	Get transaction details.
+GET	/transactions/{id}/receipt/	Generate payment receipt.
+GET	/my-transactions/	Get resident payment history.
+POST	/refunds/	Initiate authorized refund.
+GET	/refunds/	List refunds.
+GET	/refunds/{id}/	Get refund status.
+POST	/transactions/{id}/reconcile/	Reconcile individual transaction.
+
+9. Complaints, Work Requests & Projects
+Base path: /api/v1/complaints/
+Method	Endpoint	Functionality
+GET	/categories/	List complaint categories.
+POST	/categories/	Create complaint category.
+PATCH	/categories/{id}/	Update complaint category.
+DELETE	/categories/{id}/	Deactivate complaint category.
+GET	/	List complaints.
+POST	/	Register complaint.
+GET	/{id}/	Get complaint details.
+PATCH	/{id}/	Update complaint.
+DELETE	/{id}/	Cancel complaint.
+GET	/my-complaints/	Get resident's complaints.
+POST	/{id}/assign/	Assign complaint to staff/provider.
+POST	/{id}/start/	Start complaint resolution.
+POST	/{id}/complete/	Mark complaint completed.
+POST	/{id}/reject/	Reject complaint.
+POST	/{id}/reopen/	Reopen complaint.
+POST	/{id}/feedback/	Submit complaint feedback.
+GET	/{id}/history/	Get complaint status history.
+
+Base path: /api/v1/work-orders/
+Method	Endpoint	Functionality
+GET	/	List maintenance work orders.
+POST	/	Create work order.
+GET	/{id}/	Get work order details.
+PATCH	/{id}/	Update work order.
+DELETE	/{id}/	Cancel work order.
+POST	/{id}/assign/	Assign worker or service provider.
+POST	/{id}/approve/	Approve work order.
+POST	/{id}/reject/	Reject work order.
+POST	/{id}/start/	Start work.
+POST	/{id}/complete/	Complete work.
+POST	/{id}/expenses/	Record work-related expense.
+GET	/{id}/expenses/	Get work-related expenses.
+GET	/{id}/history/	Get work progress history.
+
+10. Service Provider Management
+Base path: /api/v1/service-providers/
+Method	Endpoint	Functionality
+GET	/categories/	List service categories.
+POST	/categories/	Create dynamic service category.
+GET	/categories/{id}/	Get category details.
+PATCH	/categories/{id}/	Update category.
+DELETE	/categories/{id}/	Deactivate category.
+GET	/	List service providers.
+POST	/	Register service provider.
+GET	/{id}/	Get provider details.
+PATCH	/{id}/	Update provider.
+DELETE	/{id}/	Deactivate provider.
+GET	/{id}/services/	List provider services.
+POST	/{id}/services/	Add provider service.
+PATCH	/services/{service_id}/	Update provider service.
+DELETE	/services/{service_id}/	Deactivate provider service.
+GET	/{id}/reviews/	Get provider reviews.
+GET	/{id}/assignments/	Get provider work assignments.
+GET	/my-assignments/	Get logged-in provider assignments (if provider login is enabled).
+
+11. Visitor & Guest Management
+Base path: /api/v1/visitors/
+Method	Endpoint	Functionality
+GET	/	List visitor records with filters.
+POST	/	Register visitor manually.
+GET	/{id}/	Get visitor details.
+PATCH	/{id}/	Update visitor information.
+POST	/{id}/upload-photo/	Upload visitor photograph.
+POST	/{id}/upload-document/	Upload visitor identity document, subject to privacy policy.
+POST	/extract-details/	Extract permitted details from uploaded image using OCR.
+GET	/my-visitors/	Get visitors associated with resident's flat.
+GET	/pending-approvals/	List pending visitor approvals.
+POST	/{id}/approve/	Approve visitor entry.
+POST	/{id}/reject/	Reject visitor entry.
+POST	/{id}/check-in/	Record visitor entry time.
+POST	/{id}/check-out/	Record visitor exit time.
+GET	/{id}/history/	Get visitor activity history.
+GET	/active/	Get currently inside visitors.
+GET	/statistics/	Get visitor analytics.
+POST	/pre-approvals/	Create pre-approved visitor invitation.
+GET	/pre-approvals/	List visitor invitations.
+GET	/pre-approvals/{id}/	Get invitation details.
+POST	/pre-approvals/{id}/revoke/	Revoke visitor invitation.
+POST	/verify-code/	Verify visitor invitation QR/access code.
+
+12. Delivery & Material Movement
+Base path: /api/v1/gate-operations/
+Method	Endpoint	Functionality
+GET	/deliveries/	List delivery entries.
+POST	/deliveries/	Register delivery personnel.
+GET	/deliveries/{id}/	Get delivery details.
+POST	/deliveries/{id}/check-in/	Record delivery entry.
+POST	/deliveries/{id}/check-out/	Record delivery exit.
+POST	/deliveries/{id}/confirm-received/	Record package receipt.
+GET	/vehicles/	List vehicle entries.
+POST	/vehicles/	Register vehicle entry.
+GET	/vehicles/{id}/	Get vehicle details.
+POST	/vehicles/{id}/check-in/	Record vehicle entry.
+POST	/vehicles/{id}/check-out/	Record vehicle exit.
+GET	/material-movements/	List material movement records.
+POST	/material-movements/	Register incoming/outgoing materials.
+GET	/material-movements/{id}/	Get material movement details.
+POST	/material-movements/{id}/approve/	Approve material movement.
+
+13. Guard & Security Management
+Base path: /api/v1/security/
+Method	Endpoint	Functionality
+GET	/guards/	List guards.
+POST	/guards/	Register guard.
+GET	/guards/{id}/	Get guard details.
+PATCH	/guards/{id}/	Update guard details.
+DELETE	/guards/{id}/	Deactivate guard.
+GET	/shifts/	List guard shifts.
+POST	/shifts/	Create guard shift.
+GET	/shifts/{id}/	Get shift details.
+PATCH	/shifts/{id}/	Update shift.
+POST	/shifts/{id}/check-in/	Record guard attendance.
+POST	/shifts/{id}/check-out/	Record guard shift completion.
+GET	/attendance/	Get guard attendance records.
+GET	/gates/	List society entry/exit gates.
+POST	/gates/	Create gate.
+PATCH	/gates/{id}/	Update gate.
+DELETE	/gates/{id}/	Deactivate gate.
+GET	/incidents/	List security incidents.
+POST	/incidents/	Report security incident.
+GET	/incidents/{id}/	Get incident details.
+PATCH	/incidents/{id}/	Update incident.
+POST	/incidents/{id}/resolve/	Resolve incident.
+GET	/activity-logs/	Get guard activity history.
+GET	/handover-reports/	List shift handover reports.
+POST	/handover-reports/	Create shift handover report.
+GET	/dashboard/	Get guard dashboard.
+
+14. Notifications & Communication
+Base path: /api/v1/notifications/
+Method	Endpoint	Functionality
+GET	/	Get user notifications.
+GET	/{id}/	Get notification details.
+POST	/{id}/read/	Mark notification as read.
+POST	/mark-all-read/	Mark all notifications as read.
+GET	/unread-count/	Get unread notification count.
+DELETE	/{id}/	Delete notification from user view.
+GET	/preferences/	Get notification preferences.
+PATCH	/preferences/	Update notification preferences.
+POST	/device-tokens/	Register Firebase device token.
+DELETE	/device-tokens/{id}/	Remove device token.
+POST	/broadcast/	Send society-wide or targeted notification.
+GET	/templates/	List notification templates.
+POST	/templates/	Create notification template.
+PATCH	/templates/{id}/	Update notification template.
+DELETE	/templates/{id}/	Deactivate notification template.
+
+15. Announcements, Notices, Events & Polls
+Base path: /api/v1/community/
+Method	Endpoint	Functionality
+GET	/announcements/	List society announcements.
+POST	/announcements/	Create announcement.
+GET	/announcements/{id}/	Get announcement details.
+PATCH	/announcements/{id}/	Update announcement.
+DELETE	/announcements/{id}/	Delete/deactivate announcement.
+GET	/notices/	List official society notices.
+POST	/notices/	Publish notice.
+GET	/notices/{id}/	Get notice details.
+PATCH	/notices/{id}/	Update notice.
+DELETE	/notices/{id}/	Deactivate notice.
+GET	/events/	List society events.
+POST	/events/	Create event.
+GET	/events/{id}/	Get event details.
+PATCH	/events/{id}/	Update event.
+DELETE	/events/{id}/	Cancel event.
+GET	/polls/	List polls.
+POST	/polls/	Create poll.
+GET	/polls/{id}/	Get poll details.
+POST	/polls/{id}/vote/	Submit poll vote.
+GET	/polls/{id}/results/	Get poll results.
+POST	/polls/{id}/close/	Close poll.
+
+16. Amenities & Facility Booking
+Base path: /api/v1/amenities/
+Method	Endpoint	Functionality
+GET	/	List society amenities.
+POST	/	Create amenity.
+GET	/{id}/	Get amenity details.
+PATCH	/{id}/	Update amenity.
+DELETE	/{id}/	Deactivate amenity.
+GET	/{id}/availability/	Check amenity availability.
+GET	/bookings/	List amenity bookings.
+POST	/bookings/	Create amenity booking.
+GET	/bookings/{id}/	Get booking details.
+PATCH	/bookings/{id}/	Update booking.
+POST	/bookings/{id}/approve/	Approve booking.
+POST	/bookings/{id}/reject/	Reject booking.
+POST	/bookings/{id}/cancel/	Cancel booking.
+GET	/my-bookings/	Get resident's bookings.
+
+17. Parking Management
+Base path: /api/v1/parking/
+Method	Endpoint	Functionality
+GET	/slots/	List parking slots.
+POST	/slots/	Create parking slot.
+GET	/slots/{id}/	Get parking slot details.
+PATCH	/slots/{id}/	Update parking slot.
+DELETE	/slots/{id}/	Deactivate parking slot.
+GET	/allocations/	List parking allocations.
+POST	/allocations/	Assign parking slot to flat.
+GET	/allocations/{id}/	Get allocation details.
+PATCH	/allocations/{id}/	Update allocation.
+DELETE	/allocations/{id}/	Remove allocation.
+GET	/vehicles/	List resident vehicles.
+POST	/vehicles/	Register resident vehicle.
+PATCH	/vehicles/{id}/	Update vehicle.
+DELETE	/vehicles/{id}/	Remove vehicle.
+
+18. Asset & Inventory Management
+Base path: /api/v1/assets/
+Method	Endpoint	Functionality
+GET	/categories/	List asset categories.
+POST	/categories/	Create asset category.
+PATCH	/categories/{id}/	Update asset category.
+GET	/	List society assets.
+POST	/	Register asset.
+GET	/{id}/	Get asset details.
+PATCH	/{id}/	Update asset.
+DELETE	/{id}/	Deactivate asset.
+GET	/{id}/maintenance-history/	Get asset maintenance history.
+POST	/{id}/maintenance/	Schedule asset maintenance.
+GET	/inventory/	List inventory items.
+POST	/inventory/	Add inventory item.
+GET	/inventory/{id}/	Get inventory details.
+PATCH	/inventory/{id}/	Update inventory item.
+POST	/inventory/{id}/stock-in/	Record stock received.
+POST	/inventory/{id}/stock-out/	Record stock issued.
+GET	/inventory/transactions/	Get inventory transaction history.
+
+19. Documents & Society Records
+Base path: /api/v1/documents/
+Method	Endpoint	Functionality
+GET	/categories/	List document categories.
+POST	/categories/	Create document category.
+GET	/	List accessible documents.
+POST	/	Upload document.
+GET	/{id}/	Get document details.
+PATCH	/{id}/	Update document metadata.
+DELETE	/{id}/	Archive/delete document.
+GET	/{id}/download/	Download authorized document.
+GET	/my-documents/	Get resident-accessible documents.
+
+20. Reports & Analytics
+Base path: /api/v1/reports/
+Method	Endpoint	Functionality
+GET	/dashboard/	Get role-specific analytics.
+GET	/financial/	Generate financial report.
+GET	/maintenance/	Generate maintenance collection report.
+GET	/expenses/	Generate expense report.
+GET	/income/	Generate income report.
+GET	/occupancy/	Generate occupancy report.
+GET	/visitors/	Generate visitor report.
+GET	/complaints/	Generate complaint report.
+GET	/service-providers/	Generate provider performance report.
+GET	/security/	Generate security activity report.
+GET	/staff-attendance/	Generate staff attendance report.
+GET	/amenities/	Generate amenities usage report.
+GET	/export/pdf/	Export authorized report as PDF.
+GET	/export/excel/	Export authorized report as Excel.
+GET	/export/csv/	Export authorized report as CSV.
+
+21. Audit Logs & System Configuration
+Base path: /api/v1/system/
+Method	Endpoint	Functionality
+GET	/audit-logs/	List audit logs.
+GET	/audit-logs/{id}/	Get audit log details.
+GET	/activity-logs/	List user activity logs.
+GET	/settings/	Get system configurations.
+PATCH	/settings/	Update system configurations.
+GET	/roles/	List roles.
+POST	/roles/	Create custom role.
+GET	/roles/{id}/	Get role details.
+PATCH	/roles/{id}/	Update role.
+DELETE	/roles/{id}/	Deactivate role.
+GET	/permissions/	List available permissions.
+POST	/roles/{id}/permissions/	Assign permissions to role.
+GET	/backup-status/	Get database backup status.
+GET	/health/	Check application health.
+
+
+22. WebSocket Endpoints
+WebSocket Endpoint	Functionality
+ws/notifications/	Receive real-time user notifications.
+ws/visitors/	Receive live visitor entry and exit updates.
+ws/visitor-approvals/	Receive and process real-time visitor approval updates.
+ws/guard-activity/	Receive real-time guard activity updates.
+ws/dashboard/	Receive live dashboard statistics.
+ws/complaints/	Receive complaint status updates.
+
+API Development Priority
+Priority
+Modules
+Development Order
+P0
+Authentication, Organizations, Societies, Roles, Units, Users
+1
+P0
+Maintenance, Finance, Payments
+2
+P0
+Visitors, Guard Management, Gate Operations
+3
+P1
+Complaints, Work Orders, Service Providers
+4
+P1
+Notifications, Announcements, Documents
+5
+P2
+Amenities, Parking, Assets, Inventory
+6
+P2
+Reports, Analytics, Audit Logs
+7
+

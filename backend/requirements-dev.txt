@@ -1,0 +1,5 @@
+-r requirements.txt
+# Bundled PostgreSQL binaries, so tests run without installing a server.
+pgserver==0.1.4
+# In-process Redis stand-in for tests.
+fakeredis==2.42.0

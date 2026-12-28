@@ -1,0 +1,42 @@
+from decouple import Csv, config
+
+
+class Configurations:
+    secret_key: str = config("SECRET_KEY")
+    debug: bool = config("DEBUG", default=False, cast=bool)
+    allowed_hosts: list = config("ALLOWED_HOSTS", default="localhost,127.0.0.1", cast=Csv())
+    cors_allowed_origins: list = config("CORS_ALLOWED_ORIGINS", default="", cast=Csv())
+    admin_enabled: bool = config("ADMIN_ENABLED", default=False, cast=bool)
+
+    secure_https: bool = config("SECURE_HTTPS", default=True, cast=bool)
+
+    db_name: str = config("DB_NAME", default="smly")
+    db_user: str = config("DB_USER", default="postgres")
+    db_password: str = config("DB_PASSWORD", default="")
+    db_host: str = config("DB_HOST", default="localhost")
+    db_port: str = config("DB_PORT", default="5432")
+
+    redis_url: str = config("REDIS_URL", default="redis://localhost:6379/0")
+    celery_eager: bool = config("CELERY_TASK_ALWAYS_EAGER", default=False, cast=bool)
+    private_media_root: str = config("PRIVATE_MEDIA_ROOT", default="private_media")
+
+    # Empty means "use Redis". `locmem` keeps rate limit counters in the process.
+    cache_url: str = config("CACHE_URL", default="")
+    num_proxies: int = config("NUM_PROXIES", default=0, cast=int)
+
+    default_country_code: str = config("DEFAULT_COUNTRY_CODE", default="+91")
+    otp_sender: str = config("OTP_SENDER", default="smly_apps.accounts.sender.ConsoleOtpSender")
+    otp_length: int = config("OTP_LENGTH", default=6, cast=int)
+    otp_expiry_seconds: int = config("OTP_EXPIRY_SECONDS", default=300, cast=int)
+    otp_max_attempts: int = config("OTP_MAX_ATTEMPTS", default=5, cast=int)
+    otp_resend_seconds: int = config("OTP_RESEND_SECONDS", default=60, cast=int)
+    otp_max_sends_per_hour: int = config("OTP_MAX_SENDS_PER_HOUR", default=5, cast=int)
+
+    access_token_minutes: int = config("ACCESS_TOKEN_MINUTES", default=15, cast=int)
+    refresh_token_days: int = config("REFRESH_TOKEN_DAYS", default=30, cast=int)
+    throttle_auth_ip: str = config("THROTTLE_AUTH_IP", default="30/minute")
+    throttle_auth_identifier: str = config("THROTTLE_AUTH_IDENTIFIER", default="10/hour")
+    throttle_password_change: str = config("THROTTLE_PASSWORD_CHANGE", default="10/hour")
+
+    pagination_count: int = 10
+    pagination_max_limit: int = 100

@@ -1,0 +1,27 @@
+class Constants:
+    validation_error = "Validation Error"
+    authentication_error = "Authentication Error"
+    forbidden = "You do not have permission to perform this action"
+    not_found = "Not found"
+    conflict = "The request conflicts with existing data"
+    request_error = "Request Error"
+    server_error = "Server Error"
+    health_ok = "Service is healthy"
+    health_failed = "Service is unhealthy"
+    too_many = "Too many requests"
+    refresh_token_invalid = "Invalid refresh token"
+    otp_invalid = "Invalid or expired code"
+    otp_wait = "Please wait before asking for another code"
+    otp_hourly_limit = "Too many codes requested, try again later"
+    admin_exists = "This person is already an admin of the society"
+    page_num_exceeded = "The given page number is greater than maximum available limit"
+
+
+class Roles:
+    rwp_super_admin = "rwp_super_admin"
+    society_admin = "society_admin"
+    owner = "owner"
+    tenant = "tenant"
+    family_member = "family_member"
+    guard = "guard"
+    service_provider = "service_provider"

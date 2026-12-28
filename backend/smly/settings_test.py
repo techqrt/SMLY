@@ -1,0 +1,7 @@
+from smly.settings import *  # noqa: F401,F403
+from smly.settings import INSTALLED_APPS
+
+INSTALLED_APPS = INSTALLED_APPS + ["smly_apps.testsupport"]
+OTP_SENDER = "smly_apps.testsupport.sender.MemoryOtpSender"
+CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]

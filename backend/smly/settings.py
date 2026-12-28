@@ -1,0 +1,160 @@
+from datetime import timedelta
+from pathlib import Path
+
+from smly.config import Configurations
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+SECRET_KEY = Configurations.secret_key
+DEBUG = Configurations.debug
+ALLOWED_HOSTS = Configurations.allowed_hosts
+ADMIN_ENABLED = Configurations.admin_enabled
+
+SECURE_SSL_REDIRECT = Configurations.secure_https
+SECURE_HSTS_SECONDS = 3600 if Configurations.secure_https else 0
+SESSION_COOKIE_SECURE = Configurations.secure_https
+CSRF_COOKIE_SECURE = Configurations.secure_https
+
+INSTALLED_APPS = [
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "corsheaders",
+    "rest_framework",
+    "drf_spectacular",
+    "smly_apps.common",
+    "smly_apps.accounts",
+    "smly_apps.organizations",
+    "smly_apps.access",
+    "smly_apps.audit",
+]
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "corsheaders.middleware.CorsMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "smly_apps.common.middleware.RequestContextMiddleware",
+]
+
+ROOT_URLCONF = "smly.urls"
+WSGI_APPLICATION = "smly.wsgi.application"
+ASGI_APPLICATION = "smly.asgi.application"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+            ]
+        },
+    }
+]
+
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": Configurations.db_name,
+        "USER": Configurations.db_user,
+        "PASSWORD": Configurations.db_password,
+        "HOST": Configurations.db_host,
+        "PORT": Configurations.db_port,
+        "OPTIONS": {"connect_timeout": 3},
+    }
+}
+
+AUTH_USER_MODEL = "accounts.User"
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": f"django.contrib.auth.password_validation.{name}"}
+    for name in (
+        "UserAttributeSimilarityValidator",
+        "MinimumLengthValidator",
+        "CommonPasswordValidator",
+        "NumericPasswordValidator",
+    )
+]
+
+LANGUAGE_CODE = "en-us"
+TIME_ZONE = "UTC"
+USE_I18N = True
+USE_TZ = True
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "static"
+PRIVATE_MEDIA_ROOT = BASE_DIR / Configurations.private_media_root
+STORAGES = {
+    "default": {"BACKEND": "smly_apps.common.storage.PrivateStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
+
+CORS_ALLOWED_ORIGINS = Configurations.cors_allowed_origins
+
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": ("smly_apps.accounts.authentication.SessionJWTAuthentication",),
+    "DEFAULT_PERMISSION_CLASSES": ("smly_apps.common.permissions.DenyAll",),
+    "DEFAULT_RENDERER_CLASSES": ("rest_framework.renderers.JSONRenderer",),
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "EXCEPTION_HANDLER": "smly_apps.common.exceptions.api_exception_handler",
+    # 0 means the client address is REMOTE_ADDR and X-Forwarded-For is ignored.
+    "NUM_PROXIES": Configurations.num_proxies,
+    "DEFAULT_THROTTLE_RATES": {
+        "auth_ip": Configurations.throttle_auth_ip,
+        "auth_identifier": Configurations.throttle_auth_identifier,
+        "auth_password_change": Configurations.throttle_password_change,
+    },
+}
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "SMLY.IO API",
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "SERVE_PERMISSIONS": ["smly_apps.common.permissions.SchemaAccess"],
+}
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=Configurations.access_token_minutes),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=Configurations.refresh_token_days),
+    "AUTH_HEADER_TYPES": ("Bearer",),
+}
+
+DEFAULT_COUNTRY_CODE = Configurations.default_country_code
+OTP_SENDER = Configurations.otp_sender
+OTP_LENGTH = Configurations.otp_length
+OTP_EXPIRY_SECONDS = Configurations.otp_expiry_seconds
+OTP_MAX_ATTEMPTS = Configurations.otp_max_attempts
+OTP_RESEND_SECONDS = Configurations.otp_resend_seconds
+OTP_MAX_SENDS_PER_HOUR = Configurations.otp_max_sends_per_hour
+
+REDIS_URL = Configurations.redis_url
+CACHES = {
+    "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}
+    if Configurations.cache_url == "locmem"
+    else {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": Configurations.cache_url or REDIS_URL}
+}
+CELERY_BROKER_URL = REDIS_URL
+CELERY_TASK_ALWAYS_EAGER = Configurations.celery_eager
+CELERY_TASK_EAGER_PROPAGATES = True
+CELERY_TIMEZONE = TIME_ZONE
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "filters": {"request_id": {"()": "smly_apps.common.middleware.RequestIdFilter"}},
+    "formatters": {"standard": {"format": "%(asctime)s %(levelname)s %(name)s [%(request_id)s] %(message)s"}},
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "filters": ["request_id"], "formatter": "standard"}
+    },
+    "root": {"handlers": ["console"], "level": "INFO"},
+}

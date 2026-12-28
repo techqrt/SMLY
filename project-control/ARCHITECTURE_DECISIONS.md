@@ -1,0 +1,49 @@
+# Architecture Decisions
+Status: Accepted (from the brief) · Proposed (needs user approval)
+
+| ID | Status | Decision | Why |
+|---|---|---|---|
+| 001 | Accepted | Modular DRF monolith, PostgreSQL, Redis, Celery, WebSockets, FCM, cloud media | Brief |
+| 002 | Accepted | Spec REST paths under `/api/v1/` | Brief; PMS uses verb paths |
+| 003 | Accepted | Keep PMS layering: controller → view → model, request/response serializers, dataclasses, shared envelope | User asked to follow PMS |
+| 004 | Accepted | Code in `backend/`, packages `smly` and `smly_apps` | Mirrors `pms`/`pms_apps` |
+| 005 | Accepted | One shared response mapper without pandas, keeping camelCase keys and `values` | PMS repeats a pandas mapper per module |
+| 006 | Accepted | Organization → Society; scoped querysets; memberships decide scope; a society header may only select among the user's own | Isolation |
+| 007 | Accepted | Custom user (phone/email) set as `AUTH_USER_MODEL`; Role, Permission, Membership(user, society, role) tables | One person may hold roles in several societies |
+| 008 | Accepted | SimpleJWT short access + rotating refresh with blacklist; session table per device | Spec needs session list/revoke |
+| 009 | Accepted | Decimal money, append-only ledger, row locks, idempotency keys | Brief |
+| 010 | Accepted | Audit writer in M00; audit read APIs in M20 | P0 actions must be audited, audit module is P2 |
+| 011 | Accepted | Minimal push/WebSocket dispatcher in M11; full notifications in M14 | Visitor approval (P0) needs notifications (P1) |
+| 012 | Accepted | Django 5.2 LTS | Matches PMS; supported to April 2028 |
+| 013 | Accepted | Django Channels with Redis channel layer | Spec says WebSockets, names no library |
+| 014 | Accepted | Soft delete / deactivate; spec `DELETE` means deactivate | Traceability |
+
+004–014 approved by the user 2026-12-28.
+
+| ID | Status | Decision | Why |
+|---|---|---|---|
+| 015 | Accepted | Marketplace: residents and society admins browse and book providers | User, 2026-12-28 |
+
+| 016 | Built in M00 | Errors go through DRF `EXCEPTION_HANDLER`, not a decorator on each view method | Also covers auth and permission errors; views cannot forget it. Deviates from PMS |
+| 017 | Accepted | Local tests use `pgserver` (bundled PostgreSQL 16.2) and `fakeredis` | User: test without installing services |
+| 018 | Accepted | Marketplace bookings are not paid through the platform; keep records only | User, 2026-12-28 |
+
+Changes approved 2026-12-28 with M01:
+
+| ID | Status | Decision | Why |
+|---|---|---|---|
+| 019 | Accepted | Replaces 008's blacklist: `user_sessions` holds the current refresh id; reuse revokes the session | Reuse detection with one table |
+| 020 | Accepted | Phones stored as `+<country><number>`; 10 digits get `DEFAULT_COUNTRY_CODE` (+91) | One account per person |
+| 021 | Accepted | Open self-registration; no role or access until invited | Spec lists `register/` |
+
+| 022 | Accepted | RWP is the only organization; schema keeps the `organization` column | User, 2026-12-28 |
+
+| 023 | Built in M02 | Settings resolve as defaults, then organization, then society; keys are declared in code | Organization settings act as society defaults |
+| 024 | Accepted | Society admins edit only address and contacts; settings are timezone and currency | User, 2026-12-28 |
+
+## Open questions (with the module that needs the answer)
+1. M08: one Razorpay account per society, or one RWP account that settles to societies?
+2. M01/M14: SMS, WhatsApp and email providers?
+3. M00: cloud storage provider and hosting target?
+4. M11: OCR provider, and may ID documents be stored at all? Retention period?
+6. Features with no endpoints (see `FEATURE_REGISTRY.md`): add endpoints or defer?
