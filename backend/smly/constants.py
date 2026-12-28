@@ -16,6 +16,10 @@ class Constants:
     role_already_held = "This person already holds this role in the society"
     role_in_use = "This role is still assigned to someone"
     role_built_in = "Built-in roles cannot be changed this way"
+    parent_inactive = "The building, wing or floor above is deactivated"
+    has_active_children = "Deactivate what is inside this first"
+    building_has_wings = "This building has wings, so give the wing"
+    building_has_floors = "This building has floors without wings"
     page_num_exceeded = "The given page number is greater than maximum available limit"
 
 

@@ -30,6 +30,11 @@ Open: no live-server smoke test for M02; new admins need a real OTP sender.
 Passed: plan approved, role matrix, escalation and isolation tests, M02 tests unchanged,
 audit, schema, 129 tests. Open: no live-server smoke test.
 
+## M04 record (2026-12-28)
+Passed: plan approved, role matrix, isolation, parallel create, import tests, audit, schema,
+157 tests, 5,000-row CSV import in 0.8 s locally. Open: no live-server smoke test; no file
+made by Microsoft Excel itself has been tried.
+
 ## Before production
 - [ ] `DEBUG` off; hosts and CORS restricted; secrets from environment
 - [ ] HTTPS; rate limits on login, OTP and webhooks

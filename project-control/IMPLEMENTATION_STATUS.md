@@ -1,8 +1,18 @@
 # Implementation Status
 
-**Active module:** none · M00–M03 done · **Next:** M04 plan (awaiting the user)
+**Active module:** none · M00–M04 done · **Next:** M05 plan (awaiting the user)
 
 ## Log
+### 2026-12-28 — M04 Units built, committed on `Rayyan`
+- `smly_apps/units`: buildings, wings, floors, flats, `bulk-import/` (CSV and `.xlsx`).
+- `unit.view` (society admin, guard), `unit.manage` (society admin): access migration 0006.
+- New dependencies: `openpyxl`, `defusedxml` (`pip install -r requirements.txt`).
+- Results: 157 tests and schema validation pass on PostgreSQL 16.2.
+- Next: M05 plan when the user asks.
+### 2026-12-28 — M04 plan
+- Wrote `docs/M04_PLAN.md`. No code. Proposes moving occupancy endpoints to M05.
+- Answered: occupancy to M05, wings optional, CSV and `.xlsx`, guards view flats. Branch `Rayyan`.
+- Next: user approves the plan.
 ### 2026-12-28 — Project instruction files removed from git
 - `CLAUDE.md` and `MASTER_PROMPT.md` removed from all history and gitignored; kept on disk.
   Commit hashes named in older entries no longer exist.

@@ -11,6 +11,7 @@ urlpatterns = [
     path("api/v1/super-admin/", include("smly_apps.organizations.urls.super_admin")),
     path("api/v1/societies/", include("smly_apps.organizations.urls.societies")),
     path("api/v1/system/", include("smly_apps.access.urls")),
+    path("api/v1/units/", include("smly_apps.units.urls")),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/schema/swagger-ui/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
 ]

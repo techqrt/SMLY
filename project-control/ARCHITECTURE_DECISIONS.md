@@ -44,6 +44,10 @@ Changes approved 2026-12-28 with M01:
 | 025 | Accepted | Only RWP manages roles; RWP may edit the society admin's permissions; custom roles are shared by all societies | User, 2026-12-28 |
 | 026 | Built in M03 | Custom roles are society level only; the super admin holds every permission implicitly | No escalation, no lockout |
 
+| 027 | Accepted | Occupancy, flat residents, history and summary are built in M05 with `assign-flat` | User, 2026-12-28 |
+| 028 | Accepted | Wings are optional; a building has either wings or floors directly; guards may view units | User, 2026-12-28 |
+| 029 | Accepted | Import takes CSV and `.xlsx` (`openpyxl`, `defusedxml`), all or nothing, within the request | User, 2026-12-28 |
+
 ## Open questions (with the module that needs the answer)
 1. M08: one Razorpay account per society, or one RWP account that settles to societies?
 2. M01/M14: SMS, WhatsApp and email providers?
