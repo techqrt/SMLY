@@ -3,6 +3,9 @@
 **Active module:** none · M00–M03 done · **Next:** M04 plan (awaiting the user)
 
 ## Log
+### 2026-12-28 — Project instruction files removed from git
+- `CLAUDE.md` and `MASTER_PROMPT.md` removed from all history and gitignored; kept on disk.
+  Commit hashes named in older entries no longer exist.
 ### 2026-12-28 — M03 Roles and permissions built and committed
 - `smly_apps/access`: registry, urls, controllers, views, serializers, dataclasses,
   migrations 0004 (permissions, role_permissions, role fields) and 0005 (seed).
