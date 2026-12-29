@@ -1,8 +1,20 @@
 # Implementation Status
 
-**Active module:** none · M00–M11 built · **Next:** M12 plan when the user asks; M08 test-mode run still open
+**Active module:** M12 · part A built · **Next:** approval of part B; M08 test-mode run still open
 
 ## Log
+### 2026-12-29 — M12 part A Provider directory built, committed on `Rayyan`
+- `smly_apps/service_providers`: categories, providers, services with optional price, under
+  `api/v1/service-providers/`. Permissions `provider.view`, `provider.manage` (society admin,
+  `access.0015`).
+- A provider signs in with their phone; the `service_provider` role follows the active record.
+  A provider-only member sees just their own record and no other society data.
+- Results: 375 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not tried: a live-server run, real OTP sign-in for a provider.
+- Next: M12 part B (bookings, reviews, invoices) after approval.
+### 2026-12-29 — M12 plan
+- Wrote `docs/M12_PLAN.md` (part A directory and provider sign-in, part B bookings, reviews,
+  invoices). Questions answered. No code. Next: approval to build part A.
 ### 2026-12-29 — Deliveries can be left at the gate
 - `deliveries/{id}/leave-at-gate/` (guard) from pending or approved, not rejected; no approval
   needed; everyone living in the flat (and flagged family) is notified; receipt can be confirmed afterwards. Uncollected items are

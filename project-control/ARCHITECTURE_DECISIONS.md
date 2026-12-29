@@ -116,6 +116,8 @@ archive, with access limited and audited.
 | 067 | Built in M11 | One `archived_records` table in a second database, moved after 30 days; residents lose sight of records then; only `visitor.manage` searches | ADR 040 |
 | 068 | Replaced by 069 | Deliveries and vehicles without a linked visit need no approval; material movement needs a resident's | The approved plan; change if the user wants |
 | 069 | Built in M11 | Deliveries and vehicles need a resident's approval; a resident's registered vehicle is approved on arrival while they still answer for the flat; the archive runs at 02:00 India time; a guard may hold a delivery at the gate without approval | User, 2026-12-29 |
+| 070 | Built in M12 | Each society keeps its own provider list; a provider's phone is their sign-in and the role follows the active record | User, 2026-12-29 |
+| 071 | Accepted | Bookings go straight to the provider; a provider invoice creates a draft expense | User, 2026-12-29 |
 
 ## Open questions (with the module that needs the answer)
 1. Answered 2026-12-29: see 039.

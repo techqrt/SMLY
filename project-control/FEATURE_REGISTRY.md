@@ -15,7 +15,7 @@ Status: Not started · Planned · In progress · Verified
 | M09 | P0 | `finance/` rest | Income, expenses and approval, dashboard, statements (`docs/M09_PLAN.md`) | M08 | Verified 2026-12-29 (313 tests total) |
 | M10 | P0 | `security/` | Guards, gates, shifts, attendance, incidents, handover (`docs/M10_PLAN.md`) | M05 | Verified 2026-12-29 (330 tests total); `ws/guard-activity/` moves to M11 |
 | M11 | P0 | `visitors/`, `gate-operations/` | Visitors, approvals, pre-approval codes, OCR (optional), deliveries, vehicles, material; minimal push + WebSocket (`docs/M11_PLAN.md`) | M10 | Verified 2026-12-29 (367 tests total); real push and OCR provider missing |
-| M12 | P1 | `service-providers/` | Categories, providers, services, reviews, invoices, marketplace browse and book (no platform payment, ADR 018) | M09 | Not started |
+| M12 | P1 | `service-providers/` | Categories, providers, services, reviews, invoices, marketplace browse and book (no platform payment, ADR 018) | M09 | Part A built 2026-12-29 (375 tests total); part B not started |
 | M13 | P1 | `complaints/`, `work-orders/` | Lifecycle, assignment, approval, expenses, feedback | M12 | Not started |
 | M14 | P1 | `notifications/` | Preferences, templates, broadcast, SMS, WhatsApp, email | M11 | Not started |
 | M15 | P1 | `community/` | Announcements, notices, events, polls | M14 | Not started |

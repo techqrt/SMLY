@@ -95,6 +95,8 @@ class Constants:
     vehicle_pass_ended = "The resident's registration of this vehicle has ended; register the entry again"
     vehicle_already_added = "This vehicle is already added for the flat"
     gate_not_approved = "A resident of the flat has not approved this"
+    provider_inactive = "This provider is deactivated"
+    category_inactive = "This category is deactivated"
     ocr_not_configured = "Reading documents is not set up; type the details"
     page_num_exceeded = "The given page number is greater than maximum available limit"
 

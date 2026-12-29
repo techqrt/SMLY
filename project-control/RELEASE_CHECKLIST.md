@@ -92,6 +92,11 @@ resident-registered vehicles, left-at-gate deliveries, schema, 367 tests; worker
 fake Redis. Open: the archive database needs its own backup; a worker and exactly one beat must
 run in deployment; never run against a real Redis server.
 
+## M12 part A record (2026-12-29)
+Passed: plan approved, role matrix, society isolation, a provider of two societies, provider
+sees only themself, role removed on deactivation, deactivated items refused, schema, 375 tests.
+Open: provider sign-in never tried with a real OTP provider.
+
 ## Before production
 - [ ] `DEBUG` off; hosts and CORS restricted; secrets from environment
 - [ ] HTTPS; rate limits on login, OTP and webhooks

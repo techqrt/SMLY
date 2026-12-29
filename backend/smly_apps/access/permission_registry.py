@@ -27,6 +27,8 @@ class Perm:
     visitor_register = "visitor.register"
     visitor_manage = "visitor.manage"
     staff_manage = "staff.manage"
+    provider_view = "provider.view"
+    provider_manage = "provider.manage"
     user_view = "user.view"
     user_edit = "user.edit"
     user_manage = "user.manage"
@@ -69,6 +71,8 @@ PERMISSIONS = {
     Perm.visitor_manage: ("Open identity documents and see visitor statistics", "visitors", SOCIETY),
     Perm.staff_view: ("View the society's staff", "staff", SOCIETY),
     Perm.staff_manage: ("Add, edit and remove staff", "staff", SOCIETY),
+    Perm.provider_view: ("View service providers in full", "providers", SOCIETY),
+    Perm.provider_manage: ("Add and manage service providers and their services", "providers", SOCIETY),
     Perm.user_view: ("View accounts of the society's people", "users", SOCIETY),
     Perm.user_edit: ("Correct names on accounts", "users", SOCIETY),
     Perm.user_manage: ("Create and deactivate accounts", "users", ORGANIZATION),
