@@ -104,6 +104,8 @@ class Constants:
     complaint_wrong_state = "This cannot be done in the complaint's present state"
     complaint_rated = "This completion is already rated"
     complaint_file_limit = "A complaint can have at most 5 files"
+    work_wrong_state = "This cannot be done in the work order's present state"
+    work_complaint_closed = "This complaint is already closed"
     ocr_not_configured = "Reading documents is not set up; type the details"
     page_num_exceeded = "The given page number is greater than maximum available limit"
 

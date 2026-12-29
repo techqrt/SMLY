@@ -122,6 +122,13 @@ archive, with access limited and audited.
 | 073 | Built in M13 | All staff with a phone sign in; the `staff` role reaches only assigned work | User, 2026-12-29 |
 | 074 | Built in M13 | An assignee's "finished" goes to in review for an admin; an admin's own completes; reopen at any time; all residents see common-area complaints without names | User, 2026-12-29 |
 
+| ID | Status | Decision | Why |
+|---|---|---|---|
+| 075 | Built in M13 | A work order above the society's `work_approval_limit`, or any order when no limit is set, needs `work.approve`; the creator may approve; raising above the approved amount asks again | User, 2026-12-29 |
+| 076 | Built in M13 | A work order moves no money: its expenses are drafts that follow the M09 approval, and "spent" counts approved ones | One money path |
+| 077 | Built in M13 | Whoever does the work sees the job, not the budget, expenses or account of who approved | The society's figures are not the worker's business |
+| 078 | Built in M13 | Work order changes are sent on `ws/complaints/` to the society's admin group | The plan gave M13 one socket; residents are not in that group |
+
 ## Open questions (with the module that needs the answer)
 1. Answered 2026-12-29: see 039.
 2. M01/M14: SMS, WhatsApp and email providers?

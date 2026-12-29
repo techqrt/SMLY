@@ -1,7 +1,7 @@
 # M13 Complaints and work orders: Plan (2026-12-29)
 
-Status: part A approved and built 2026-12-29 (399 tests). Part B not started. An admin assignee
-is sent as `admin_id` (`user_id` is reserved for the caller).
+Status: parts A and B approved and built 2026-12-29 (411 tests). An admin assignee is sent as
+`admin_id` (`user_id` is reserved for the caller).
 
 ## 1. Requirement
 Residents raise complaints and repair requests, for their flat or a common area, with photos

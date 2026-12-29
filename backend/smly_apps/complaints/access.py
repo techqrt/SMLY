@@ -5,7 +5,7 @@ Staff and providers see what is assigned to them.
 """
 from django.db.models import Q, QuerySet
 
-from smly_apps.access.models import Membership, RolePermission
+from smly_apps.access.holders import holders_of
 from smly_apps.access.permission_registry import Perm
 from smly_apps.common.tenancy import TenantScope
 from smly_apps.complaints.models import Complaint
@@ -42,9 +42,4 @@ def visible_complaints(scope: TenantScope, user) -> QuerySet:
 
 
 def admins_of(society_id: int) -> list:
-    roles = RolePermission.objects.filter(permission__code=Perm.complaint_manage).values("role_id")
-    return list(
-        Membership.objects.filter(
-            society_id=society_id, role_id__in=roles, is_active=True, user__is_active=True
-        ).values_list("user_id", flat=True)
-    )
+    return holders_of(society_id, Perm.complaint_manage)

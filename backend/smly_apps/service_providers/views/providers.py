@@ -6,6 +6,7 @@ from rest_framework.response import Response
 from smly_apps.accounts.provisioning import find_or_create_user
 from smly_apps.common.mapper import map_rows
 from smly_apps.complaints.release import release
+from smly_apps.work_orders.release import release as release_orders
 from smly_apps.common.pagination import GetAll, apply_list_params, paginate
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
@@ -83,6 +84,7 @@ class ProviderView:
                 organization_id=row.organization_id, society_id=row.society_id,
             )
             if not row.is_active:
+                release_orders(actor, assigned_provider=row)
                 release(actor, assigned_provider=row)
             sync_provider_role(row)
         return success_response(message or self.data_update, self._data(row.pk))

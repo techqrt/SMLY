@@ -1,8 +1,18 @@
 # Implementation Status
 
-**Active module:** M13 · part A built · **Next:** approval of part B; M08 test-mode run still open
+**Active module:** M13 · parts A and B built · **Next:** the M14 plan; M08 test-mode run still open
 
 ## Log
+### 2026-12-29 — M13 part B Work orders committed on `Rayyan`
+- `smly_apps/work_orders` under `api/v1/work-orders/`: create, change, cancel, approve, reject,
+  assign, start, complete, confirm, send back, history, linked draft expenses,
+  `my-assignments/`. `access.0017` seeds `work.view` / `work.manage` / `work.approve`.
+- New society setting `work_approval_limit` (text amount or null). It now appears in every
+  settings response.
+- A finished order puts its open complaint in review. A leaving staff member or deactivated
+  provider returns unfinished work to unassigned.
+- Results: 411 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not tried: a live-server run, real push.
 ### 2026-12-29 — M13 part A Staff sign-in and complaints committed on `Rayyan`
 - Staff sign-in: every current staff member with a phone gets an account and the `staff` role
   (guards keep `guard`); `staff.0002` does the same for staff already on record; `access.0016`

@@ -111,6 +111,13 @@ visibility, names hidden from residents, state order, review and send-back, one 
 completion, assignee release on leaving, private files, socket audience, staff backfill, schema,
 399 tests. Open: no live socket run; no real push; files not virus-scanned.
 
+## M13 part B record (2026-12-29)
+Passed: role and society isolation, approval limit and unset limit, budget raised before and
+during work, reject needs a reason, state order, assignee sees no figures, review and send-back,
+complaint moved to review, expense permission and spent total, release on leaving and on
+provider removal, socket audience, schema, 411 tests. Open: no live-server run; no real push.
+The same expense cannot be linked twice (unique column; no endpoint links an existing one).
+
 ## Before production
 - [ ] `DEBUG` off; hosts and CORS restricted; secrets from environment
 - [ ] HTTPS; rate limits on login, OTP and webhooks

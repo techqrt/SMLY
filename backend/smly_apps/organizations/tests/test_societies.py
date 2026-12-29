@@ -72,10 +72,10 @@ class SocietyTests(OrganizationTestCase):
 class SettingsTests(OrganizationTestCase):
     def test_defaults_then_organization_then_society(self):
         url = f"{SOCIETIES}{self.green.pk}/settings/"
-        self.assertEqual(self.data(self.call(self.admin, "get", url)), {"timezone": "Asia/Kolkata", "currency": "INR"})
+        self.assertEqual(self.data(self.call(self.admin, "get", url)), {"timezone": "Asia/Kolkata", "currency": "INR", "work_approval_limit": None})
         self.data(self.call(self.rwp, "patch", f"{SUPER}settings/", {"currency": "AED", "timezone": "Asia/Dubai"}))
         self.data(self.call(self.admin, "patch", url, {"currency": "USD"}))
-        self.assertEqual(self.data(self.call(self.admin, "get", url)), {"timezone": "Asia/Dubai", "currency": "USD"})
+        self.assertEqual(self.data(self.call(self.admin, "get", url)), {"timezone": "Asia/Dubai", "currency": "USD", "work_approval_limit": None})
         self.assertEqual(AuditLog.objects.filter(action="society_settings_updated").count(), 1)
 
     def test_unknown_key_or_bad_value(self):
