@@ -3,6 +3,12 @@
 **Active module:** none · M00–M05 done · **Next:** M06 plan (awaiting the user)
 
 ## Log
+### 2026-12-29 — ID storage and no-endpoint features decided
+- ADR 040 (keep ID and vehicle photos, archive, no auto-delete) and 041. The user states
+  they have legal permission; purpose noted under the ADRs.
+### 2026-12-29 — Open questions answered
+- Renaming limited to accounts wholly in the admin's society (ADR 038); 199 tests pass.
+- Razorpay: one account per society (ADR 039). SMS/email provider and hosting: decide later.
 ### 2026-12-29 — M05 part B built, committed on `Rayyan`
 - `smly_apps/staff` (`users/staff/`, `societies/{id}/staff/`), `users/` accounts in
   `accounts`, invitations in `residents`.

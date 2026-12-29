@@ -35,19 +35,22 @@ def _is_rwp(scope: TenantScope) -> bool:
     return any(grant.role == Roles.rwp_super_admin for grant in scope.grants)
 
 
+def _links(**filters) -> tuple:
+    """The three ways an account belongs to a society now: a role, residency or employment."""
+    return (
+        Membership.objects.filter(society__isnull=False, is_active=True, **filters),
+        Resident.objects.filter(is_active=True, **filters),
+        Staff.objects.filter(left_on__isnull=True, user__isnull=False, **filters),
+    )
+
+
 def reachable_users(scope: TenantScope) -> QuerySet:
     """RWP sees every account; others those linked to their societies now."""
     if _is_rwp(scope) and not scope.selected_society_id:
         return User.objects.all()
-    societies = scope.society_ids
+    roles, residents, staff = _links(society_id__in=scope.society_ids)
     return User.objects.filter(
-        Q(pk__in=Membership.objects.filter(society_id__in=societies, is_active=True).values("user_id"))
-        | Q(pk__in=Resident.objects.filter(society_id__in=societies, is_active=True).values("user_id"))
-        | Q(
-            pk__in=Staff.objects.filter(
-                society_id__in=societies, left_on__isnull=True, user__isnull=False
-            ).values("user_id")
-        )
+        Q(pk__in=roles.values("user_id")) | Q(pk__in=residents.values("user_id")) | Q(pk__in=staff.values("user_id"))
     )
 
 
@@ -83,7 +86,7 @@ class UsersView:
             user = self._find(scope, user_id, lock=True)
             if "is_active" in changes and not manages:
                 raise PermissionDenied(Constants.forbidden)
-            if not _is_rwp(scope) and self._is_rwp_account(user):
+            if not _is_rwp(scope) and (self._is_rwp_account(user) or self._belongs_elsewhere(user, scope)):
                 raise PermissionDenied(Constants.forbidden)
             if changes.get("is_active") is False:
                 self._deactivate(user, actor)
@@ -108,6 +111,13 @@ class UsersView:
         if user.is_staff or user.is_superuser:
             return True
         return Membership.objects.filter(user=user, role__code=Roles.rwp_super_admin, is_active=True).exists()
+
+    @staticmethod
+    def _belongs_elsewhere(user: User, scope: TenantScope) -> bool:
+        """One name serves every society, so only an account wholly in one's own may be renamed."""
+        return any(
+            links.exclude(society_id__in=scope.society_ids).exists() for links in _links(user=user)
+        )
 
     @staticmethod
     def _find(scope: TenantScope, user_id: int, lock: bool = False) -> User:

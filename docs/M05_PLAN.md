@@ -98,6 +98,9 @@ resident's flats, and residents see only the name and contact typed when someone
 Added in part B: RWP may reactivate an account (`PATCH is_active`); invitations are limited
 to 5 sends each, 5 messages per identifier per day and 10 open ones per resident's flat.
 
+Changed after part B (user, 2026-12-29): a society admin renames only accounts that belong to
+their own society and no other; RWP renames any.
+
 ## 12. Answers (user, 2026-12-29)
 1. Direct registration gives access at once; only invitations wait for acceptance.
 2. Two family permissions: approve visitors and pay bills.
