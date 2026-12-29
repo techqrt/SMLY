@@ -8,12 +8,14 @@ from rest_framework.decorators import (
     permission_classes,
     throttle_classes,
 )
+from rest_framework.exceptions import APIException
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 
 from smly_apps.access.permission_registry import Perm
+from smly.constants import Constants
 from smly_apps.common.pagination import get_all_serializer
 from smly_apps.common.permissions import by_method, has_permission
 from smly_apps.common.serializer_validations import SerializerValidations
@@ -137,6 +139,13 @@ def _create_pass(request: Request) -> Response:
 
 
 class VisitController:
+    @extend_schema(request=None, responses={503: envelope("OcrNotConfigured")}, tags=TAGS)
+    @api_view(["POST"])
+    @permission_classes([CanRegister])
+    def extract_details(request: Request) -> Response:
+        """Nothing is read from an upload until a provider is chosen."""
+        raise OcrNotConfigured
+
     @_list_schema("visitors_list")
     @_write("POST", request_of.CreateVisitSerializer, VisitResponse, 201)
     @api_view(["GET", "POST"])
@@ -210,6 +219,11 @@ class VisitController:
     @permission_classes([CanManage])
     def statistics(request: Request) -> Response:
         return _statistics(request)
+
+
+class OcrNotConfigured(APIException):
+    status_code = 503
+    default_detail = Constants.ocr_not_configured
 
 
 class VisitFileController:

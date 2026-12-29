@@ -14,6 +14,7 @@ from smly_apps.common.exceptions import Conflict
 from smly_apps.common.pagination import GetAll, apply_list_params, paginate
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope, build_scope
+from smly_apps.gate_operations.models import VehicleEntry
 from smly_apps.organizations.dates import zone_of
 from smly_apps.organizations.models import Society
 from smly_apps.security.models import Gate
@@ -170,6 +171,11 @@ class VisitView:
             visit.status = Status.APPROVED if approve else Status.REJECTED
             visit.decided_by, visit.decided_at = actor, timezone.now()
             visit.save()
+            # The visitor's vehicle carries the same answer.
+            VehicleEntry.objects.filter(visit=visit, status=VehicleEntry.Status.PENDING).update(
+                status=VehicleEntry.Status(visit.status), decided_by=actor, decided_at=visit.decided_at,
+                updated_at=visit.decided_at,
+            )
             event = "visit_approved" if approve else "visit_rejected"
             audit(event, visit, actor, {"status": visit.status})
             answer = "may enter" if approve else "may not enter"

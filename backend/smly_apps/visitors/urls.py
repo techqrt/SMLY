@@ -1,6 +1,7 @@
 """Mounted at `api/v1/visitors/`."""
 from django.urls import path
 
+from smly_apps.archive.controllers import ArchiveController
 from smly_apps.visitors.controllers.visitors import (
     VisitController,
     VisitFileController,
@@ -13,6 +14,9 @@ urlpatterns = [
     path("pending-approvals/", VisitController.pending),
     path("active/", VisitController.active),
     path("statistics/", VisitController.statistics),
+    path("extract-details/", VisitController.extract_details),
+    path("archive/", ArchiveController.collection),
+    path("archive/<int:record_id>/files/<int:index>/", ArchiveController.file),
     path("verify-code/", VisitInvitationController.verify),
     path("pre-approvals/", VisitInvitationController.collection),
     path("pre-approvals/<int:invitation_id>/", VisitInvitationController.detail),

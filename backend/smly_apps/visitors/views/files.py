@@ -7,10 +7,12 @@ from rest_framework.response import Response
 from smly.constants import Constants
 from smly_apps.access.permission_registry import Perm
 from smly_apps.accounts.models import User
+from smly_apps.archive.views import archived_file
 from smly_apps.common.exceptions import Conflict
 from smly_apps.common.files import IMAGES, PDF, check_upload, download, read_token
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope, build_scope
+from smly_apps.gate_operations.views.vehicles import VehicleView
 from smly_apps.visitors.access import visible_visits
 from smly_apps.visitors.models import Visit, VisitDocument
 from smly_apps.visitors.views.common import SALT, announce, audit, signed_link, stored_name
@@ -83,6 +85,15 @@ class VisitFileView:
             suffix = visit.photo.name.rsplit(".", 1)[-1]
             content_type = "image/png" if suffix == "png" else "image/jpeg"
             return download(visit.photo, f"visitor-{visit.pk}.{suffix}", content_type)
+        if claim["kind"] == "vehicle":
+            entry = VehicleView().visible(scope, user).filter(pk=claim["file"]).first()
+            if entry is None or not entry.photo:
+                raise Http404
+            suffix = entry.photo.name.rsplit(".", 1)[-1]
+            content_type = "image/png" if suffix == "png" else "image/jpeg"
+            return download(entry.photo, f"vehicle-{entry.pk}.{suffix}", content_type)
+        if claim["kind"] == "archive":
+            return archived_file(scope, user, claim["file"], claim["index"])
         row = _documents(scope).filter(pk=claim["file"]).select_related("visit").first()
         if row is None:
             raise Http404

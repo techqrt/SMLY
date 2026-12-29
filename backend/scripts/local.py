@@ -24,6 +24,7 @@ def environment(data_dir: Path, settings: str) -> dict:
     env["DJANGO_SETTINGS_MODULE"] = settings
     env["SECURE_HTTPS"] = "False"
     env["CACHE_URL"] = "locmem"
+    env["ARCHIVE_DB_NAME"] = "smly_archive"
     return env
 
 
@@ -38,6 +39,8 @@ def main() -> int:
     data_dir.mkdir(parents=True, exist_ok=True)
     server = pgserver.get_server(data_dir)  # stopped when this process exits
     server.psql("select 1;")
+    if "smly_archive" not in server.psql("select datname from pg_database;"):
+        server.psql("create database smly_archive;")
 
     if mode == "manage":
         env = environment(data_dir, "smly.settings")

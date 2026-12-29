@@ -81,8 +81,8 @@ def residents(visit: Visit) -> list:
     return approvers_of(visit.flat_id)
 
 
-def signed_link(kind: str, pk: int, user) -> dict:
-    token = make_token(SALT, {"kind": kind, "file": pk, "user": user.pk})
+def signed_link(kind: str, pk: int, user, **extra) -> dict:
+    token = make_token(SALT, {"kind": kind, "file": pk, "user": user.pk, **extra})
     return {"url": f"/api/v1/visitors/files/{token}/", "expiresIn": LINK_SECONDS}
 
 

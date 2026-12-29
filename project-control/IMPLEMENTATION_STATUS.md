@@ -1,8 +1,35 @@
 # Implementation Status
 
-**Active module:** M11 (part A built, part B not started) · **Next:** M11 part B when asked; M08 test-mode run still open
+**Active module:** none · M00–M11 built · **Next:** M12 plan when the user asks; M08 test-mode run still open
 
 ## Log
+### 2026-12-29 — Deliveries can be left at the gate
+- `deliveries/{id}/leave-at-gate/` (guard) from pending or approved, not rejected; no approval
+  needed; everyone living in the flat (and flagged family) is notified; receipt can be confirmed afterwards. Uncollected items are
+  not archived.
+- Results: 367 tests and schema validation pass. Next: M12 plan when asked.
+### 2026-12-29 — M11 part B changes after review
+- Deliveries and vehicles now need a resident of the flat to approve (`.../approve/`,
+  `.../reject/`); a flat with nobody to answer takes no entry. A visitor's vehicle follows the
+  visit's answer.
+- New `resident_vehicles` table and `gate-operations/resident-vehicles/`: a resident adds a
+  plate once and it enters unasked, only while that resident still answers for the flat.
+- The archive now runs at 20:30 UTC (02:00 in India); it was 08:30 in India. Worker and
+  scheduler commands are in `backend/README.md`.
+- Results: 365 tests and schema validation pass. A real Celery worker and beat ran the archive
+  task against a temporary fake Redis (interval shortened to 5 s).
+- Migration `gate_operations.0001` was rewritten (never committed).
+- Not tried: a real Redis server, the 20:30 firing itself.
+### 2026-12-29 — M11 part B Gate operations and archive committed on `Rayyan`
+- `smly_apps/gate_operations` (deliveries, vehicles with plate photo, material movement) and
+  `smly_apps/archive` (second database, router, daily task, `archive_old_records`, search and
+  file links under `visitors/archive/`). `visitors/extract-details/` answers 503.
+- New settings `ARCHIVE_DB_NAME`, `ARCHIVE_DB_HOST`, `ARCHIVE_AFTER_DAYS` (30). `local.py`
+  creates the second database. Deploy needs `migrate --database=archive`.
+- One table `archived_records` instead of one per kind.
+- Results: 361 tests and schema validation pass on PostgreSQL 16.2; both dev databases migrated.
+- Not tried: a separate archive server, Celery beat, real volumes.
+- Next: M12 plan when asked.
 ### 2026-12-29 — M11 part A Visitors built, committed on `Rayyan`
 - `smly_apps/visitors` (visits, invitations, photos, ID documents) and `smly_apps/notifications`
   (devices, FCM sender, three WebSockets). ASGI routes; `daphne` serves `runserver`.

@@ -84,6 +84,14 @@ per-event access, push recipients and dead tokens, schema, 351 tests. Open: **no
 through Firebase**; channel layer and Celery never run against Redis; photos not virus-scanned;
 an approved visit does not expire if never checked in.
 
+## M11 part B record (2026-12-29)
+Passed: role matrix, isolation, resident visibility, state order, one plate inside once,
+resident-only material approval, private vehicle photos, archive move, interrupted and repeated
+runs, archive search and file access audited, resident approval of deliveries and vehicles,
+resident-registered vehicles, left-at-gate deliveries, schema, 367 tests; worker and beat ran the archive task against a
+fake Redis. Open: the archive database needs its own backup; a worker and exactly one beat must
+run in deployment; never run against a real Redis server.
+
 ## Before production
 - [ ] `DEBUG` off; hosts and CORS restricted; secrets from environment
 - [ ] HTTPS; rate limits on login, OTP and webhooks

@@ -1,6 +1,6 @@
 # M11 Visitors and gate operations: Plan (2026-12-29)
 
-Status: part A approved and built 2026-12-29 (351 tests). Part B not started.
+Status: approved and built 2026-12-29 (part A 351 tests, part B 367 after section 11).
 
 ## 1. Requirement
 A guard records who comes to a flat, the residents approve or reject, entry and exit times are
@@ -101,3 +101,12 @@ token; send failure; archive interrupted halfway.
 2. Regular visitors use a repeating pass.
 3. A resident of the flat approves material movement.
 4. No OCR provider yet.
+
+## 11. Changes after part B review (user, 2026-12-29)
+1. A resident of the flat approves every delivery and vehicle before entry; no staff override.
+2. A resident registers their own vehicle once; it then enters without asking. The
+   registration stops counting when that resident no longer answers for the flat.
+3. A visitor's vehicle takes the answer given to the visit.
+4. The archive runs at night in India (20:30 UTC).
+5. A guard can mark a delivery "left at gate" without approval (not a rejected one). Everyone
+   living in the flat is told; an uncollected item is not archived.

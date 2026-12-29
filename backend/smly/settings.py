@@ -43,6 +43,8 @@ INSTALLED_APPS = [
     "smly_apps.security",
     "smly_apps.notifications",
     "smly_apps.visitors",
+    "smly_apps.gate_operations",
+    "smly_apps.archive",
 ]
 
 MIDDLEWARE = [
@@ -86,6 +88,14 @@ DATABASES = {
         "OPTIONS": {"connect_timeout": 3},
     }
 }
+# Old gate records live apart from daily work (ADR 040). Same server unless told otherwise.
+DATABASES["archive"] = {
+    **DATABASES["default"],
+    "NAME": Configurations.archive_db_name,
+    "HOST": Configurations.archive_db_host or Configurations.db_host,
+}
+DATABASE_ROUTERS = ["smly_apps.archive.router.ArchiveRouter"]
+ARCHIVE_AFTER_DAYS = Configurations.archive_after_days
 
 AUTH_USER_MODEL = "accounts.User"
 AUTH_PASSWORD_VALIDATORS = [
@@ -141,6 +151,8 @@ SPECTACULAR_SETTINGS = {
     "ENUM_NAME_OVERRIDES": {
         "AdjustmentKindEnum": "smly_apps.maintenance.models.BillAdjustment.Kind",
         "IncidentKindEnum": ["suspicious", "accident", "security", "other"],
+        "DeliveryKindEnum": ["food", "courier", "parcel"],
+        "ArchiveKindEnum": ["visit", "delivery", "vehicle"],
     },
 }
 
@@ -183,6 +195,10 @@ CELERY_TASK_ALWAYS_EAGER = Configurations.celery_eager
 CELERY_TASK_EAGER_PROPAGATES = True
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_BEAT_SCHEDULE = {
+    "archive-gate-records": {
+        "task": "smly_apps.archive.tasks.archive_old_records",
+        "schedule": crontab(hour=20, minute=30),  # UTC: 02:00 the next night in India
+    },
     "daily-billing": {"task": "smly_apps.maintenance.tasks.run_daily_billing", "schedule": crontab(hour=1, minute=0)},
     "recheck-payments": {"task": "smly_apps.payments.tasks.recheck_open_payments", "schedule": crontab(minute="*/15")},
     "reconcile-settlements": {"task": "smly_apps.payments.tasks.reconcile_daily", "schedule": crontab(hour=2, minute=0)},

@@ -16,6 +16,10 @@ class Configurations:
     db_host: str = config("DB_HOST", default="localhost")
     db_port: str = config("DB_PORT", default="5432")
 
+    archive_db_name: str = config("ARCHIVE_DB_NAME", default="smly_archive")
+    archive_db_host: str = config("ARCHIVE_DB_HOST", default="")
+    archive_after_days: int = config("ARCHIVE_AFTER_DAYS", default=30, cast=int)
+
     redis_url: str = config("REDIS_URL", default="redis://localhost:6379/0")
     celery_eager: bool = config("CELERY_TASK_ALWAYS_EAGER", default=False, cast=bool)
     private_media_root: str = config("PRIVATE_MEDIA_ROOT", default="private_media")

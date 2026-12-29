@@ -28,13 +28,22 @@ def viewer_occupancies(user, society_ids) -> QuerySet:
     return current_occupancies(user, society_ids).filter(VIEWERS)
 
 
-def approvers_of(flat_id: int) -> list:
+def _users_of(flat_id: int, who: Q) -> list:
     return list(
         Occupancy.objects.filter(
-            APPROVERS, flat_id=flat_id, end_date__isnull=True, resident__is_active=True,
+            who, flat_id=flat_id, end_date__isnull=True, resident__is_active=True,
             resident__user__is_active=True,
         ).values_list("resident__user_id", flat=True)
     )
+
+
+def approvers_of(flat_id: int) -> list:
+    return _users_of(flat_id, APPROVERS)
+
+
+def viewers_of(flat_id: int) -> list:
+    """Everyone living in the flat, and family members given the approval right."""
+    return _users_of(flat_id, VIEWERS)
 
 
 def staff_societies(scope: TenantScope) -> frozenset:
