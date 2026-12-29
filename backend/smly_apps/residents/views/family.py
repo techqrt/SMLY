@@ -16,7 +16,8 @@ from smly_apps.organizations.views.common import apply_changes
 from smly_apps.residents.access import allows
 from smly_apps.residents.dataclasses.request import AddFamilyRequest
 from smly_apps.residents.models import Occupancy, Resident
-from smly_apps.residents.occupancy import end, occupy, past_date
+from smly_apps.organizations.dates import past_date
+from smly_apps.residents.occupancy import end, occupy
 from smly_apps.residents.views.common import family_rows
 from smly_apps.residents.views.resident import find_resident
 from smly_apps.units.views.common import lock_society

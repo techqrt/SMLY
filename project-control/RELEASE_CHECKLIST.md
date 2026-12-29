@@ -44,6 +44,11 @@ Passed: role matrix, isolation, account reach, invitation accept and limits, aud
 199 tests. Open: no live-server smoke test; no real SMS or email sender; a society admin can
 link an unaffiliated account by phone and then see and rename it.
 
+## M06 record (2026-12-29)
+Passed: role matrix, isolation, exact decimals, overdraw, idempotency, parallel transfers,
+append-only trigger, balance command, audit, schema, 218 tests. Open: no live-server smoke
+test; `check_fund_balances` is not scheduled.
+
 ## Before production
 - [ ] `DEBUG` off; hosts and CORS restricted; secrets from environment
 - [ ] HTTPS; rate limits on login, OTP and webhooks

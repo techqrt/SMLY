@@ -18,7 +18,8 @@ from smly_apps.residents.dataclasses.request import (
     TransferFlatRequest,
 )
 from smly_apps.residents.models import Occupancy, Resident
-from smly_apps.residents.occupancy import end, occupy, past_date
+from smly_apps.organizations.dates import past_date
+from smly_apps.residents.occupancy import end, occupy
 from smly_apps.residents.views.common import occupancy_rows
 from smly_apps.units.models import Flat
 from smly_apps.units.views.common import lock_society
