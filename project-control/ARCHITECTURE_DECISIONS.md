@@ -62,9 +62,17 @@ Changes approved 2026-12-28 with M01:
 | 038 | Accepted | Replaces the reach of 032: society admins rename only accounts that belong to no society outside their own | User, 2026-12-29 |
 | 039 | Accepted | Each society has its own Razorpay account; RWP never holds the money | User, 2026-12-29 |
 
+| 040 | Accepted | M11 stores visitors' ID photos and car or bike photos with number plate, with no auto-delete; old records move to a separate archive database outside daily queries | User, 2026-12-29 |
+| 041 | Accepted | Spec features without endpoints are proposed in the related module's plan | User, 2026-12-29 |
+
+040: the user states they have legal permission to store these records (2026-12-29). Purpose:
+residents' safety, so that past visitors (for example last month's) can be checked after a
+crime. M11 plan: propose keeping the last month in the main database and older records in the
+archive, with access limited and audited.
+
 ## Open questions (with the module that needs the answer)
 1. Answered 2026-12-29: see 039.
 2. M01/M14: SMS, WhatsApp and email providers?
 3. M00: cloud storage provider and hosting target?
-4. M11: OCR provider, and may ID documents be stored at all? Retention period?
-6. Features with no endpoints (see `FEATURE_REGISTRY.md`): add endpoints or defer?
+4. M11: OCR provider? Storage and retention answered 2026-12-29: see 040.
+6. Features with no endpoints: answered 2026-12-29, see 041.
