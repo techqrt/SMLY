@@ -96,6 +96,13 @@ archive, with access limited and audited.
 | 056 | Built in M09 | Gateway fee expenses are system entries with no user, booked at reconciliation and retried while the fund is short | Nobody typed them; a fund never goes negative |
 | 057 | Built in M09 | Attachments open through a 5-minute signed link that rechecks access; type is decided by content | Private files without a storage service |
 
+| ID | Status | Decision | Why |
+|---|---|---|---|
+| 058 | Accepted | Check-in needs a selfie; kept with no automatic delete; no face matching | User, 2026-12-29 (retention as planned) |
+| 059 | Accepted | Shifts are single or repeated daily (at most 31 days); incidents are staff only; each guard signs in as themselves | User, 2026-12-29 |
+| 060 | Built in M10 | Guards are staff records; attendance is the two times on a shift; activity is read from the audit log | No duplicate data |
+| 061 | Built in M10 | `ws/guard-activity/` and pending visitors in handovers ship with M11 | They need the visitor dispatcher (ADR 011) |
+
 ## Open questions (with the module that needs the answer)
 1. Answered 2026-12-29: see 039.
 2. M01/M14: SMS, WhatsApp and email providers?

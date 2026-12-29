@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     "smly_apps.finance",
     "smly_apps.maintenance",
     "smly_apps.payments",
+    "smly_apps.security",
 ]
 
 MIDDLEWARE = [
@@ -131,6 +132,11 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SERVE_PERMISSIONS": ["smly_apps.common.permissions.SchemaAccess"],
+    # Two apps have a field called `kind`.
+    "ENUM_NAME_OVERRIDES": {
+        "AdjustmentKindEnum": "smly_apps.maintenance.models.BillAdjustment.Kind",
+        "IncidentKindEnum": ["suspicious", "accident", "security", "other"],
+    },
 }
 
 SIMPLE_JWT = {

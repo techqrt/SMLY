@@ -34,8 +34,12 @@ class StaffView:
     data_update = "Staff member updated successfully"
     data_delete = "Staff member removed successfully"
 
+    @staticmethod
+    def base(scope: TenantScope):
+        return Staff.objects.for_scope(scope)
+
     def get_all_extract(self, params: GetAll, scope: TenantScope, society_id: int | None = None) -> Response:
-        queryset = Staff.objects.for_scope(scope)
+        queryset = self.base(scope)
         if society_id:
             self._require_society(scope, society_id)
             queryset = queryset.filter(society_id=society_id)
@@ -98,9 +102,8 @@ class StaffView:
         if society_id not in scope.society_ids:
             raise Http404
 
-    @staticmethod
-    def _find(scope: TenantScope, staff_id: int) -> Staff:
-        staff = Staff.objects.for_scope(scope).filter(pk=staff_id).first()
+    def _find(self, scope: TenantScope, staff_id: int) -> Staff:
+        staff = self.base(scope).filter(pk=staff_id).first()
         if staff is None:
             raise Http404
         return staff

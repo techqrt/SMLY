@@ -69,6 +69,13 @@ signed link expiry and revoked access, reports against the ledger, audit, schema
 Open: no live-server smoke test; attachments are not virus-scanned; download links appear in
 server access logs (valid 5 minutes, access rechecked).
 
+## M10 record (2026-12-29)
+Passed: plan approved, role matrix, isolation, guard sees own shifts only, overlap and parallel
+create, check-in window and selfie checks, private selfie and incident photos, corrections
+audited, leaving cancels shifts, handover acknowledge, schema, 330 tests. Open: no live-server
+smoke test; a selfie cannot be proven live; photos are not virus-scanned; selfies are kept with
+no automatic delete; overlap is checked per society, not across societies.
+
 ## Before production
 - [ ] `DEBUG` off; hosts and CORS restricted; secrets from environment
 - [ ] HTTPS; rate limits on login, OTP and webhooks
