@@ -73,6 +73,29 @@ archive, with access limited and audited.
 | 042 | Accepted | One ledger per fund (not double-entry); funds never negative; one person may transfer; residents see totals in M09 | User, 2026-12-29 |
 | 043 | Built in M06 | Money is sent and returned as strings; a society's currency is fixed once its ledger has entries | No floats; amounts carry no currency |
 
+| ID | Status | Decision | Why |
+|---|---|---|---|
+| 044 | Built in M07 | Bills do not touch the ledger; only money received does. Offline payments are recorded in M07; paying above the due amount is refused | User, 2026-12-29 |
+| 045 | Built in M07 | Bills by relation: owner all, tenant from the move-in month, family with `can_pay_bills` as their sponsor, nobody after moving out | User, 2026-12-29 |
+| 046 | Built in M07 | Late fees are recomputed from dates and payments, on unpaid charges only; a fee already paid or waived is never taken back | Safe to rerun; corrects late data entry |
+| 047 | Built in M07 | PDFs use `reportlab` and print the currency code | User, 2026-12-29 |
+| 048 | Built in M07 | Society, fund and bill locks are `FOR NO KEY UPDATE` | Generation and payments would otherwise deadlock through foreign keys |
+
+| ID | Status | Decision | Why |
+|---|---|---|---|
+| 049 | Accepted | Online payment is optional and always for the full due; cash is the main way residents pay and stays as built | User, 2026-12-29 |
+| 050 | Accepted | Money that no longer fits its bill is held as unapplied, outside the ledger, until staff refund it; the Razorpay fee is recorded and booked in M09 | User, 2026-12-29 |
+| 051 | Accepted | Only RWP enters a society's Razorpay keys; secrets are encrypted with a key from the environment | User, 2026-12-29 |
+| 052 | Built in M08 | A refund leaves the fund when requested and returns if it fails; the webhook address carries a per-society reference | Money cannot be spent twice; secret found without trusting the body |
+
+| ID | Status | Decision | Why |
+|---|---|---|---|
+| 053 | Accepted | Anyone holding `expense.approve` may approve, own expenses included; money leaves the fund at approval | User, 2026-12-29 |
+| 054 | Accepted | Residents with a current flat see every approved expense with its bills, plus fund balances and monthly totals | User, 2026-12-29 |
+| 055 | Built in M09 | An income correction posts the new entry, then a reversal dated like the old one; a cancel reverses with today's date | Monthly figures stay right; spent money cannot be withdrawn |
+| 056 | Built in M09 | Gateway fee expenses are system entries with no user, booked at reconciliation and retried while the fund is short | Nobody typed them; a fund never goes negative |
+| 057 | Built in M09 | Attachments open through a 5-minute signed link that rechecks access; type is decided by content | Private files without a storage service |
+
 ## Open questions (with the module that needs the answer)
 1. Answered 2026-12-29: see 039.
 2. M01/M14: SMS, WhatsApp and email providers?

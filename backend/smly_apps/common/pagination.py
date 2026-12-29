@@ -113,6 +113,8 @@ def _filter_lookup(field: str, value: str) -> dict:
             raise serializers.ValidationError({"filter_value": "Give true or false"})
         # The public name says "has a value", the lookup asks "is empty".
         return {field: value == "false"}
+    if field.endswith("__iexact"):
+        return {field: value}
     if not field.endswith("__exact"):
         return {f"{field}__icontains": value}
     if value in ("true", "false"):

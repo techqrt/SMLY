@@ -38,5 +38,10 @@ class Configurations:
     throttle_auth_identifier: str = config("THROTTLE_AUTH_IDENTIFIER", default="10/hour")
     throttle_password_change: str = config("THROTTLE_PASSWORD_CHANGE", default="10/hour")
 
+    # Newest first, comma separated. Make one with `Fernet.generate_key()`.
+    payment_encryption_keys: list = config("PAYMENT_ENCRYPTION_KEY", default="", cast=Csv())
+    throttle_payment: str = config("THROTTLE_PAYMENT", default="30/minute")
+    throttle_webhook: str = config("THROTTLE_WEBHOOK", default="600/minute")
+
     pagination_count: int = 10
     pagination_max_limit: int = 100

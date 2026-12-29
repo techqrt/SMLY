@@ -11,4 +11,5 @@ def lock_society(scope: TenantScope, society_id: int) -> Society:
     """
     if society_id not in scope.society_ids:
         raise Http404
-    return Society.objects.select_for_update().get(pk=society_id)
+    # "No key": writers still queue, while rows that only point at the society can be inserted.
+    return Society.objects.select_for_update(no_key=True).get(pk=society_id)

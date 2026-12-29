@@ -49,6 +49,26 @@ Passed: role matrix, isolation, exact decimals, overdraw, idempotency, parallel 
 append-only trigger, balance command, audit, schema, 218 tests. Open: no live-server smoke
 test; `check_fund_balances` is not scheduled.
 
+## M07 record (2026-12-29)
+Passed: role matrix, isolation, resident visibility, exact decimals, idempotency, parallel
+generation and payments, late fee cases, ledger balance, PDF viewed, audit, schema, 251 tests,
+2,002 bills generated in under 1 s locally. Open: no live-server smoke test; Celery worker and
+beat never run; one-off bill creation is not idempotent; PDFs cannot show Indian scripts.
+
+## M08 record (2026-12-29)
+Passed: role matrix, isolation, signatures, repeated and out-of-order events, parallel verify
+and webhook, parallel refunds, unapplied money, refund failure paths, secrets absent from
+responses and audit, client request shape and error mapping (network mocked), schema, 291
+tests. Open: **never run against Razorpay** (needs test keys and a public webhook address);
+Celery worker and beat never run.
+
+## M09 record (2026-12-29)
+Passed: plan approved, role matrix, isolation, resident visibility, approval states, parallel
+approvals, overdraw, income idempotency, fee booked once and retried, upload content and size,
+signed link expiry and revoked access, reports against the ledger, audit, schema, 313 tests.
+Open: no live-server smoke test; attachments are not virus-scanned; download links appear in
+server access logs (valid 5 minutes, access rechecked).
+
 ## Before production
 - [ ] `DEBUG` off; hosts and CORS restricted; secrets from environment
 - [ ] HTTPS; rate limits on login, OTP and webhooks

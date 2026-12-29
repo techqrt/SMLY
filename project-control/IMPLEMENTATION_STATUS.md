@@ -1,8 +1,53 @@
 # Implementation Status
 
-**Active module:** none · M00–M06 done · **Next:** M07 plan (awaiting the user)
+**Active module:** none · M00–M09 built · **Next:** M10 plan when asked; M08 test-mode run still open
 
 ## Log
+### 2026-12-29 — M09 Income, expenses and statements built, committed on `Rayyan`
+- `smly_apps/finance`: other income, expense categories, expenses with approval, bill
+  attachments with signed links, dashboard, cash flow, balance sheet, gateway fee booking.
+- `expense.create`, `expense.approve` (society admin): access migration 0012; finance
+  migration 0005 (four tables, `income`/`expense` entry types, `created_by` may be empty).
+- An income correction dates its reversal like the entry it undoes; a cancel dates it today.
+- Results: 313 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not tried: live-server smoke test; fee booking against a real Razorpay report.
+- Next: M10 plan when the user asks.
+### 2026-12-29 — M09 plan
+- Wrote `docs/M09_PLAN.md`. No code, no tests.
+- Answered: anyone with approve right may approve, bill attachments now, residents see every
+  approved expense, money moves at approval.
+- Next: user approves.
+### 2026-12-29 — M08 Payments built, committed on `Rayyan`
+- `smly_apps/payments`: accounts, checkout, verify, webhook, refunds, reconciliation, two
+  scheduled tasks; `api/v1/payments/` and `api/v1/finance/reconciliation/`.
+- `BillPayment` gains `online` and `refunded_amount`; finance entry type `refund`;
+  `payment.view/refund/reconcile` (society admin), `payment.configure` (RWP): migration 0011.
+- New dependency `cryptography`; new setting `PAYMENT_ENCRYPTION_KEY`.
+- Results: 291 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not done: any call to Razorpay itself.
+- Next: test-mode run with a society's test keys; then the M09 plan.
+### 2026-12-29 — M08 plan
+- Wrote `docs/M08_PLAN.md`. No code, no tests.
+- Razorpay behaviour read from its official docs.
+- Answered: unapplied money held, keys entered by RWP only, fee recorded for M09, online pays
+  the full due only.
+- Next: user approves.
+### 2026-12-29 — M07 Maintenance bills built, committed on `Rayyan`
+- `smly_apps/maintenance`: categories, plans, bills, monthly generation, late fees,
+  adjustments, cancel, offline payments and reversal, PDF bill and receipt, resident views,
+  summaries; daily task `run_daily_billing` (01:00 UTC).
+- `maintenance.view/manage/collect/adjust` (society admin): access migration 0010; finance
+  migration 0003 adds `bill_payment` entries. New dependency: `reportlab`.
+- Shared: list filters take `__iexact`; `zone_of`, `currency_of`; locks are "no key"; the
+  currency is also fixed once a society has bills.
+- Results: 251 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Next: M08 plan (payments) when the user asks.
+### 2026-12-29 — M07 plan
+- Wrote `docs/M07_PLAN.md`. No code, no tests.
+- PMS has no maintenance billing.
+- Answered: offline payments in M07, bills visible by relation, overpayment refused, PDFs in
+  M07.
+- Next: user approves.
 ### 2026-12-29 — M06 Funds and ledger built, committed on `Rayyan`
 - `smly_apps/finance`: funds, opening balance, transfers, ledger, reversals,
   `check_fund_balances`; append-only trigger on `ledger_entries`.

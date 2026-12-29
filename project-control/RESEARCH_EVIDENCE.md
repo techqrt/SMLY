@@ -57,3 +57,6 @@ PostgreSQL 16.2 from the virtualenv.
 - Razorpay webhooks: HMAC-SHA256 of raw body with webhook secret in `X-Razorpay-Signature`;
   `x-razorpay-event-id` identifies duplicates; delivery is at-least-once and may be out of
   order: https://razorpay.com/docs/webhooks/validate-test/
+
+- 2026-12-29: Razorpay orders, checkout signature, webhooks, capture, refunds and settlement
+  report facts and links are in `docs/M08_PLAN.md` section 4.

@@ -26,7 +26,7 @@ class EntryData(serializers.Serializer):
     transferId = serializers.IntegerField(allow_null=True)
     reversesId = serializers.IntegerField(allow_null=True)
     reversedById = serializers.IntegerField(allow_null=True)
-    createdBy = serializers.CharField(allow_blank=True)
+    createdBy = serializers.CharField(allow_blank=True, allow_null=True)
     createdAt = serializers.DateTimeField()
 
 

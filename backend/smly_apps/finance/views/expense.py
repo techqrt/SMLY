@@ -1,0 +1,269 @@
+"""Expense categories, expenses and their approval. Money leaves the fund at approval."""
+from django.db import transaction
+from django.db.models import Max
+from django.http import Http404
+from django.utils import timezone
+from rest_framework import status
+from rest_framework.response import Response
+
+from smly.constants import Constants
+from smly_apps.access.permission_registry import Perm
+from smly_apps.audit.writer import record_audit
+from smly_apps.common.exceptions import Conflict
+from smly_apps.common.pagination import GetAll, apply_list_params, paginate
+from smly_apps.common.responses import success_response
+from smly_apps.common.tenancy import TenantScope
+from smly_apps.finance.access import staff_societies, visible_expenses
+from smly_apps.finance.dataclasses.request import (
+    CreateCategoryRequest,
+    CreateExpenseRequest,
+    ReasonRequest,
+)
+from smly_apps.finance.ledger import lock_funds, post
+from smly_apps.finance.models import Expense, ExpenseAttachment, ExpenseCategory, Fund, LedgerEntry
+from smly_apps.finance.views.common import money_rows
+from smly_apps.finance.views.fund import find_fund
+from smly_apps.organizations.dates import past_date, today
+from smly_apps.organizations.views.common import apply_changes
+from smly_apps.units.views.common import lock_society
+
+Status = Expense.Status
+EDITABLE = (Status.DRAFT, Status.REJECTED)
+
+CATEGORY_COLUMNS = {
+    "id": "categoryId",
+    "society_id": "societyId",
+    "name": "name",
+    "description": "description",
+    "is_active": "isActive",
+}
+PUBLIC_COLUMNS = {
+    "id": "expenseId",
+    "society_id": "societyId",
+    "number": "number",
+    "category__name": "categoryName",
+    "amount": "amount",
+    "expense_date": "expenseDate",
+    "vendor": "vendor",
+    "description": "description",
+    "place": "place",
+}
+STAFF_COLUMNS = {
+    **PUBLIC_COLUMNS,
+    "category_id": "categoryId",
+    "fund_id": "fundId",
+    "method": "method",
+    "reference": "reference",
+    "status": "status",
+    "reason": "reason",
+    "created_by__name": "createdBy",
+    "decided_by__name": "decidedBy",
+    "decided_at": "decidedAt",
+}
+
+
+def expense_rows(ids: list, staff_of: frozenset, values: str = "") -> list:
+    """Staff see the whole record; a resident sees what was spent, on what and the bills."""
+    found = {row["id"]: row for row in Expense.objects.filter(pk__in=ids).values(*STAFF_COLUMNS)}
+    rows = [found[pk] for pk in ids]
+    files: dict = {}
+    for row in ExpenseAttachment.objects.filter(expense_id__in=ids).order_by("pk"):
+        files.setdefault(row.expense_id, []).append(
+            {"fileId": row.pk, "name": row.name, "contentType": row.content_type, "size": row.size}
+        )
+    result = []
+    for row in rows:
+        columns = STAFF_COLUMNS if row["society_id"] in staff_of else PUBLIC_COLUMNS
+        kept = {name: row[name] for name in columns}
+        data = money_rows([kept], columns, values)[0]
+        if not values:
+            data["attachments"] = files.get(row["id"], [])
+        result.append(data)
+    return result
+
+
+def lock_expense(scope: TenantScope, expense_id: int) -> Expense:
+    expense = (
+        Expense.objects.for_scope(scope)
+        .select_for_update(of=("self",), no_key=True)
+        .select_related("society__organization", "ledger_entry")
+        .filter(pk=expense_id)
+        .first()
+    )
+    if expense is None:
+        raise Http404
+    return expense
+
+
+def _audit(action: str, row, actor, values: dict) -> None:
+    record_audit(
+        action=action, entity=row, actor=actor, new_values=values,
+        organization_id=row.organization_id, society_id=row.society_id,
+    )
+
+
+class ExpenseCategoryView:
+    data_get = "Data fetched successfully"
+    data_create = "Category created successfully"
+    data_update = "Category updated successfully"
+
+    def get_all_extract(self, params: GetAll, scope: TenantScope) -> Response:
+        queryset = apply_list_params(
+            ExpenseCategory.objects.for_scope(scope).order_by("name", "pk"), params, search_fields=("name",)
+        )
+        rows, meta = paginate(queryset.values(*CATEGORY_COLUMNS), params)
+        return success_response(self.data_get, {"data": money_rows(rows, CATEGORY_COLUMNS, params.values), **meta})
+
+    def create_extract(self, params: CreateCategoryRequest, scope: TenantScope, actor) -> Response:
+        with transaction.atomic():
+            society = lock_society(scope, params.society_id)
+            category = ExpenseCategory.objects.create(
+                society=society, name=params.name, description=params.description
+            )
+            _audit("expense_category_created", category, actor, {"name": category.name})
+        return success_response(self.data_create, self._data(category), status.HTTP_201_CREATED)
+
+    def update_extract(self, changes: dict, scope: TenantScope, actor, category_id: int) -> Response:
+        with transaction.atomic():
+            category = ExpenseCategory.objects.for_scope(scope).filter(pk=category_id).first()
+            if category is None:
+                raise Http404
+            apply_changes(
+                category, changes, actor, "expense_category_updated",
+                organization_id=category.organization_id, society_id=category.society_id,
+            )
+        return success_response(self.data_update, self._data(category))
+
+    @staticmethod
+    def _data(category: ExpenseCategory) -> dict:
+        rows = list(ExpenseCategory.objects.filter(pk=category.pk).values(*CATEGORY_COLUMNS))
+        return money_rows(rows, CATEGORY_COLUMNS)[0]
+
+
+class ExpenseView:
+    data_get = "Data fetched successfully"
+    data_create = "Expense saved as a draft"
+    data_update = "Expense updated successfully"
+    data_submit = "Expense submitted for approval"
+    data_approve = "Expense approved"
+    data_reject = "Expense rejected"
+    data_cancel = "Expense cancelled"
+
+    def get_all_extract(self, params: GetAll, scope: TenantScope, user) -> Response:
+        queryset = apply_list_params(
+            visible_expenses(scope, user).order_by("-expense_date", "-pk"), params,
+            search_fields=("vendor", "description"), date_field="expense_date",
+        )
+        rows, meta = paginate(queryset.values_list("pk", flat=True), params)
+        data = expense_rows(rows, staff_societies(scope), params.values)
+        return success_response(self.data_get, {"data": data, **meta})
+
+    def get_extract(self, scope: TenantScope, user, expense_id: int) -> Response:
+        if not visible_expenses(scope, user).filter(pk=expense_id).exists():
+            raise Http404
+        return success_response(self.data_get, expense_rows([expense_id], staff_societies(scope))[0])
+
+    def create_extract(self, params: CreateExpenseRequest, scope: TenantScope, actor) -> Response:
+        society_id = find_fund(scope, params.fund_id).society_id
+        with transaction.atomic():
+            society = lock_society(scope, society_id)
+            self._check(society_id, params.category_id, params.fund_id)
+            number = (Expense.objects.filter(society=society).aggregate(last=Max("number"))["last"] or 0) + 1
+            values = vars(params).copy()
+            values["expense_date"] = past_date(society, params.expense_date, "expense_date")
+            expense = Expense.objects.create(society=society, number=number, created_by=actor, **values)
+            _audit("expense_created", expense, actor, {"amount": expense.amount, "number": number})
+        return success_response(self.data_create, self._data(expense), status.HTTP_201_CREATED)
+
+    def update_extract(self, changes: dict, scope: TenantScope, actor, expense_id: int) -> Response:
+        with transaction.atomic():
+            expense = lock_expense(scope, expense_id)
+            if expense.status not in EDITABLE:
+                raise Conflict(Constants.expense_not_editable)
+            self._check(
+                expense.society_id,
+                changes.get("category_id", expense.category_id),
+                changes.get("fund_id", expense.fund_id),
+            )
+            if "expense_date" in changes:
+                past_date(expense.society, changes["expense_date"], "expense_date")
+            apply_changes(
+                expense, changes, actor, "expense_updated",
+                organization_id=expense.organization_id, society_id=expense.society_id,
+            )
+        return success_response(self.data_update, self._data(expense))
+
+    def submit_extract(self, scope: TenantScope, actor, expense_id: int) -> Response:
+        with transaction.atomic():
+            expense = self._move(scope, expense_id, EDITABLE, Status.SUBMITTED)
+            expense.submitted_by, expense.reason = actor, ""
+            expense.decided_by = expense.decided_at = None
+            expense.save()
+            _audit("expense_submitted", expense, actor, {"amount": expense.amount})
+        return success_response(self.data_submit, self._data(expense))
+
+    def approve_extract(self, scope: TenantScope, actor, expense_id: int) -> Response:
+        with transaction.atomic():
+            expense = self._move(scope, expense_id, (Status.SUBMITTED,), Status.APPROVED)
+            fund = lock_funds(scope, [expense.fund_id])[expense.fund_id]
+            expense.ledger_entry = post(
+                fund, -expense.amount, LedgerEntry.Type.EXPENSE, expense.expense_date, actor,
+                expense.description[:300],
+            )
+            expense.decided_by, expense.decided_at = actor, timezone.now()
+            expense.save()
+            _audit("expense_approved", expense, actor, {"amount": expense.amount, "fund_id": fund.pk})
+        return success_response(self.data_approve, self._data(expense))
+
+    def reject_extract(self, params: ReasonRequest, scope: TenantScope, actor, expense_id: int) -> Response:
+        with transaction.atomic():
+            expense = self._move(scope, expense_id, (Status.SUBMITTED,), Status.REJECTED)
+            expense.decided_by, expense.decided_at, expense.reason = actor, timezone.now(), params.reason
+            expense.save()
+            _audit("expense_rejected", expense, actor, {"reason": params.reason})
+        return success_response(self.data_reject, self._data(expense))
+
+    def cancel_extract(self, scope: TenantScope, actor, expense_id: int) -> Response:
+        """An approved expense also gives its money back, and needs the approve permission."""
+        with transaction.atomic():
+            expense = lock_expense(scope, expense_id)
+            may = scope.restrict_to_permissions(
+                (Perm.expense_approve if expense.status == Status.APPROVED else Perm.expense_create,)
+            )
+            if expense.society_id not in may.society_ids:
+                raise Http404
+            if expense.status == Status.CANCELLED:
+                raise Conflict(Constants.expense_wrong_state)
+            if expense.status == Status.APPROVED:
+                fund = lock_funds(scope, [expense.fund_id])[expense.fund_id]
+                post(
+                    fund, expense.amount, LedgerEntry.Type.REVERSAL, today(expense.society), actor,
+                    "Expense cancelled", reverses=expense.ledger_entry,
+                )
+            expense.status, expense.decided_by, expense.decided_at = Status.CANCELLED, actor, timezone.now()
+            expense.save()
+            _audit("expense_cancelled", expense, actor, {"amount": expense.amount})
+        return success_response(self.data_cancel, self._data(expense))
+
+    @staticmethod
+    def _move(scope: TenantScope, expense_id: int, allowed: tuple, to: str) -> Expense:
+        expense = lock_expense(scope, expense_id)
+        if expense.status not in allowed:
+            raise Conflict(Constants.expense_wrong_state)
+        expense.status = to
+        return expense
+
+    @staticmethod
+    def _check(society_id: int, category_id: int, fund_id: int) -> None:
+        category = ExpenseCategory.objects.filter(pk=category_id, society_id=society_id).first()
+        fund = Fund.objects.filter(pk=fund_id, society_id=society_id).first()
+        if category is None or fund is None:
+            raise Http404
+        if not category.is_active:
+            raise Conflict(Constants.category_inactive)
+        if not fund.is_active:
+            raise Conflict(Constants.fund_inactive)
+
+    @staticmethod
+    def _data(expense: Expense) -> dict:
+        return expense_rows([expense.pk], frozenset({expense.society_id}))[0]

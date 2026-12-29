@@ -31,3 +31,7 @@ def effective_settings(*layers: dict) -> dict:
     for layer in layers:
         result.update({key: value for key, value in layer.items() if key in DEFAULT_SETTINGS})
     return result
+
+
+def currency_of(society) -> str:
+    return effective_settings(society.organization.settings, society.settings)["currency"]

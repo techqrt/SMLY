@@ -10,9 +10,9 @@ Status: Not started · Planned · In progress · Verified
 | M04 | P0 | `units/` | Building, wing, floor, flat, occupancy, bulk import | M03 | Verified 2026-12-28 (157 tests total) |
 | M05 | P0 | `users/` | Occupancy, flat residents and history, occupancy summary (from M04), residents, family access, staff, invitations | M04 | Verified 2026-12-29 (198 tests total) |
 | M06 | P0 | `finance/` core | Funds, ledger, fund transfers | M05 | Verified 2026-12-29 (218 tests total) |
-| M07 | P0 | `maintenance/` | Categories, plans, bills, monthly generation, penalties, adjustments | M06 | Not started |
-| M08 | P0 | `payments/` | Razorpay, webhooks, receipts, refunds, reconciliation | M07 | Not started |
-| M09 | P0 | `finance/` rest | Income, expenses and approval, dashboard, statements | M08 | Not started |
+| M07 | P0 | `maintenance/` | Categories, plans, bills, monthly generation, penalties, adjustments | M06 | Verified 2026-12-29 (251 tests total) |
+| M08 | P0 | `payments/` | Razorpay, webhooks, receipts, refunds, reconciliation | M07 | Built 2026-12-29 (291 tests total); not tried against Razorpay |
+| M09 | P0 | `finance/` rest | Income, expenses and approval, dashboard, statements (`docs/M09_PLAN.md`) | M08 | Verified 2026-12-29 (313 tests total) |
 | M10 | P0 | `security/` | Guards, gates, shifts, attendance, incidents, handover | M05 | Not started |
 | M11 | P0 | `visitors/`, `gate-operations/` | Visitors, approvals, pre-approval codes, OCR (optional), deliveries, vehicles, material; minimal push + WebSocket | M10 | Not started |
 | M12 | P1 | `service-providers/` | Categories, providers, services, reviews, invoices, marketplace browse and book (no platform payment, ADR 018) | M09 | Not started |

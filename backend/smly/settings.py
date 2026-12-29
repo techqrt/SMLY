@@ -1,6 +1,8 @@
 from datetime import timedelta
 from pathlib import Path
 
+from celery.schedules import crontab
+
 from smly.config import Configurations
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -34,6 +36,8 @@ INSTALLED_APPS = [
     "smly_apps.residents",
     "smly_apps.staff",
     "smly_apps.finance",
+    "smly_apps.maintenance",
+    "smly_apps.payments",
 ]
 
 MIDDLEWARE = [
@@ -117,6 +121,8 @@ REST_FRAMEWORK = {
         "auth_ip": Configurations.throttle_auth_ip,
         "auth_identifier": Configurations.throttle_auth_identifier,
         "auth_password_change": Configurations.throttle_password_change,
+        "payment": Configurations.throttle_payment,
+        "webhook": Configurations.throttle_webhook,
     },
 }
 
@@ -151,6 +157,14 @@ CELERY_BROKER_URL = REDIS_URL
 CELERY_TASK_ALWAYS_EAGER = Configurations.celery_eager
 CELERY_TASK_EAGER_PROPAGATES = True
 CELERY_TIMEZONE = TIME_ZONE
+CELERY_BEAT_SCHEDULE = {
+    "daily-billing": {"task": "smly_apps.maintenance.tasks.run_daily_billing", "schedule": crontab(hour=1, minute=0)},
+    "recheck-payments": {"task": "smly_apps.payments.tasks.recheck_open_payments", "schedule": crontab(minute="*/15")},
+    "reconcile-settlements": {"task": "smly_apps.payments.tasks.reconcile_daily", "schedule": crontab(hour=2, minute=0)},
+}
+
+PAYMENT_GATEWAY = "smly_apps.payments.gateway.RazorpayGateway"
+PAYMENT_ENCRYPTION_KEYS = Configurations.payment_encryption_keys
 
 LOGGING = {
     "version": 1,
