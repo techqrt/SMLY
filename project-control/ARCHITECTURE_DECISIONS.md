@@ -59,8 +59,11 @@ Changes approved 2026-12-28 with M01:
 | 036 | Built in M05 | Invitations match a verified phone or email, last 7 days, and are send-limited; creating one never looks up an account | No tokens to leak, no account probing, no message spam |
 | 037 | Built in M05 | RWP may reactivate accounts; guards sign in, other staff have no account | A deactivation must be reversible |
 
+| 038 | Accepted | Replaces the reach of 032: society admins rename only accounts that belong to no society outside their own | User, 2026-12-29 |
+| 039 | Accepted | Each society has its own Razorpay account; RWP never holds the money | User, 2026-12-29 |
+
 ## Open questions (with the module that needs the answer)
-1. M08: one Razorpay account per society, or one RWP account that settles to societies?
+1. Answered 2026-12-29: see 039.
 2. M01/M14: SMS, WhatsApp and email providers?
 3. M00: cloud storage provider and hosting target?
 4. M11: OCR provider, and may ID documents be stored at all? Retention period?

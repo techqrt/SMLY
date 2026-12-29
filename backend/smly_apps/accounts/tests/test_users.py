@@ -32,6 +32,13 @@ class UsersTests(ResidentTestCase):
         self.data(self.call(self.admin, "delete", self.url), 403)
         self.data(self.call(self.admin, "post", USERS, {"name": "N", "phone": "9200000003"}), 403)
 
+    def test_admin_cannot_rename_someone_who_is_also_elsewhere(self):
+        self.add("9200000001", self.blue_flat, user=self.blue_admin)
+        for admin in (self.admin, self.blue_admin):
+            self.data(self.call(admin, "get", self.url))
+            self.data(self.call(admin, "patch", self.url, {"name": "X"}), 403)
+        self.data(self.call(self.rwp, "patch", self.url, {"name": "By RWP"}))
+
     def test_admin_cannot_rename_rwp_or_platform_staff(self):
         self.add("9100000001", self.second)
         url = f"{USERS}{self.rwp.pk}/"
