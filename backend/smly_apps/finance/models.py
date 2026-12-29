@@ -59,6 +59,7 @@ class LedgerEntry(SocietyScopedModel):
         TRANSFER = "transfer"
         REVERSAL = "reversal"
         BILL_PAYMENT = "bill_payment"
+        REFUND = "refund"
 
     fund = models.ForeignKey(Fund, on_delete=models.PROTECT, related_name="entries")
     amount = money()

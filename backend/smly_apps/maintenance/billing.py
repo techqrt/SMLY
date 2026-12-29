@@ -18,6 +18,7 @@ from smly_apps.maintenance.models import (
 )
 from smly_apps.organizations.dates import today, zone_of
 from smly_apps.organizations.models import Society
+from smly_apps.payments.models import Refund
 from smly_apps.units.models import Flat
 
 ZERO = Decimal("0.00")
@@ -62,6 +63,9 @@ def _expected_fees(bill: Bill, on: dt.date) -> dict:
     payments = list(bill.payments.filter(reversed_at__isnull=True))
     adjustments = list(bill.adjustments.exclude(kind=BillAdjustment.Kind.LATE_FEE_WAIVER))
     zone = zone_of(bill.society)
+    refunds = list(
+        Refund.objects.filter(transaction__bill=bill, from_unapplied=False).exclude(status=Refund.Status.FAILED)
+    )
     expected = {}
     for sequence, day in enumerate(fee_dates(bill, on), start=1):
         # A reduction corrects the bill from the start; an added charge counts from when it was added.
@@ -69,6 +73,7 @@ def _expected_fees(bill: Bill, on: dt.date) -> dict:
             (a.amount for a in adjustments if a.amount < 0 or a.created_at.astimezone(zone).date() < day), ZERO
         )
         unpaid = bill.charges_total + adjusted - sum((p.amount for p in payments if p.paid_on < day), ZERO)
+        unpaid += sum((r.amount for r in refunds if r.created_at.astimezone(zone).date() < day), ZERO)
         if unpaid <= 0:
             continue
         if bill.late_fee_type == LateFee.Type.FIXED:

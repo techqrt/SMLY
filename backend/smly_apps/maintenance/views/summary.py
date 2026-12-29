@@ -31,7 +31,7 @@ class SummaryView:
             {"societyId": row["society_id"], "method": row["method"], "collected": row["amount_sum"],
              "payments": row["count"]}
             for row in payments.values("society_id", "method")
-            .annotate(amount_sum=Sum("amount"), count=Count("pk"))
+            .annotate(amount_sum=Sum(F("amount") - F("refunded_amount")), count=Count("pk"))
             .order_by("society_id", "method")
         ]
         return self._respond(societies, rows, ("collected",))

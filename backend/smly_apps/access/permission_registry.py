@@ -31,6 +31,10 @@ class Perm:
     maintenance_manage = "maintenance.manage"
     maintenance_collect = "maintenance.collect"
     maintenance_adjust = "maintenance.adjust"
+    payment_view = "payment.view"
+    payment_refund = "payment.refund"
+    payment_reconcile = "payment.reconcile"
+    payment_configure = "payment.configure"
 
 
 # code: (name, module, level)
@@ -61,4 +65,8 @@ PERMISSIONS = {
     Perm.maintenance_manage: ("Set up charges and make bills", "maintenance", SOCIETY),
     Perm.maintenance_collect: ("Record and reverse bill payments", "maintenance", SOCIETY),
     Perm.maintenance_adjust: ("Adjust and cancel bills", "maintenance", SOCIETY),
+    Perm.payment_view: ("View online payments and refunds", "payments", SOCIETY),
+    Perm.payment_refund: ("Refund online payments", "payments", SOCIETY),
+    Perm.payment_reconcile: ("Match payments against Razorpay", "payments", SOCIETY),
+    Perm.payment_configure: ("Enter a society's Razorpay keys", "payments", ORGANIZATION),
 }

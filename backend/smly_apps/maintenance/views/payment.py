@@ -91,6 +91,8 @@ class PaymentView:
             payment = BillPayment.objects.select_related("ledger_entry").filter(pk=payment_id, bill=bill).first()
             if payment is None:
                 raise Http404
+            if payment.method == BillPayment.Method.ONLINE:
+                raise Conflict(Constants.refund_instead)
             if payment.reversed_at:
                 raise Conflict(Constants.payment_reversed)
             on = past_date(bill.society, params.entry_date, "entry_date")

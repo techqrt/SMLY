@@ -81,6 +81,13 @@ archive, with access limited and audited.
 | 047 | Built in M07 | PDFs use `reportlab` and print the currency code | User, 2026-12-29 |
 | 048 | Built in M07 | Society, fund and bill locks are `FOR NO KEY UPDATE` | Generation and payments would otherwise deadlock through foreign keys |
 
+| ID | Status | Decision | Why |
+|---|---|---|---|
+| 049 | Accepted | Online payment is optional and always for the full due; cash is the main way residents pay and stays as built | User, 2026-12-29 |
+| 050 | Accepted | Money that no longer fits its bill is held as unapplied, outside the ledger, until staff refund it; the Razorpay fee is recorded and booked in M09 | User, 2026-12-29 |
+| 051 | Accepted | Only RWP enters a society's Razorpay keys; secrets are encrypted with a key from the environment | User, 2026-12-29 |
+| 052 | Built in M08 | A refund leaves the fund when requested and returns if it fails; the webhook address carries a per-society reference | Money cannot be spent twice; secret found without trusting the body |
+
 ## Open questions (with the module that needs the answer)
 1. Answered 2026-12-29: see 039.
 2. M01/M14: SMS, WhatsApp and email providers?

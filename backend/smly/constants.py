@@ -44,6 +44,17 @@ class Constants:
     over_waiver = "This is more than the late fees on the bill"
     payment_reversed = "This payment is already reversed"
     payment_key_reused = "This Idempotency-Key was used for a different payment"
+    payments_not_set_up = "Online payment is not set up"
+    gateway_unavailable = "The payment provider did not answer; try again"
+    gateway_rejected = "The payment provider refused the request"
+    payment_signature_invalid = "The payment could not be verified"
+    currency_not_supported = "Online payment works in INR only"
+    due_too_small = "This amount is too small to pay online"
+    nothing_due = "Nothing is due on this bill"
+    nothing_to_refund = "There is nothing left to refund"
+    over_refund = "This is more than can be refunded"
+    refund_instead = "An online payment is refunded, not reversed"
+    refund_key_reused = "This Idempotency-Key was used for a different refund"
     page_num_exceeded = "The given page number is greater than maximum available limit"
 
 

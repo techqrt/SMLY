@@ -55,6 +55,13 @@ generation and payments, late fee cases, ledger balance, PDF viewed, audit, sche
 2,002 bills generated in under 1 s locally. Open: no live-server smoke test; Celery worker and
 beat never run; one-off bill creation is not idempotent; PDFs cannot show Indian scripts.
 
+## M08 record (2026-12-29)
+Passed: role matrix, isolation, signatures, repeated and out-of-order events, parallel verify
+and webhook, parallel refunds, unapplied money, refund failure paths, secrets absent from
+responses and audit, client request shape and error mapping (network mocked), schema, 291
+tests. Open: **never run against Razorpay** (needs test keys and a public webhook address);
+Celery worker and beat never run.
+
 ## Before production
 - [ ] `DEBUG` off; hosts and CORS restricted; secrets from environment
 - [ ] HTTPS; rate limits on login, OTP and webhooks

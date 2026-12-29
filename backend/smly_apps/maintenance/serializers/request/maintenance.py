@@ -212,7 +212,10 @@ class AdjustmentSerializer(serializers.Serializer):
 
 class PaymentSerializer(serializers.Serializer):
     amount = MoneyField()
-    method = serializers.ChoiceField(choices=BillPayment.Method.values)
+    # "online" is written only when Razorpay confirms a payment.
+    method = serializers.ChoiceField(
+        choices=[value for value in BillPayment.Method.values if value != BillPayment.Method.ONLINE]
+    )
     paid_on = _date()
     reference = serializers.CharField(max_length=100, required=False, allow_blank=True, default="")
 

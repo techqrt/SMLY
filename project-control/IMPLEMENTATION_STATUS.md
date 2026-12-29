@@ -1,8 +1,23 @@
 # Implementation Status
 
-**Active module:** none · M00–M07 done · **Next:** M08 plan (when the user asks)
+**Active module:** none · M00–M07 done · **Next:** test-mode run with real keys; then the M09 plan
 
 ## Log
+### 2026-12-29 — M08 Payments built, committed on `Rayyan`
+- `smly_apps/payments`: accounts, checkout, verify, webhook, refunds, reconciliation, two
+  scheduled tasks; `api/v1/payments/` and `api/v1/finance/reconciliation/`.
+- `BillPayment` gains `online` and `refunded_amount`; finance entry type `refund`;
+  `payment.view/refund/reconcile` (society admin), `payment.configure` (RWP): migration 0011.
+- New dependency `cryptography`; new setting `PAYMENT_ENCRYPTION_KEY`.
+- Results: 291 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not done: any call to Razorpay itself.
+- Next: test-mode run with a society's test keys; then the M09 plan.
+### 2026-12-29 — M08 plan
+- Wrote `docs/M08_PLAN.md`. No code, no tests.
+- Razorpay behaviour read from its official docs.
+- Answered: unapplied money held, keys entered by RWP only, fee recorded for M09, online pays
+  the full due only.
+- Next: user approves.
 ### 2026-12-29 — M07 Maintenance bills built, committed on `Rayyan`
 - `smly_apps/maintenance`: categories, plans, bills, monthly generation, late fees,
   adjustments, cancel, offline payments and reversal, PDF bill and receipt, resident views,

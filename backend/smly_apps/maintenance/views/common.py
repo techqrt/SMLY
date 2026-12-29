@@ -33,6 +33,7 @@ PAYMENT_COLUMNS = {
     "bill__number": "billNumber",
     "bill__flat_id": "flatId",
     "amount": "amount",
+    "refunded_amount": "refundedAmount",
     "paid_on": "paidOn",
     "method": "method",
     "reference": "reference",

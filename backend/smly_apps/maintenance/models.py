@@ -191,6 +191,7 @@ class BillPayment(SocietyScopedModel):
         BANK_TRANSFER = "bank_transfer"
         UPI = "upi"
         OTHER = "other"
+        ONLINE = "online"
 
     bill = models.ForeignKey(Bill, on_delete=models.PROTECT, related_name="payments")
     amount = money()
@@ -198,7 +199,11 @@ class BillPayment(SocietyScopedModel):
     method = models.CharField(max_length=20, choices=Method.choices)
     reference = models.CharField(max_length=100, blank=True, default="")
     ledger_entry = models.ForeignKey("finance.LedgerEntry", on_delete=models.PROTECT, related_name="+")
-    received_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    received_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    """Empty for online payments: nobody on the society's side took the money."""
+    refunded_amount = money(default=0)
     reversed_at = models.DateTimeField(null=True, blank=True)
     reversal_reason = models.CharField(max_length=300, blank=True, default="")
     idempotency_key = models.CharField(max_length=80)
@@ -209,4 +214,8 @@ class BillPayment(SocietyScopedModel):
         constraints = [
             models.UniqueConstraint(fields=["society", "idempotency_key"], name="bill_payments_key_unique"),
             models.CheckConstraint(condition=Q(amount__gt=0), name="bill_payments_amount_positive"),
+            models.CheckConstraint(
+                condition=Q(refunded_amount__gte=0, refunded_amount__lte=F("amount")),
+                name="bill_payments_refund_within_amount",
+            ),
         ]

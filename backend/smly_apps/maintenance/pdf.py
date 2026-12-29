@@ -45,7 +45,8 @@ def bill_pdf(bill: Bill) -> bytes:
         rows.append([f"{adjustment.get_kind_display()}: {adjustment.reason[:60]}", f"{adjustment.amount:.2f}"])
     rows.append(["Total", f"{bill.total:.2f}"])
     for payment in bill.payments.filter(reversed_at__isnull=True).order_by("paid_on", "pk"):
-        rows.append([f"Paid on {payment.paid_on}, {payment.get_method_display()}", f"-{payment.amount:.2f}"])
+        net = payment.amount - payment.refunded_amount
+        rows.append([f"Paid on {payment.paid_on}, {payment.get_method_display()}", f"-{net:.2f}"])
     due = 0 if bill.status == Bill.Status.CANCELLED else bill.due
     rows.append(["Amount due", f"{due:.2f}"])
     facts = [
@@ -70,5 +71,7 @@ def receipt_pdf(payment: BillPayment) -> bytes:
         f"Method: {payment.get_method_display()}    Reference: {payment.reference or '-'}",
         f"Amount: {currency_of(bill.society)} {payment.amount:.2f}",
     ]
+    if payment.refunded_amount:
+        facts.append(f"Refunded: {currency_of(bill.society)} {payment.refunded_amount:.2f}")
     title = "Payment receipt (REVERSED)" if payment.reversed_at else "Payment receipt"
     return _render(title, facts)

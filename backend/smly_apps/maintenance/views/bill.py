@@ -2,6 +2,7 @@
 import datetime as dt
 
 from django.db import transaction
+from django.db.models import F
 from django.http import Http404, HttpResponse
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
@@ -156,7 +157,7 @@ class BillView:
         with transaction.atomic():
             bill = lock_bill(scope, bill_id)
             self._open(bill)
-            if bill.payments.filter(reversed_at__isnull=True).exists():
+            if bill.payments.filter(reversed_at__isnull=True, refunded_amount__lt=F("amount")).exists():
                 raise Conflict(Constants.bill_has_payments)
             old = bill.status
             bill.status = Bill.Status.CANCELLED
