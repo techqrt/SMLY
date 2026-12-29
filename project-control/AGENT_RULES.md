@@ -5,7 +5,7 @@ Binding rules: `MASTER_PROMPT.md` sections 3 and 6–9. This file collects what 
 ## Standing
 - Work on one module at a time; get plan approval first.
 - Never edit `PMS_extracted/`. Never print or copy values from its `.env` or settings.
-- Do not commit or push unless asked. SMLY is not yet a git repository.
+- Do not commit or push unless asked.
 
 ## Inherited PMS patterns that must NOT be copied
 (evidence in `RESEARCH_EVIDENCE.md`)
@@ -64,4 +64,9 @@ Binding rules: `MASTER_PROMPT.md` sections 3 and 6–9. This file collects what 
   grants; a test compares the registry with the table.
 - Commit messages carry no `Co-Authored-By: Claude` line (user, 2026-12-28).
 - A role change is read per request; do not cache permissions without invalidation.
+
+### 2026-12-28 — M04
+- Every unit write locks the society row first (`lock_society`), then reads what it checks.
+  Later modules that depend on a flat being active must take the same lock.
+- A new default grant changes M03's expected permission lists in `test_roles.py`.
 (add dated entries: what happened → rule)
