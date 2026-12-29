@@ -1,6 +1,7 @@
 # M12 Service providers: Plan (2026-12-29)
 
-Status: part A approved and built 2026-12-29 (375 tests). Part B not started.
+Status: approved and built 2026-12-29 (part A 375 tests, part B 387). Part B additions: a
+provider can also decline an accepted booking; `reviews/{id}/hide/`; provider ratings.
 
 ## 1. Requirement
 A society keeps its service providers (plumber, electrician, cleaner and so on) with their

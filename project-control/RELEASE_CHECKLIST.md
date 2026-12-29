@@ -97,6 +97,14 @@ Passed: plan approved, role matrix, society isolation, a provider of two societi
 sees only themself, role removed on deactivation, deactivated items refused, schema, 375 tests.
 Open: provider sign-in never tried with a real OTP provider.
 
+## M12 part B record (2026-12-29)
+Passed: role matrix, society isolation, only the provider answers, moved-out resident loses
+access, state order, accept and cancel at once, review once after completion and hidden reviews
+excluded from rating, names hidden from residents, invoice file checks and signed link, one
+draft expense per invoice, schema, 387 tests. Open: an invoice file becomes visible to
+residents once its expense is approved; a flat booking cannot be cancelled by anyone after the
+resident who made it moves out (the provider can decline).
+
 ## Before production
 - [ ] `DEBUG` off; hosts and CORS restricted; secrets from environment
 - [ ] HTTPS; rate limits on login, OTP and webhooks

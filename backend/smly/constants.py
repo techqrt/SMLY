@@ -96,7 +96,11 @@ class Constants:
     vehicle_already_added = "This vehicle is already added for the flat"
     gate_not_approved = "A resident of the flat has not approved this"
     provider_inactive = "This provider is deactivated"
-    category_inactive = "This category is deactivated"
+    service_unavailable = "This service cannot be booked now"
+    booking_wrong_state = "This cannot be done in the booking's present state"
+    booking_paid = "Payment is already recorded"
+    booking_reviewed = "This booking is already reviewed"
+    invoice_wrong_state = "This cannot be done in the invoice's present state"
     ocr_not_configured = "Reading documents is not set up; type the details"
     page_num_exceeded = "The given page number is greater than maximum available limit"
 

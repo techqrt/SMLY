@@ -14,6 +14,7 @@ from smly_apps.service_providers.dataclasses.request import CreateProviderReques
 from smly_apps.service_providers.membership import sync_provider_role
 from smly_apps.service_providers.models import ProviderService, ServiceProvider
 from smly_apps.service_providers.views.common import audit
+from smly_apps.service_providers.views.reviews import ratings
 from smly_apps.units.views.common import lock_society
 
 COLUMNS = {
@@ -47,7 +48,10 @@ class ProviderView:
             search_fields=("business_name", "contact_person", "phone", "service_area"),
         )
         rows, meta = paginate(queryset.values(*COLUMNS), params)
-        return success_response(self.data_get, {"data": map_rows(rows, COLUMNS, params.values), **meta})
+        data = map_rows(rows, COLUMNS, params.values)
+        if not params.values:
+            self._add_ratings(data)
+        return success_response(self.data_get, {"data": data, **meta})
 
     def get_extract(self, scope: TenantScope, user, provider_id: int) -> Response:
         if not visible_providers(scope, user).filter(pk=provider_id).exists():
@@ -91,5 +95,12 @@ class ProviderView:
         return rows.select_related("society").get()
 
     @staticmethod
-    def _data(provider_id: int) -> dict:
-        return map_rows(list(ServiceProvider.objects.filter(pk=provider_id).values(*COLUMNS)), COLUMNS)[0]
+    def _add_ratings(data: list) -> None:
+        found = ratings([row["providerId"] for row in data])
+        for row in data:
+            row["averageRating"], row["reviewCount"] = found.get(row["providerId"], (None, 0))
+
+    def _data(self, provider_id: int) -> dict:
+        data = map_rows(list(ServiceProvider.objects.filter(pk=provider_id).values(*COLUMNS)), COLUMNS)
+        self._add_ratings(data)
+        return data[0]

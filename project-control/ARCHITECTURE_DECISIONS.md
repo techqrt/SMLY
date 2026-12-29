@@ -118,6 +118,7 @@ archive, with access limited and audited.
 | 069 | Built in M11 | Deliveries and vehicles need a resident's approval; a resident's registered vehicle is approved on arrival while they still answer for the flat; the archive runs at 02:00 India time; a guard may hold a delivery at the gate without approval | User, 2026-12-29 |
 | 070 | Built in M12 | Each society keeps its own provider list; a provider's phone is their sign-in and the role follows the active record | User, 2026-12-29 |
 | 071 | Accepted | Bookings go straight to the provider; a provider invoice creates a draft expense | User, 2026-12-29 |
+| 072 | Built in M12 | A provider may decline an accepted booking; an invoice gets a new expense only after the old one is cancelled | So a provider can back out, and a rejected expense (still editable) cannot be duplicated |
 
 ## Open questions (with the module that needs the answer)
 1. Answered 2026-12-29: see 039.

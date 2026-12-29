@@ -1,8 +1,19 @@
 # Implementation Status
 
-**Active module:** M12 · part A built · **Next:** approval of part B; M08 test-mode run still open
+**Active module:** none · M00–M12 built · **Next:** M13 plan when the user asks; M08 test-mode run still open
 
 ## Log
+### 2026-12-29 — M12 part B Bookings, reviews, invoices committed on `Rayyan`
+- `service-providers/`: `bookings/` (accept, decline, complete by the provider; cancel,
+  record-payment, review by whoever booked), `my-assignments/`, `{id}/assignments/`,
+  `{id}/reviews/`, `reviews/{id}/hide/`, `invoices/` (file, cancel, create-expense).
+- A provider may also decline an accepted booking, so they can back out.
+- An invoice makes a draft expense (needs `expense.create` too) with the invoice file attached;
+  a new one only after that expense is cancelled. Expense creation moved to `ExpenseView.add`.
+- Provider records now carry `averageRating` and `reviewCount`.
+- Results: 387 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not tried: a live-server run, real push to a provider's phone.
+- Next: the M13 plan when asked.
 ### 2026-12-29 — M12 part A Provider directory built, committed on `Rayyan`
 - `smly_apps/service_providers`: categories, providers, services with optional price, under
   `api/v1/service-providers/`. Permissions `provider.view`, `provider.manage` (society admin,
