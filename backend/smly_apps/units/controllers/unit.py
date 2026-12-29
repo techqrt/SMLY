@@ -8,6 +8,7 @@ from smly_apps.common.pagination import get_all_serializer
 from smly_apps.common.permissions import by_method, has_permission
 from smly_apps.common.serializer_validations import SerializerValidations
 from smly_apps.common.swagger import SwaggerPage, envelope, page_of
+from smly_apps.residents.access import CanViewFlats
 from smly_apps.units.serializers.request import unit as inputs
 from smly_apps.units.serializers.response import schema as outputs
 from smly_apps.units.views import unit as views
@@ -22,7 +23,7 @@ WING_FILTER = {**BUILDING_FILTER, "wingId": "wing_id__exact"}
 FLAT_FILTER = {**WING_FILTER, "floorId": "floor_id__exact"}
 
 
-def unit_controllers(resource, plural, create_serializer, update_serializer, data, sort_fields, filter_fields):
+def unit_controllers(resource, plural, create_serializer, update_serializer, data, sort_fields, filter_fields, view_permission=CanView):
     """Builds the list and detail endpoints of one resource."""
     name = resource.label
     view = views.UnitView(resource)
@@ -31,7 +32,7 @@ def unit_controllers(resource, plural, create_serializer, update_serializer, dat
 
     @SerializerValidations(serializer=list_serializer).validate
     def get_all(request: Request) -> Response:
-        return view.get_all_extract(request.params, request.scope)
+        return view.get_all_extract(request.params, request.scope, request.user)
 
     @SerializerValidations(serializer=create_serializer).validate
     def create(request: Request) -> Response:
@@ -53,7 +54,7 @@ def unit_controllers(resource, plural, create_serializer, update_serializer, dat
         responses=SwaggerPage.response(response=response, status_code=201), tags=TAGS,
     )
     @api_view(["GET", "POST"])
-    @permission_classes([by_method(GET=CanView, POST=CanManage)])
+    @permission_classes([by_method(GET=view_permission, POST=CanManage)])
     def collection(request: Request) -> Response:
         return create(request) if request.method == "POST" else get_all(request)
 
@@ -61,13 +62,13 @@ def unit_controllers(resource, plural, create_serializer, update_serializer, dat
     @extend_schema(methods=["PATCH"], request=update_serializer, responses=response, tags=TAGS)
     @extend_schema(methods=["DELETE"], responses=envelope(f"{name}Message"), tags=TAGS)
     @api_view(["GET", "PATCH", "DELETE"])
-    @permission_classes([by_method(GET=CanView, PATCH=CanManage, DELETE=CanManage)])
+    @permission_classes([by_method(GET=view_permission, PATCH=CanManage, DELETE=CanManage)])
     def detail(request: Request, unit_id: int) -> Response:
         if request.method == "PATCH":
             return update(request, unit_id=unit_id)
         if request.method == "DELETE":
             return view.delete_extract(request.scope, request.user, unit_id)
-        return view.get_extract(request.scope, unit_id)
+        return view.get_extract(request.scope, request.user, unit_id)
 
     return collection, detail
 
@@ -87,4 +88,5 @@ floors = unit_controllers(
 flats = unit_controllers(
     views.FLAT, "flats", inputs.CreateFlatSerializer, inputs.UpdateFlatSerializer,
     outputs.FlatData, {"number": "number", "areaSqft": "area_sqft", "createdAt": "created_at"}, FLAT_FILTER,
+    view_permission=CanViewFlats,
 )

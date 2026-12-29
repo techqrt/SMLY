@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from smly.constants import Constants, Roles
 from smly_apps.access.models import Membership, Role
 from smly_apps.accounts.models import User
+from smly_apps.accounts.provisioning import find_or_create_user
 from smly_apps.audit.writer import record_audit
 from smly_apps.common.exceptions import Conflict
 from smly_apps.common.mapper import map_rows
@@ -57,7 +58,7 @@ class AdminView:
         self._require_active_society(society)
         with transaction.atomic():
             role = self._assignable_role(params.role_id, society.organization_id)
-            user = self._find_or_create_user(params)
+            user = find_or_create_user(params.identifier, params.name)
             membership = self._assign(user, society, role, actor)
         return success_response(self.data_create, self._data(scope, membership.pk), status.HTTP_201_CREATED)
 
@@ -92,15 +93,6 @@ class AdminView:
         if row is None:
             raise Http404
         return map_rows([row], ADMIN_COLUMNS)[0]
-
-    def _find_or_create_user(self, params: CreateAdminRequest) -> User:
-        user = User.get_by_identifier(params.identifier)
-        if user is None:
-            # No password: they sign in by OTP, or set one through forgot-password.
-            field = "email" if "@" in params.identifier else "phone"
-            return User.objects.create_user(name=params.name, **{field: params.identifier})
-        self._require_active_user(user)
-        return user
 
     @staticmethod
     def _assignable_role(role_id: int | None, organization_id: int) -> Role:

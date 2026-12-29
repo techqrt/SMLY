@@ -17,6 +17,8 @@ class Perm:
     role_manage = "role.manage"
     unit_view = "unit.view"
     unit_manage = "unit.manage"
+    resident_view = "resident.view"
+    resident_manage = "resident.manage"
 
 
 # code: (name, module, level)
@@ -33,4 +35,6 @@ PERMISSIONS = {
     Perm.role_manage: ("Create roles and set their permissions", "access", ORGANIZATION),
     Perm.unit_view: ("View buildings, wings, floors and flats", "units", SOCIETY),
     Perm.unit_manage: ("Create, edit and import buildings and flats", "units", SOCIETY),
+    Perm.resident_view: ("View residents and occupancy", "residents", SOCIETY),
+    Perm.resident_manage: ("Add, move and remove residents", "residents", SOCIETY),
 }
