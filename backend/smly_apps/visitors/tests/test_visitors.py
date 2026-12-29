@@ -296,7 +296,7 @@ class PushTests(VisitorTestCase):
 
     @override_settings(PUSH_SENDER="smly_apps.testsupport.push.Missing")
     def test_a_broken_sender_never_fails_the_request(self):
-        with self.assertLogs("smly_apps.notifications.events"):
+        with self.assertLogs("smly_apps.notifications.tasks"):
             self.visit()
 
 

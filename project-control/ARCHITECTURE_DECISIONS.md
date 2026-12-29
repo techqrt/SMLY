@@ -129,6 +129,13 @@ archive, with access limited and audited.
 | 077 | Built in M13 | Whoever does the work sees the job, not the budget, expenses or account of who approved | The society's figures are not the worker's business |
 | 078 | Built in M13 | Work order changes are sent on `ws/complaints/` to the society's admin group | The plan gave M13 one socket; residents are not in that group |
 
+| ID | Status | Decision | Why |
+|---|---|---|---|
+| 079 | Accepted | Each society sends from its own accounts; OTP uses the person's society account, else RWP's. Emergency and visitor approval messages cannot be turned off; admins and guards raise emergencies; each society sets its reminder days | User, 2026-12-29 |
+| 080 | Built in M14 | `publish` stores the inbox entry and a delivery per channel; a delivery is claimed (`sending`) before it is sent, swept every 5 minutes, tried 4 times in all, and dropped after a day | No lost or double sends |
+| 081 | Built in M14 | A society's mail server must resolve to public addresses and use port 25, 465, 587 or 2525; a saved password is not reused for a changed server | A typed host must not reach our network or leak the password |
+| 082 | Built in M14 | Bulk bill and reminder messages wait for the sweep | One broker call per bill would stall a large run when the broker is down |
+
 ## Open questions (with the module that needs the answer)
 1. Answered 2026-12-29: see 039.
 2. M01/M14: SMS, WhatsApp and email providers?

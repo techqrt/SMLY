@@ -1,8 +1,20 @@
 # Implementation Status
 
-**Active module:** M13 · parts A and B built · **Next:** the M14 plan; M08 test-mode run still open
+**Active module:** M14 · part A built · **Next:** approval of M14 part B; M08 test-mode run still open
 
 ## Log
+### 2026-12-29 — M14 part A Inbox, preferences, push and email committed on `Rayyan`
+- `api/v1/notifications/`: inbox, unread count, read, remove, `preferences/`, `accounts/`
+  (society email); `ws/notifications/`. `access.0018` seeds `notification.manage`.
+- New messages: bill issued, payment received, due reminders (daily, 10:00 India). Society
+  settings `due_reminders`, `reminder_days_before`, `reminder_repeat_days`.
+- Celery beat now also needs `sweep` (every 5 minutes) and `send_due_reminders`.
+- Results: 424 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not tried: a real mail server, real push, a live socket, real beat.
+### 2026-12-29 — M14 plan
+- Wrote `docs/M14_PLAN.md` (part A inbox, preferences, push and email, bill reminders; part B
+  broadcasts, emergency alerts, templates, SMS and WhatsApp). Questions answered.
+- Found: production OTP sign-in does not work until an SMS provider is connected.
 ### 2026-12-29 — M13 part B Work orders committed on `Rayyan`
 - `smly_apps/work_orders` under `api/v1/work-orders/`: create, change, cancel, approve, reject,
   assign, start, complete, confirm, send back, history, linked draft expenses,

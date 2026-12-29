@@ -6,6 +6,7 @@ from django.db import transaction
 
 from smly_apps.maintenance.billing import apply_late_fees, generate, month_start
 from smly_apps.maintenance.models import Bill, LateFee, MaintenancePlan
+from smly_apps.maintenance.reminders import remind
 from smly_apps.organizations.dates import today
 from smly_apps.organizations.models import Society
 
@@ -50,3 +51,13 @@ def run_daily_billing() -> None:
         except Exception:
             # One society's bad data must not stop the others.
             logger.exception("Daily billing failed for society %s", society_id)
+
+
+@shared_task
+def send_due_reminders() -> None:
+    for society_id in list(Society.objects.filter(is_active=True).values_list("pk", flat=True)):
+        try:
+            with transaction.atomic():
+                remind(Society.objects.select_related("organization").get(pk=society_id))
+        except Exception:
+            logger.exception("Due reminders failed for society %s", society_id)

@@ -1,4 +1,4 @@
-"""The three sockets. The server only pushes; answers go through the REST endpoints.
+"""The sockets. The server only pushes; answers go through the REST endpoints.
 
 A client connects and sends `{"token": "<access token>"}` first, so that no token is ever in
 an address. It gets `{"type": "ready"}`, then events.
@@ -23,10 +23,12 @@ from smly_apps.notifications.events import (
     VISITORS,
     flat_group,
     society_group,
+    user_group,
 )
 from smly_apps.visitors.access import approver_occupancies, viewer_occupancies
 
 AUTH_SECONDS = 10
+NOTIFICATIONS = "notifications"
 UNAUTHORIZED, FORBIDDEN = 4401, 4403
 # Who may listen to a topic: the permission for staff, and which residents.
 TOPICS = {
@@ -42,6 +44,9 @@ def allowed_groups(topic: str, user_id: int, session_id: str) -> set | None:
     user = User.objects.filter(pk=user_id, is_active=True).first()
     if user is None or not UserSession.active_for(user).filter(pk=session_id).exists():
         return None
+    if topic == NOTIFICATIONS:
+        # One's own inbox, whatever the role.
+        return {user_group(user.pk)}
     permission, residents = TOPICS[topic]
     scope = build_scope(user)
     staff = scope.restrict_to_permissions((permission,)).society_ids
@@ -112,6 +117,10 @@ class ApprovalConsumer(EventConsumer):
 
 class ComplaintConsumer(EventConsumer):
     topic = COMPLAINTS
+
+
+class NotificationConsumer(EventConsumer):
+    topic = NOTIFICATIONS
 
 
 class GuardConsumer(EventConsumer):

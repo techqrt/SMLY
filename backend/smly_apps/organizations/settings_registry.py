@@ -10,6 +10,11 @@ class SettingsSerializer(serializers.Serializer):
     # A work order above this needs approval. Unset (null) means every work order does.
     work_approval_limit = serializers.RegexField(r"^\d{1,12}(\.\d{1,2})?$", required=False, allow_null=True)
 
+    # Maintenance due reminders: on or off, days before the due date, then every so many days.
+    due_reminders = serializers.BooleanField(required=False)
+    reminder_days_before = serializers.IntegerField(required=False, min_value=0, max_value=30)
+    reminder_repeat_days = serializers.IntegerField(required=False, min_value=0, max_value=60)
+
     def validate_timezone(self, value: str) -> str:
         if value not in available_timezones():
             raise serializers.ValidationError("Unknown timezone")
@@ -24,7 +29,10 @@ class SettingsSerializer(serializers.Serializer):
         return attrs
 
 
-DEFAULT_SETTINGS = {"timezone": "Asia/Kolkata", "currency": "INR", "work_approval_limit": None}
+DEFAULT_SETTINGS = {
+    "timezone": "Asia/Kolkata", "currency": "INR", "work_approval_limit": None,
+    "due_reminders": True, "reminder_days_before": 3, "reminder_repeat_days": 7,
+}
 
 
 def effective_settings(*layers: dict) -> dict:

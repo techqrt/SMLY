@@ -34,6 +34,7 @@ class Perm:
     work_view = "work.view"
     work_manage = "work.manage"
     work_approve = "work.approve"
+    notification_manage = "notification.manage"
     user_view = "user.view"
     user_edit = "user.edit"
     user_manage = "user.manage"
@@ -83,6 +84,7 @@ PERMISSIONS = {
     Perm.work_view: ("View work orders", "work_orders", SOCIETY),
     Perm.work_manage: ("Create, assign and close work orders", "work_orders", SOCIETY),
     Perm.work_approve: ("Approve work orders above the budget limit", "work_orders", SOCIETY),
+    Perm.notification_manage: ("Set up the society's senders", "notifications", SOCIETY),
     Perm.user_view: ("View accounts of the society's people", "users", SOCIETY),
     Perm.user_edit: ("Correct names on accounts", "users", SOCIETY),
     Perm.user_manage: ("Create and deactivate accounts", "users", ORGANIZATION),

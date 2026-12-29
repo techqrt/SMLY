@@ -118,6 +118,13 @@ complaint moved to review, expense permission and spent total, release on leavin
 provider removal, socket audience, schema, 411 tests. Open: no live-server run; no real push.
 The same expense cannot be linked twice (unique column; no endpoint links an existing one).
 
+## M14 part A record (2026-12-29)
+Passed: own inbox only, 30-day and lost-access hiding, preferences, approval push despite a
+preference, retry limit, broker down then swept, no double send, request succeeds when storing
+or building a message fails, internal mail hosts refused, password never returned or sent to a
+new server, reminders once per day and switchable, schema, 424 tests. Open: no real SMTP, push,
+socket or beat run; the mail host check does not pin the address it checked (DNS rebinding).
+
 ## Before production
 - [ ] `DEBUG` off; hosts and CORS restricted; secrets from environment
 - [ ] HTTPS; rate limits on login, OTP and webhooks

@@ -17,7 +17,7 @@ Status: Not started · Planned · In progress · Verified
 | M11 | P0 | `visitors/`, `gate-operations/` | Visitors, approvals, pre-approval codes, OCR (optional), deliveries, vehicles, material; minimal push + WebSocket (`docs/M11_PLAN.md`) | M10 | Verified 2026-12-29 (367 tests total); real push and OCR provider missing |
 | M12 | P1 | `service-providers/` | Categories, providers, services, reviews, invoices, marketplace browse and book (no platform payment, ADR 018) | M09 | Verified 2026-12-29 (387 tests total) |
 | M13 | P1 | `complaints/`, `work-orders/` | Lifecycle, assignment, approval, expenses, feedback | M12 | Built 2026-12-29 (parts A and B; 411 tests total) |
-| M14 | P1 | `notifications/` | Preferences, templates, broadcast, SMS, WhatsApp, email | M11 | Not started |
+| M14 | P1 | `notifications/` | Preferences, templates, broadcast, SMS, WhatsApp, email | M11 | Part A built 2026-12-29 (424 tests total); part B not started |
 | M15 | P1 | `community/` | Announcements, notices, events, polls | M14 | Not started |
 | M16 | P1 | `documents/` | Categories, upload, authorized download | M05 | Not started |
 | M17 | P2 | `amenities/`, `parking/` | Booking, slots, allocations, resident vehicles | M08 | Not started |

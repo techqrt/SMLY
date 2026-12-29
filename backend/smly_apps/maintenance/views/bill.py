@@ -16,6 +16,7 @@ from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
 from smly_apps.finance.models import Fund
 from smly_apps.finance.views.common import money_rows
+from smly_apps.maintenance.notices import bill_issued
 from smly_apps.maintenance.access import resident_bills
 from smly_apps.maintenance.billing import (
     add_months,
@@ -137,6 +138,7 @@ class BillView:
                     rate=line["amount"], quantity=1, amount=line["amount"],
                 )
             self._audit("bill_created", bill, actor, new={"number": bill.number, "total": bill.total})
+            bill_issued(bill)
         return success_response(self.data_create, bill_detail(bill), status.HTTP_201_CREATED)
 
     def update_extract(self, changes: dict, scope: TenantScope, actor, bill_id: int) -> Response:

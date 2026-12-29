@@ -18,6 +18,7 @@ from smly_apps.common.tenancy import TenantScope
 from smly_apps.finance.ledger import lock_funds, post
 from smly_apps.finance.models import LedgerEntry
 from smly_apps.finance.views.common import money_rows
+from smly_apps.maintenance.notices import payment_received
 from smly_apps.maintenance.billing import apply_late_fees
 from smly_apps.maintenance.dataclasses.request import PaymentRequest, ReversePaymentRequest
 from smly_apps.maintenance.models import Bill, BillPayment
@@ -79,6 +80,7 @@ class PaymentView:
             self._audit("bill_payment_recorded", payment, actor, {"bill_id": bill.pk, "amount": params.amount})
             # A late entry of an earlier payment can take away fees that should not have applied.
             apply_late_fees(bill, today(bill.society), actor)
+            payment_received(bill, params.amount)
         return success_response(self.data_create, self._data(payment), status.HTTP_201_CREATED)
 
     def reverse_extract(
