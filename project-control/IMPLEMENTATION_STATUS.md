@@ -1,8 +1,22 @@
 # Implementation Status
 
-**Active module:** none · M00–M07 done · **Next:** test-mode run with real keys; then the M09 plan
+**Active module:** none · M00–M09 built · **Next:** M10 plan when asked; M08 test-mode run still open
 
 ## Log
+### 2026-12-29 — M09 Income, expenses and statements built, committed on `Rayyan`
+- `smly_apps/finance`: other income, expense categories, expenses with approval, bill
+  attachments with signed links, dashboard, cash flow, balance sheet, gateway fee booking.
+- `expense.create`, `expense.approve` (society admin): access migration 0012; finance
+  migration 0005 (four tables, `income`/`expense` entry types, `created_by` may be empty).
+- An income correction dates its reversal like the entry it undoes; a cancel dates it today.
+- Results: 313 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not tried: live-server smoke test; fee booking against a real Razorpay report.
+- Next: M10 plan when the user asks.
+### 2026-12-29 — M09 plan
+- Wrote `docs/M09_PLAN.md`. No code, no tests.
+- Answered: anyone with approve right may approve, bill attachments now, residents see every
+  approved expense, money moves at approval.
+- Next: user approves.
 ### 2026-12-29 — M08 Payments built, committed on `Rayyan`
 - `smly_apps/payments`: accounts, checkout, verify, webhook, refunds, reconciliation, two
   scheduled tasks; `api/v1/payments/` and `api/v1/finance/reconciliation/`.

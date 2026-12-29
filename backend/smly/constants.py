@@ -55,6 +55,13 @@ class Constants:
     over_refund = "This is more than can be refunded"
     refund_instead = "An online payment is refunded, not reversed"
     refund_key_reused = "This Idempotency-Key was used for a different refund"
+    income_cancelled = "This income is cancelled"
+    income_key_reused = "This Idempotency-Key was used for a different income"
+    expense_not_editable = "Only a draft or rejected expense can be changed"
+    expense_wrong_state = "This cannot be done in the expense's present state"
+    attachment_locked = "Bills cannot change once the expense is approved or cancelled"
+    attachment_limit = "An expense can have at most 5 files"
+    link_expired = "This link has expired"
     page_num_exceeded = "The given page number is greater than maximum available limit"
 
 

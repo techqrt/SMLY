@@ -88,6 +88,14 @@ archive, with access limited and audited.
 | 051 | Accepted | Only RWP enters a society's Razorpay keys; secrets are encrypted with a key from the environment | User, 2026-12-29 |
 | 052 | Built in M08 | A refund leaves the fund when requested and returns if it fails; the webhook address carries a per-society reference | Money cannot be spent twice; secret found without trusting the body |
 
+| ID | Status | Decision | Why |
+|---|---|---|---|
+| 053 | Accepted | Anyone holding `expense.approve` may approve, own expenses included; money leaves the fund at approval | User, 2026-12-29 |
+| 054 | Accepted | Residents with a current flat see every approved expense with its bills, plus fund balances and monthly totals | User, 2026-12-29 |
+| 055 | Built in M09 | An income correction posts the new entry, then a reversal dated like the old one; a cancel reverses with today's date | Monthly figures stay right; spent money cannot be withdrawn |
+| 056 | Built in M09 | Gateway fee expenses are system entries with no user, booked at reconciliation and retried while the fund is short | Nobody typed them; a fund never goes negative |
+| 057 | Built in M09 | Attachments open through a 5-minute signed link that rechecks access; type is decided by content | Private files without a storage service |
+
 ## Open questions (with the module that needs the answer)
 1. Answered 2026-12-29: see 039.
 2. M01/M14: SMS, WhatsApp and email providers?

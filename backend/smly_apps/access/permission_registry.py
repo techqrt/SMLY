@@ -31,6 +31,8 @@ class Perm:
     maintenance_manage = "maintenance.manage"
     maintenance_collect = "maintenance.collect"
     maintenance_adjust = "maintenance.adjust"
+    expense_create = "expense.create"
+    expense_approve = "expense.approve"
     payment_view = "payment.view"
     payment_refund = "payment.refund"
     payment_reconcile = "payment.reconcile"
@@ -61,6 +63,8 @@ PERMISSIONS = {
     Perm.finance_view: ("View funds and the ledger", "finance", SOCIETY),
     Perm.finance_manage: ("Create funds and record opening balances", "finance", SOCIETY),
     Perm.finance_transfer: ("Move money between funds and reverse entries", "finance", SOCIETY),
+    Perm.expense_create: ("Record expenses and attach bills", "finance", SOCIETY),
+    Perm.expense_approve: ("Approve, reject and cancel expenses", "finance", SOCIETY),
     Perm.maintenance_view: ("View plans, bills and payments", "maintenance", SOCIETY),
     Perm.maintenance_manage: ("Set up charges and make bills", "maintenance", SOCIETY),
     Perm.maintenance_collect: ("Record and reverse bill payments", "maintenance", SOCIETY),

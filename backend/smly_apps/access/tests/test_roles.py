@@ -12,6 +12,7 @@ UNIT = ["unit.manage", "unit.view"]
 RESIDENT = ["resident.manage", "resident.view"]
 STAFF = ["staff.manage", "staff.view"]
 USER = ["user.edit", "user.view"]
+EXPENSE = ["expense.approve", "expense.create"]
 FINANCE = ["finance.manage", "finance.transfer", "finance.view"]
 MAINTENANCE = ["maintenance.adjust", "maintenance.collect", "maintenance.manage", "maintenance.view"]
 PAYMENT = ["payment.reconcile", "payment.refund", "payment.view"]
@@ -66,7 +67,7 @@ class CatalogueTests(RoleTestCase):
     def test_roles_list_shows_permissions(self):
         rows = self.data(self.call(self.rwp, "get", f"{ROLES}?limit=50"))["data"]
         by_code = {row["code"]: row["permissions"] for row in rows}
-        self.assertEqual(by_code["society_admin"], [*FINANCE, *MAINTENANCE, *PAYMENT, *RESIDENT, "society.update_contact", SETTINGS, *STAFF, *UNIT, *USER])
+        self.assertEqual(by_code["society_admin"], [*EXPENSE, *FINANCE, *MAINTENANCE, *PAYMENT, *RESIDENT, "society.update_contact", SETTINGS, *STAFF, *UNIT, *USER])
         self.assertEqual(sorted(by_code["rwp_super_admin"]), sorted(PERMISSIONS))
         self.assertEqual(by_code["owner"], [])
 
@@ -155,7 +156,7 @@ class MyPermissionTests(RoleTestCase):
         admin = self.data(self.call(self.admin, "get", MINE))
         self.assertEqual(
             [(p["societyId"], p["permissions"]) for p in admin],
-            [(self.green.pk, [*FINANCE, *MAINTENANCE, *PAYMENT, *RESIDENT, "society.update_contact", SETTINGS, *STAFF, *UNIT, *USER])],
+            [(self.green.pk, [*EXPENSE, *FINANCE, *MAINTENANCE, *PAYMENT, *RESIDENT, "society.update_contact", SETTINGS, *STAFF, *UNIT, *USER])],
         )
         rwp = self.data(self.call(self.rwp, "get", MINE))
         self.assertEqual((rwp[0]["societyId"], rwp[0]["permissions"]), (None, sorted(PERMISSIONS)))

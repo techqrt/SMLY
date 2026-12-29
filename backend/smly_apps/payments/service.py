@@ -11,6 +11,7 @@ from django.db.models import Sum
 from django.utils import timezone
 
 from smly_apps.audit.writer import record_audit
+from smly_apps.finance.fees import book_pending_fees
 from smly_apps.finance.ledger import post
 from smly_apps.finance.models import Fund, LedgerEntry
 from smly_apps.maintenance.billing import apply_late_fees
@@ -241,6 +242,8 @@ def reconcile_settlements(account, year: int, month: int) -> dict:
                 result["differences"].append({"paymentId": payment_id, "problem": row.issue})
             row.save(update_fields=["settlement_id", "settlement_utr", "fee", "tax", "issue", "updated_at"])
         result["matched"] += 1
+    # Also retries fees that the fund could not cover before.
+    book_pending_fees(account.society)
     return result
 
 

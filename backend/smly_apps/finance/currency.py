@@ -1,14 +1,14 @@
 """Amounts carry no currency of their own, so a society with a ledger or bills cannot change it."""
 from smly.constants import Constants
 from smly_apps.common.exceptions import Conflict
-from smly_apps.finance.models import LedgerEntry
+from smly_apps.finance.models import Expense, LedgerEntry
 from smly_apps.maintenance.models import Bill
 from smly_apps.organizations.models import Society
 from smly_apps.organizations.settings_registry import effective_settings
 
 
 def _has_money(society_ids: list) -> bool:
-    return any(model.objects.filter(society_id__in=society_ids).exists() for model in (LedgerEntry, Bill))
+    return any(model.objects.filter(society_id__in=society_ids).exists() for model in (LedgerEntry, Bill, Expense))
 
 
 def check_society_currency(society: Society, new_settings: dict) -> None:

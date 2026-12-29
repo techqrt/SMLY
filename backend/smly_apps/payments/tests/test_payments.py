@@ -11,7 +11,7 @@ from rest_framework.test import APIClient
 
 from smly.constants import Roles
 from smly_apps.audit.models import AuditLog
-from smly_apps.finance.models import Fund, LedgerEntry
+from smly_apps.finance.models import Expense, Fund, LedgerEntry
 from smly_apps.maintenance.models import Bill, BillPayment
 from smly_apps.maintenance.tests.test_maintenance import BASE, MaintenanceTestCase, make_flats
 from smly_apps.payments.gateway import signature
@@ -405,10 +405,25 @@ class ReconciliationTests(PaymentTestCase):
         self.assertEqual((result["matched"], result["differences"][0]["paymentId"]), (1, "pay_zz"))
         row = self.data(self.call(self.admin, "get", RECON))["data"][0]
         self.assertEqual((row["status"], row["fee"], row["settlementUtr"]), ("paid", "23.60", "UTR1"))
-        # The fund keeps the gross amount; the fee becomes an expense in M09.
-        self.fund.refresh_from_db()
-        self.assertEqual(self.fund.balance, Decimal("1000.00"))
+        # The fund received the gross amount and then paid the fee, once however often this runs.
+        self.run_month()
         reconcile_daily()
+        fee = Expense.objects.get()
+        self.assertEqual((fee.status, fee.amount, fee.created_by), ("approved", Decimal("23.60"), None))
+        self.assertEqual(self.balance(), Decimal("976.40"))
+        call_command("check_fund_balances", stdout=StringIO())
+
+    def test_a_fee_waits_for_money_in_the_fund(self):
+        order = self.paid()
+        payment = FakeGateway.payments[GatewayTransaction.objects.get(pk=order["transactionId"]).payment_id]
+        self.refund(order, key="all")
+        FakeGateway.settled = [self.item(payment)]
+        with self.assertLogs("smly_apps.finance.fees"):
+            self.run_month()
+        self.assertFalse(Expense.objects.exists())
+        self.cash("50.00", bill=self.bill(flat=self.second))
+        self.run_month()
+        self.assertEqual(Expense.objects.get().amount, Decimal("23.60"))
 
     def test_recheck_finds_a_payment_nobody_reported(self):
         order = self.initiate()
