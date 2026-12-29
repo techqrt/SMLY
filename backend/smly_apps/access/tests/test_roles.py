@@ -9,6 +9,7 @@ ROLES = f"{SYSTEM}roles/"
 MINE = "/api/v1/auth/permissions/"
 SETTINGS = "society_settings.manage"
 UNIT = ["unit.manage", "unit.view"]
+RESIDENT = ["resident.manage", "resident.view"]
 
 
 class RoleTestCase(OrganizationTestCase):
@@ -60,7 +61,7 @@ class CatalogueTests(RoleTestCase):
     def test_roles_list_shows_permissions(self):
         rows = self.data(self.call(self.rwp, "get", f"{ROLES}?limit=50"))["data"]
         by_code = {row["code"]: row["permissions"] for row in rows}
-        self.assertEqual(by_code["society_admin"], ["society.update_contact", SETTINGS, *UNIT])
+        self.assertEqual(by_code["society_admin"], [*RESIDENT, "society.update_contact", SETTINGS, *UNIT])
         self.assertEqual(sorted(by_code["rwp_super_admin"]), sorted(PERMISSIONS))
         self.assertEqual(by_code["owner"], [])
 
@@ -149,7 +150,7 @@ class MyPermissionTests(RoleTestCase):
         admin = self.data(self.call(self.admin, "get", MINE))
         self.assertEqual(
             [(p["societyId"], p["permissions"]) for p in admin],
-            [(self.green.pk, ["society.update_contact", SETTINGS, *UNIT])],
+            [(self.green.pk, [*RESIDENT, "society.update_contact", SETTINGS, *UNIT])],
         )
         rwp = self.data(self.call(self.rwp, "get", MINE))
         self.assertEqual((rwp[0]["societyId"], rwp[0]["permissions"]), (None, sorted(PERMISSIONS)))

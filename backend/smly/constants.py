@@ -20,6 +20,9 @@ class Constants:
     has_active_children = "Deactivate what is inside this first"
     building_has_wings = "This building has wings, so give the wing"
     building_has_floors = "This building has floors without wings"
+    flat_inactive = "This flat is deactivated"
+    already_in_flat = "This person is already in this flat"
+    flat_occupied = "Remove the people in this flat first"
     page_num_exceeded = "The given page number is greater than maximum available limit"
 
 

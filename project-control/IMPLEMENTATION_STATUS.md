@@ -1,8 +1,22 @@
 # Implementation Status
 
-**Active module:** none · M00–M04 done · **Next:** M05 plan (awaiting the user)
+**Active module:** none · M00–M04 done · **Next:** M05 part B (awaiting the user)
 
 ## Log
+### 2026-12-29 — M05 part A built, committed on `Rayyan`
+- `smly_apps/residents`: residents, occupancies, family; `units/flats/{id}/residents/` and
+  `history/`, `units/occupancy-summary/`; residents see their own flats.
+- `resident.view`, `resident.manage` (society admin): access migration 0007.
+- `accounts/provisioning.py` now shared with admin assignment.
+- A flat with current occupants cannot be deactivated.
+- Added `leave-flat/`; residents see typed names and contacts only.
+- Results: 181 tests and schema validation pass on PostgreSQL 16.2.
+- Next: part B (staff, `users/`, invitations) when the user asks.
+### 2026-12-29 — M05 plan
+- Wrote `docs/M05_PLAN.md`. No code. M04 was merged into `main` (PR #1).
+- Answered: direct access at once, two family flags, society admins also view and edit
+  accounts, two parts.
+- Next: user approves.
 ### 2026-12-28 — M04 Units built, committed on `Rayyan`
 - `smly_apps/units`: buildings, wings, floors, flats, `bulk-import/` (CSV and `.xlsx`).
 - `unit.view` (society admin, guard), `unit.manage` (society admin): access migration 0006.

@@ -31,6 +31,7 @@ INSTALLED_APPS = [
     "smly_apps.access",
     "smly_apps.audit",
     "smly_apps.units",
+    "smly_apps.residents",
 ]
 
 MIDDLEWARE = [

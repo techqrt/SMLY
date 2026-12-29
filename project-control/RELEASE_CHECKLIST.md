@@ -35,6 +35,10 @@ Passed: plan approved, role matrix, isolation, parallel create, import tests, au
 157 tests, 5,000-row CSV import in 0.8 s locally. Open: no live-server smoke test; no file
 made by Microsoft Excel itself has been tried.
 
+## M05 part A record (2026-12-29)
+Passed: role matrix, cross-society and cross-flat isolation, family cascade, parallel add,
+audit, schema, leave-flat and typed-detail privacy, 181 tests. Open: no live-server smoke test.
+
 ## Before production
 - [ ] `DEBUG` off; hosts and CORS restricted; secrets from environment
 - [ ] HTTPS; rate limits on login, OTP and webhooks

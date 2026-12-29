@@ -16,6 +16,7 @@ from smly_apps.common.pagination import GetAll, apply_list_params, paginate
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
 from smly_apps.organizations.views.common import apply_changes
+from smly_apps.residents.access import visible_flats
 from smly_apps.units.models import Building, Flat, Floor, Wing
 from smly_apps.units.views.common import lock_society
 
@@ -113,6 +114,11 @@ def _check_floor_reactivation(floor: Floor) -> None:
     _require_wing_rule(floor.building, floor.wing)
 
 
+def _require_empty(flat: Flat) -> None:
+    if flat.occupancies.filter(end_date__isnull=True).exists():
+        raise Conflict(Constants.flat_occupied)
+
+
 @dataclass(frozen=True)
 class Resource:
     model: type
@@ -125,6 +131,10 @@ class Resource:
     parents: Callable
     children: tuple = ()
     check_reactivation: Callable = lambda instance: None
+    visible: Callable | None = None
+    """(scope, user) -> what the caller may read, when that is more than their scope."""
+    in_use: Callable = lambda instance: None
+    """Raises when something outside the structure still depends on the record."""
 
 
 BUILDING = Resource(
@@ -142,6 +152,7 @@ FLOOR = Resource(
 FLAT = Resource(
     Flat, "Flat", FLAT_COLUMNS, ("building__name", "wing__name", "floor__number", "number"), ("number",),
     "floor_id", _flat_parents, check_reactivation=lambda flat: _require_active(flat.floor),
+    visible=visible_flats, in_use=_require_empty,
 )
 PARENT_MODELS = {"building_id": Building, "floor_id": Floor}
 
@@ -152,9 +163,9 @@ class UnitView:
     def __init__(self, resource: Resource) -> None:
         self.resource = resource
 
-    def get_all_extract(self, params: GetAll, scope: TenantScope) -> Response:
+    def get_all_extract(self, params: GetAll, scope: TenantScope, user) -> Response:
         queryset = apply_list_params(
-            self.resource.model.objects.for_scope(scope).order_by(*self.resource.ordering, "pk"),
+            self._readable(scope, user).order_by(*self.resource.ordering, "pk"),
             params,
             search_fields=self.resource.search_fields,
         )
@@ -162,8 +173,16 @@ class UnitView:
         data = map_rows(rows, self.resource.columns, params.values)
         return success_response(self.data_get, {"data": data, **meta})
 
-    def get_extract(self, scope: TenantScope, pk: int) -> Response:
-        return success_response(self.data_get, self._data(_find(self.resource.model, scope, pk)))
+    def get_extract(self, scope: TenantScope, user, pk: int) -> Response:
+        instance = self._readable(scope, user).filter(pk=pk).first()
+        if instance is None:
+            raise Http404
+        return success_response(self.data_get, self._data(instance))
+
+    def _readable(self, scope: TenantScope, user) -> models.QuerySet:
+        if self.resource.visible:
+            return self.resource.visible(scope, user)
+        return self.resource.model.objects.for_scope(scope)
 
     def create_extract(self, fields: dict, scope: TenantScope, actor) -> Response:
         fields = dict(fields)
@@ -215,6 +234,7 @@ class UnitView:
         return _find(self.resource.model, scope, pk)
 
     def _require_no_children(self, instance: models.Model) -> None:
+        self.resource.in_use(instance)
         if any(getattr(instance, name).filter(is_active=True).exists() for name in self.resource.children):
             raise Conflict(Constants.has_active_children)
 

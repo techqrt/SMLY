@@ -69,4 +69,12 @@ Binding rules: `MASTER_PROMPT.md` sections 3 and 6–9. This file collects what 
 - Every unit write locks the society row first (`lock_society`), then reads what it checks.
   Later modules that depend on a flat being active must take the same lock.
 - A new default grant changes M03's expected permission lists in `test_roles.py`.
+
+### 2026-12-29 — M05 part A
+- Start and end occupancies only through `residents/occupancy.py`, which keeps roles in step.
+- Resident access is per flat (`residents/access.py`), never just the `owner` or `tenant` role.
+- A response to a resident never carries another account's name, phone or email
+  (`family_rows`, `BASIC_COLUMNS`). Part B invitations must follow this, and renaming an
+  account does not change what residents see.
+- A field called `date` in a dataclass shadows the type: import `datetime as dt`.
 (add dated entries: what happened → rule)
