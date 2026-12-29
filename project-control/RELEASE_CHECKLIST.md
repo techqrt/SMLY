@@ -49,6 +49,12 @@ Passed: role matrix, isolation, exact decimals, overdraw, idempotency, parallel 
 append-only trigger, balance command, audit, schema, 218 tests. Open: no live-server smoke
 test; `check_fund_balances` is not scheduled.
 
+## M07 record (2026-12-29)
+Passed: role matrix, isolation, resident visibility, exact decimals, idempotency, parallel
+generation and payments, late fee cases, ledger balance, PDF viewed, audit, schema, 251 tests,
+2,002 bills generated in under 1 s locally. Open: no live-server smoke test; Celery worker and
+beat never run; one-off bill creation is not idempotent; PDFs cannot show Indian scripts.
+
 ## Before production
 - [ ] `DEBUG` off; hosts and CORS restricted; secrets from environment
 - [ ] HTTPS; rate limits on login, OTP and webhooks

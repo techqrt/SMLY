@@ -73,6 +73,14 @@ archive, with access limited and audited.
 | 042 | Accepted | One ledger per fund (not double-entry); funds never negative; one person may transfer; residents see totals in M09 | User, 2026-12-29 |
 | 043 | Built in M06 | Money is sent and returned as strings; a society's currency is fixed once its ledger has entries | No floats; amounts carry no currency |
 
+| ID | Status | Decision | Why |
+|---|---|---|---|
+| 044 | Built in M07 | Bills do not touch the ledger; only money received does. Offline payments are recorded in M07; paying above the due amount is refused | User, 2026-12-29 |
+| 045 | Built in M07 | Bills by relation: owner all, tenant from the move-in month, family with `can_pay_bills` as their sponsor, nobody after moving out | User, 2026-12-29 |
+| 046 | Built in M07 | Late fees are recomputed from dates and payments, on unpaid charges only; a fee already paid or waived is never taken back | Safe to rerun; corrects late data entry |
+| 047 | Built in M07 | PDFs use `reportlab` and print the currency code | User, 2026-12-29 |
+| 048 | Built in M07 | Society, fund and bill locks are `FOR NO KEY UPDATE` | Generation and payments would otherwise deadlock through foreign keys |
+
 ## Open questions (with the module that needs the answer)
 1. Answered 2026-12-29: see 039.
 2. M01/M14: SMS, WhatsApp and email providers?

@@ -1,8 +1,24 @@
 # Implementation Status
 
-**Active module:** none · M00–M06 done · **Next:** M07 plan (awaiting the user)
+**Active module:** none · M00–M07 done · **Next:** M08 plan (when the user asks)
 
 ## Log
+### 2026-12-29 — M07 Maintenance bills built, committed on `Rayyan`
+- `smly_apps/maintenance`: categories, plans, bills, monthly generation, late fees,
+  adjustments, cancel, offline payments and reversal, PDF bill and receipt, resident views,
+  summaries; daily task `run_daily_billing` (01:00 UTC).
+- `maintenance.view/manage/collect/adjust` (society admin): access migration 0010; finance
+  migration 0003 adds `bill_payment` entries. New dependency: `reportlab`.
+- Shared: list filters take `__iexact`; `zone_of`, `currency_of`; locks are "no key"; the
+  currency is also fixed once a society has bills.
+- Results: 251 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Next: M08 plan (payments) when the user asks.
+### 2026-12-29 — M07 plan
+- Wrote `docs/M07_PLAN.md`. No code, no tests.
+- PMS has no maintenance billing.
+- Answered: offline payments in M07, bills visible by relation, overpayment refused, PDFs in
+  M07.
+- Next: user approves.
 ### 2026-12-29 — M06 Funds and ledger built, committed on `Rayyan`
 - `smly_apps/finance`: funds, opening balance, transfers, ledger, reversals,
   `check_fund_balances`; append-only trigger on `ledger_entries`.

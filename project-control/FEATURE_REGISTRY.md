@@ -10,7 +10,7 @@ Status: Not started · Planned · In progress · Verified
 | M04 | P0 | `units/` | Building, wing, floor, flat, occupancy, bulk import | M03 | Verified 2026-12-28 (157 tests total) |
 | M05 | P0 | `users/` | Occupancy, flat residents and history, occupancy summary (from M04), residents, family access, staff, invitations | M04 | Verified 2026-12-29 (198 tests total) |
 | M06 | P0 | `finance/` core | Funds, ledger, fund transfers | M05 | Verified 2026-12-29 (218 tests total) |
-| M07 | P0 | `maintenance/` | Categories, plans, bills, monthly generation, penalties, adjustments | M06 | Not started |
+| M07 | P0 | `maintenance/` | Categories, plans, bills, monthly generation, penalties, adjustments | M06 | Verified 2026-12-29 (251 tests total) |
 | M08 | P0 | `payments/` | Razorpay, webhooks, receipts, refunds, reconciliation | M07 | Not started |
 | M09 | P0 | `finance/` rest | Income, expenses and approval, dashboard, statements | M08 | Not started |
 | M10 | P0 | `security/` | Guards, gates, shifts, attendance, incidents, handover | M05 | Not started |

@@ -17,7 +17,7 @@ LIMIT = Decimal("1000000000000")
 def lock_funds(scope: TenantScope, fund_ids: list) -> dict:
     """Locks in id order, so two transfers in opposite directions cannot deadlock."""
     funds = {fund.pk: fund for fund in Fund.objects.for_scope(scope).filter(pk__in=fund_ids)
-             .select_for_update().order_by("pk")}
+             .select_for_update(no_key=True).order_by("pk")}
     if len(funds) != len(set(fund_ids)):
         raise Http404
     return funds

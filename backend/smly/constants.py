@@ -34,6 +34,16 @@ class Constants:
     entry_reversed = "This entry is already reversed"
     key_reused = "This Idempotency-Key was used for a different transfer"
     currency_fixed = "The currency cannot change once money is recorded"
+    category_in_use = "An active plan uses this category"
+    category_inactive = "This category is deactivated"
+    plan_inactive = "This plan is deactivated"
+    bill_cancelled = "This bill is cancelled"
+    bill_has_payments = "Reverse the payments on this bill first"
+    over_payment = "This is more than the amount due"
+    over_adjustment = "This would take the bill below what is already paid"
+    over_waiver = "This is more than the late fees on the bill"
+    payment_reversed = "This payment is already reversed"
+    payment_key_reused = "This Idempotency-Key was used for a different payment"
     page_num_exceeded = "The given page number is greater than maximum available limit"
 
 

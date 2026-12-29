@@ -8,9 +8,12 @@ from smly_apps.organizations.models import Society
 from smly_apps.organizations.settings_registry import effective_settings
 
 
+def zone_of(society: Society) -> ZoneInfo:
+    return ZoneInfo(effective_settings(society.organization.settings, society.settings)["timezone"])
+
+
 def today(society: Society) -> date:
-    zone = effective_settings(society.organization.settings, society.settings)["timezone"]
-    return datetime.now(ZoneInfo(zone)).date()
+    return datetime.now(zone_of(society)).date()
 
 
 def past_date(society: Society, value: date | None, field: str = "start_date") -> date:
