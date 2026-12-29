@@ -70,6 +70,9 @@ residents' safety, so that past visitors (for example last month's) can be check
 crime. M11 plan: propose keeping the last month in the main database and older records in the
 archive, with access limited and audited.
 
+| 042 | Accepted | One ledger per fund (not double-entry); funds never negative; one person may transfer; residents see totals in M09 | User, 2026-12-29 |
+| 043 | Built in M06 | Money is sent and returned as strings; a society's currency is fixed once its ledger has entries | No floats; amounts carry no currency |
+
 ## Open questions (with the module that needs the answer)
 1. Answered 2026-12-29: see 039.
 2. M01/M14: SMS, WhatsApp and email providers?

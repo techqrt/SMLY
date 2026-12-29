@@ -81,4 +81,10 @@ Binding rules: `MASTER_PROMPT.md` sections 3 and 6–9. This file collects what 
 ### 2026-12-29 — M05 part B
 - Hire and remove staff only through `staff/employment.py`, which keeps the guard role in step.
 - Anything that sends a message needs a per-recipient limit that revoke-and-recreate cannot reset.
+
+### 2026-12-29 — M06
+- Money moves only through `finance/ledger.py` with the fund locked (`lock_funds`). M07 to M09
+  add entry types there; each module reverses its own.
+- DRF's JSON turns `Decimal` into a float: write money with `money_rows`.
+- A `POST` that moves money takes an `Idempotency-Key`.
 (add dated entries: what happened → rule)

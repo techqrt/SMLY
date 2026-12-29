@@ -1,8 +1,20 @@
 # Implementation Status
 
-**Active module:** none · M00–M05 done · **Next:** M06 plan (awaiting the user)
+**Active module:** none · M00–M06 done · **Next:** M07 plan (awaiting the user)
 
 ## Log
+### 2026-12-29 — M06 Funds and ledger built, committed on `Rayyan`
+- `smly_apps/finance`: funds, opening balance, transfers, ledger, reversals,
+  `check_fund_balances`; append-only trigger on `ledger_entries`.
+- `finance.view`, `finance.manage`, `finance.transfer` (society admin): migration 0009.
+- `organizations/dates.py` now holds society-local dates; settings updates refuse a currency
+  change once money is recorded.
+- Results: 218 tests and schema validation pass on PostgreSQL 16.2.
+- Next: M07 plan (maintenance bills) when the user asks.
+### 2026-12-29 — M06 plan
+- Wrote `docs/M06_PLAN.md`. No code.
+- Answered: ledger per fund, no negative funds, one-person transfers, resident totals in M09.
+- Next: user approves.
 ### 2026-12-29 — ID storage and no-endpoint features decided
 - ADR 040 (keep ID and vehicle photos, archive, no auto-delete) and 041. The user states
   they have legal permission; purpose noted under the ADRs.

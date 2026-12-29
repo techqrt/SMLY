@@ -24,6 +24,9 @@ class Perm:
     user_view = "user.view"
     user_edit = "user.edit"
     user_manage = "user.manage"
+    finance_view = "finance.view"
+    finance_manage = "finance.manage"
+    finance_transfer = "finance.transfer"
 
 
 # code: (name, module, level)
@@ -47,4 +50,7 @@ PERMISSIONS = {
     Perm.user_view: ("View accounts of the society's people", "users", SOCIETY),
     Perm.user_edit: ("Correct names on accounts", "users", SOCIETY),
     Perm.user_manage: ("Create and deactivate accounts", "users", ORGANIZATION),
+    Perm.finance_view: ("View funds and the ledger", "finance", SOCIETY),
+    Perm.finance_manage: ("Create funds and record opening balances", "finance", SOCIETY),
+    Perm.finance_transfer: ("Move money between funds and reverse entries", "finance", SOCIETY),
 }

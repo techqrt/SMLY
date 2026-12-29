@@ -22,7 +22,8 @@ from smly_apps.organizations.models import Society
 from smly_apps.residents.access import allows
 from smly_apps.residents.dataclasses.request import CreateInvitationRequest
 from smly_apps.residents.models import Invitation, Occupancy, Resident
-from smly_apps.residents.occupancy import occupy, today
+from smly_apps.organizations.dates import today
+from smly_apps.residents.occupancy import occupy
 from smly_apps.residents.views.family import FamilyView
 from smly_apps.residents.views.resident import find_flat, find_resident
 from smly_apps.staff.employment import hire

@@ -2,17 +2,12 @@
 
 Call inside a transaction that holds the society lock.
 """
-from datetime import date, datetime
-from zoneinfo import ZoneInfo
-
-from rest_framework.exceptions import ValidationError
+from datetime import date
 
 from smly.constants import Constants, Roles
 from smly_apps.access.models import Membership, Role
 from smly_apps.audit.writer import record_audit
 from smly_apps.common.exceptions import Conflict
-from smly_apps.organizations.models import Society
-from smly_apps.organizations.settings_registry import effective_settings
 from smly_apps.residents.models import Occupancy, Resident
 from smly_apps.units.models import Flat
 
@@ -21,19 +16,6 @@ ROLE_FOR_RELATION = {
     Occupancy.Relation.TENANT: Roles.tenant,
     Occupancy.Relation.FAMILY: Roles.family_member,
 }
-
-
-def today(society: Society) -> date:
-    """The date where the society is, not where the server is."""
-    zone = effective_settings(society.organization.settings, society.settings)["timezone"]
-    return datetime.now(ZoneInfo(zone)).date()
-
-
-def past_date(society: Society, value: date | None, field: str = "start_date") -> date:
-    now = today(society)
-    if value and value > now:
-        raise ValidationError({field: "The date cannot be in the future"})
-    return value or now
 
 
 def occupy(resident: Resident, flat: Flat, actor, **fields) -> Occupancy:

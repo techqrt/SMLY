@@ -26,6 +26,14 @@ class Constants:
     account_exists = "An account with this phone or email already exists"
     invitation_closed = "This invitation can no longer be used"
     invitation_wait = "Too many invitations, try again later"
+    fund_inactive = "This fund is deactivated"
+    fund_short = "The fund does not have enough money"
+    fund_has_balance = "Move the money out before deactivating this fund"
+    opening_exists = "This fund already has an opening balance"
+    entry_not_reversible = "This entry cannot be reversed here"
+    entry_reversed = "This entry is already reversed"
+    key_reused = "This Idempotency-Key was used for a different transfer"
+    currency_fixed = "The currency cannot change once money is recorded"
     page_num_exceeded = "The given page number is greater than maximum available limit"
 
 

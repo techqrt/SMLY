@@ -10,7 +10,7 @@ from smly_apps.common.pagination import GetAll, apply_list_params, paginate
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
 from smly_apps.organizations.views.common import apply_changes
-from smly_apps.residents.occupancy import past_date
+from smly_apps.organizations.dates import past_date
 from smly_apps.staff.dataclasses.request import CreateStaffRequest
 from smly_apps.staff.employment import hire, leave
 from smly_apps.staff.models import Staff

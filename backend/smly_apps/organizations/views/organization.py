@@ -6,6 +6,7 @@ from smly_apps.common.mapper import map_rows
 from smly_apps.common.pagination import GetAll, apply_list_params, paginate
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
+from smly_apps.finance.currency import check_organization_currency
 from smly_apps.organizations.models import Organization
 from smly_apps.organizations.settings_registry import effective_settings
 from smly_apps.organizations.views.common import apply_changes
@@ -50,6 +51,7 @@ class OrganizationView:
         with transaction.atomic():
             organization = self._locked(scope, min(scope.organization_ids))
             merged = {**organization.settings, **changes}
+            check_organization_currency(organization, merged)
             apply_changes(
                 organization, {"settings": merged}, actor, "organization_settings_updated",
                 organization_id=organization.pk,

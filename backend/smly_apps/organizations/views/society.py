@@ -12,6 +12,7 @@ from smly_apps.common.mapper import map_rows
 from smly_apps.common.pagination import GetAll, apply_list_params, paginate
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
+from smly_apps.finance.currency import check_society_currency
 from smly_apps.organizations.models import Society
 from smly_apps.organizations.settings_registry import effective_settings
 from smly_apps.organizations.views.common import apply_changes
@@ -94,6 +95,7 @@ class SocietyView:
         with transaction.atomic():
             society = self._find(scope, society_id, lock=True)
             merged = {**society.settings, **changes}
+            check_society_currency(society, merged)
             apply_changes(
                 society, {"settings": merged}, actor, "society_settings_updated", **self._audit_scope(society)
             )
