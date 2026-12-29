@@ -105,6 +105,12 @@ draft expense per invoice, schema, 387 tests. Open: an invoice file becomes visi
 residents once its expense is approved; a flat booking cannot be cancelled by anyone after the
 resident who made it moves out (the provider can decline).
 
+## M13 part A record (2026-12-29)
+Passed: role matrix, society isolation, staff reach nothing else, resident flat and common-area
+visibility, names hidden from residents, state order, review and send-back, one rating per
+completion, assignee release on leaving, private files, socket audience, staff backfill, schema,
+399 tests. Open: no live socket run; no real push; files not virus-scanned.
+
 ## Before production
 - [ ] `DEBUG` off; hosts and CORS restricted; secrets from environment
 - [ ] HTTPS; rate limits on login, OTP and webhooks

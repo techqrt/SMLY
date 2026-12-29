@@ -11,6 +11,8 @@ from smly_apps.notifications.tasks import send_push
 logger = logging.getLogger(__name__)
 
 VISITORS, APPROVALS, GUARD = "visitors", "approvals", "guard"
+# Common-area complaints go to every resident, so they need a group of their own.
+COMPLAINTS, COMMON_COMPLAINTS = "complaints", "complaints-common"
 
 
 def society_group(society_id: int, topic: str) -> str:

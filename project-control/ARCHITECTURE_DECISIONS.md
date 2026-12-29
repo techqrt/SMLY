@@ -119,6 +119,8 @@ archive, with access limited and audited.
 | 070 | Built in M12 | Each society keeps its own provider list; a provider's phone is their sign-in and the role follows the active record | User, 2026-12-29 |
 | 071 | Accepted | Bookings go straight to the provider; a provider invoice creates a draft expense | User, 2026-12-29 |
 | 072 | Built in M12 | A provider may decline an accepted booking; an invoice gets a new expense only after the old one is cancelled | So a provider can back out, and a rejected expense (still editable) cannot be duplicated |
+| 073 | Built in M13 | All staff with a phone sign in; the `staff` role reaches only assigned work | User, 2026-12-29 |
+| 074 | Built in M13 | An assignee's "finished" goes to in review for an admin; an admin's own completes; reopen at any time; all residents see common-area complaints without names | User, 2026-12-29 |
 
 ## Open questions (with the module that needs the answer)
 1. Answered 2026-12-29: see 039.

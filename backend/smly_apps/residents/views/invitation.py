@@ -170,10 +170,9 @@ class InvitationView:
     def _join(invitation: Invitation, society: Society, user) -> None:
         if invitation.kind == Invitation.Kind.STAFF:
             phone = "" if "@" in invitation.identifier else invitation.identifier
-            is_guard = invitation.staff_type == Staff.Type.GUARD
             hire(
                 society, user,
-                user=user if is_guard else None, name=invitation.name, phone=phone,
+                user=user, name=invitation.name, phone=phone,
                 staff_type=invitation.staff_type, joined_on=today(society),
             )
             return

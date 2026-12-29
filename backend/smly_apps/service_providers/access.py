@@ -18,9 +18,9 @@ def full_societies(scope: TenantScope) -> frozenset:
 
 
 def member_societies(scope: TenantScope) -> frozenset:
-    """Where the caller is something other than a provider."""
+    """Where the caller is something other than a provider or hired staff."""
     return frozenset().union(
-        *(grant.society_ids for grant in scope.grants if grant.role != Roles.service_provider)
+        *(grant.society_ids for grant in scope.grants if grant.role not in (Roles.service_provider, Roles.staff))
     )
 
 

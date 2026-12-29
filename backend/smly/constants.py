@@ -101,6 +101,9 @@ class Constants:
     booking_paid = "Payment is already recorded"
     booking_reviewed = "This booking is already reviewed"
     invoice_wrong_state = "This cannot be done in the invoice's present state"
+    complaint_wrong_state = "This cannot be done in the complaint's present state"
+    complaint_rated = "This completion is already rated"
+    complaint_file_limit = "A complaint can have at most 5 files"
     ocr_not_configured = "Reading documents is not set up; type the details"
     page_num_exceeded = "The given page number is greater than maximum available limit"
 
@@ -113,3 +116,4 @@ class Roles:
     family_member = "family_member"
     guard = "guard"
     service_provider = "service_provider"
+    staff = "staff"

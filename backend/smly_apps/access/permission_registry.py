@@ -29,6 +29,8 @@ class Perm:
     staff_manage = "staff.manage"
     provider_view = "provider.view"
     provider_manage = "provider.manage"
+    complaint_view = "complaint.view"
+    complaint_manage = "complaint.manage"
     user_view = "user.view"
     user_edit = "user.edit"
     user_manage = "user.manage"
@@ -73,6 +75,8 @@ PERMISSIONS = {
     Perm.staff_manage: ("Add, edit and remove staff", "staff", SOCIETY),
     Perm.provider_view: ("View service providers in full", "providers", SOCIETY),
     Perm.provider_manage: ("Add and manage service providers and their services", "providers", SOCIETY),
+    Perm.complaint_view: ("View every complaint", "complaints", SOCIETY),
+    Perm.complaint_manage: ("Assign, review and close complaints", "complaints", SOCIETY),
     Perm.user_view: ("View accounts of the society's people", "users", SOCIETY),
     Perm.user_edit: ("Correct names on accounts", "users", SOCIETY),
     Perm.user_manage: ("Create and deactivate accounts", "users", ORGANIZATION),

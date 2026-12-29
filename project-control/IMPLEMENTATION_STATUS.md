@@ -1,8 +1,22 @@
 # Implementation Status
 
-**Active module:** none · M00–M12 built · **Next:** M13 plan when the user asks; M08 test-mode run still open
+**Active module:** M13 · part A built · **Next:** approval of part B; M08 test-mode run still open
 
 ## Log
+### 2026-12-29 — M13 part A Staff sign-in and complaints committed on `Rayyan`
+- Staff sign-in: every current staff member with a phone gets an account and the `staff` role
+  (guards keep `guard`); `staff.0002` does the same for staff already on record; `access.0016`
+  seeds the role and `complaint.view` / `complaint.manage`.
+- `smly_apps/complaints` under `api/v1/complaints/`: categories, raise, assign (`admin_id`,
+  `staff_id` or `provider_id`), start, complete, in review, confirm, send back, reject, cancel,
+  reopen, feedback, history, files, `my-complaints/`, `my-assignments/`, `ws/complaints/`.
+- A leaving staff member or deactivated provider returns unfinished work to pending.
+- Results: 399 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not tried: a live-server socket run, real push.
+- Next: M13 part B (work orders) after approval.
+### 2026-12-29 — M13 plan
+- Wrote `docs/M13_PLAN.md` (part A complaints, part B work orders). Questions answered; then
+  added staff sign-in and an in-review status. No code. Next: approval to build part A.
 ### 2026-12-29 — M12 part B Bookings, reviews, invoices committed on `Rayyan`
 - `service-providers/`: `bookings/` (accept, decline, complete by the provider; cancel,
   record-payment, review by whoever booked), `my-assignments/`, `{id}/assignments/`,

@@ -27,10 +27,15 @@ class StaffTests(ResidentTestCase):
         self.assertEqual(self.guard_roles(), 1)
         self.assertEqual(AuditLog.objects.filter(action="staff_left").count(), 1)
 
-    def test_other_staff_get_no_account(self):
+    def test_other_staff_sign_in_with_their_phone(self):
         staff = self.hire(phone="", staff_type="housekeeping")
         self.assertIsNone(staff["userId"])
-        self.hire(phone="9300000002", staff_type="maintenance")
+        url = f"{USERS}staff/{staff['staffId']}/"
+        self.assertIsNotNone(self.data(self.call(self.admin, "patch", url, {"phone": "9300000008"}))["userId"])
+        self.data(self.call(self.admin, "patch", url, {"phone": "9300000009"}), 400)
+        self.assertIsNotNone(self.hire(phone="9300000002", staff_type="maintenance")["userId"])
+        held = Membership.objects.filter(user=self.user_of("9300000002"), role__code=Roles.staff)
+        self.assertTrue(held.filter(is_active=True).exists())
         self.hire(phone="9300000002", staff_type="other", expected=409)
 
     def test_rules(self):
