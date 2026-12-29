@@ -108,6 +108,11 @@ def apply_list_params(
 
 def _filter_lookup(field: str, value: str) -> dict:
     """Text fields match partially. A field declared as `name__exact` takes a number or true/false."""
+    if field.endswith("__isnull"):
+        if value not in ("true", "false"):
+            raise serializers.ValidationError({"filter_value": "Give true or false"})
+        # The public name says "has a value", the lookup asks "is empty".
+        return {field: value == "false"}
     if not field.endswith("__exact"):
         return {f"{field}__icontains": value}
     if value in ("true", "false"):

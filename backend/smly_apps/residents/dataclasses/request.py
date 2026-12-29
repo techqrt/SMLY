@@ -45,6 +45,21 @@ class AddFamilyRequest:
 
 
 @dataclass
+class CreateInvitationRequest:
+    kind: str
+    name: str
+    identifier: str
+    flat_id: int | None = None
+    relation: str | None = None
+    lives_here: bool = True
+    resident_id: int | None = None
+    can_approve_visitors: bool = False
+    can_pay_bills: bool = False
+    society_id: int | None = None
+    staff_type: str | None = None
+
+
+@dataclass
 class SummaryRequest:
     society_id: int | None = None
     building_id: int | None = None

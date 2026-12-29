@@ -1,8 +1,14 @@
 # Implementation Status
 
-**Active module:** none · M00–M04 done · **Next:** M05 part B (awaiting the user)
+**Active module:** none · M00–M05 done · **Next:** M06 plan (awaiting the user)
 
 ## Log
+### 2026-12-29 — M05 part B built, committed on `Rayyan`
+- `smly_apps/staff` (`users/staff/`, `societies/{id}/staff/`), `users/` accounts in
+  `accounts`, invitations in `residents`.
+- `staff.*`, `user.view`, `user.edit` (society admin), `user.manage` (RWP): migration 0008.
+- Results: 198 tests and schema validation pass on PostgreSQL 16.2.
+- Next: M06 plan (funds, ledger, transfers) when the user asks.
 ### 2026-12-29 — M05 part A built, committed on `Rayyan`
 - `smly_apps/residents`: residents, occupancies, family; `units/flats/{id}/residents/` and
   `history/`, `units/occupancy-summary/`; residents see their own flats.

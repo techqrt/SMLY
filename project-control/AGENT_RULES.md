@@ -77,4 +77,8 @@ Binding rules: `MASTER_PROMPT.md` sections 3 and 6–9. This file collects what 
   (`family_rows`, `BASIC_COLUMNS`). Part B invitations must follow this, and renaming an
   account does not change what residents see.
 - A field called `date` in a dataclass shadows the type: import `datetime as dt`.
+
+### 2026-12-29 — M05 part B
+- Hire and remove staff only through `staff/employment.py`, which keeps the guard role in step.
+- Anything that sends a message needs a per-recipient limit that revoke-and-recreate cannot reset.
 (add dated entries: what happened → rule)
