@@ -13,6 +13,7 @@ from smly_apps.common.tenancy import TenantScope
 from smly_apps.security.dataclasses.request import CreateHandoverRequest
 from smly_apps.security.models import HandoverReport, Incident
 from smly_apps.security.views.common import audit, current_guard, own_shift
+from smly_apps.visitors.models import Visit
 
 COLUMNS = {
     "id": "handoverId",
@@ -20,6 +21,7 @@ COLUMNS = {
     "shift_id": "shiftId",
     "notes": "notes",
     "open_incidents": "openIncidents",
+    "pending_visits": "pendingVisitors",
     "created_by__name": "createdBy",
     "created_at": "createdAt",
     "acknowledged_by__name": "acknowledgedBy",
@@ -49,8 +51,13 @@ class HandoverView:
             if HandoverReport.objects.filter(shift=shift).exists():
                 raise Conflict(Constants.handover_exists)
             waiting = Incident.objects.filter(society_id=shift.society_id, status=Incident.Status.OPEN)
+            visits = Visit.objects.filter(society_id=shift.society_id, status=Visit.Status.PENDING)
             report = HandoverReport.objects.create(
                 society=shift.society, shift=shift, notes=params.notes, created_by=actor,
+                pending_visits=[
+                    {"visitId": pk, "name": name, "flatNumber": flat}
+                    for pk, name, flat in visits.order_by("pk").values_list("pk", "name", "flat__number")
+                ],
                 open_incidents=[
                     {"incidentId": pk, "number": number, "kind": kind, "title": title}
                     for pk, number, kind, title in waiting.order_by("number").values_list(

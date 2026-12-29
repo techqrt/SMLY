@@ -17,6 +17,7 @@ from smly_apps.security.models import GuardShift, HandoverReport, Incident, Inci
 from smly_apps.security.views.common import SALT, managed, shift_rows, visible_shifts
 from smly_apps.security.views.handover import handover_rows
 from smly_apps.staff.models import Staff
+from smly_apps.visitors.models import Visit
 
 ACTIVITY_COLUMNS = {
     "id": "activityId",
@@ -40,7 +41,8 @@ class OverviewView:
         for society_id in scope.society_ids:
             users = guards.filter(society_id=society_id).values("user_id")
             by_guard |= Q(society_id=society_id, actor_id__in=users)
-        queryset = AuditLog.objects.filter(by_guard, entity_type__startswith="security.")
+        ours = Q(entity_type__startswith="security.") | Q(entity_type__startswith="visitors.")
+        queryset = AuditLog.objects.filter(by_guard, ours)
         queryset = apply_list_params(queryset.order_by("-created_at", "-pk"), params)
         rows, meta = paginate(queryset.values(*ACTIVITY_COLUMNS), params)
         return success_response(self.data_get, {"data": map_rows(rows, ACTIVITY_COLUMNS, params.values), **meta})
@@ -68,7 +70,9 @@ class OverviewView:
                 ).count(),
                 "unacknowledgedHandovers": waiting.count(),
                 "latestHandover": next(iter(latest), None),
-                # Pending visitors arrive with the visitor module.
+                "pendingVisitors": Visit.objects.filter(
+                    society_id=society_id, status=Visit.Status.PENDING
+                ).count(),
             }
             if society_id in managing:
                 on_duty = shifts.filter(checked_in_at__isnull=False, checked_out_at__isnull=True, ends_at__gt=now)

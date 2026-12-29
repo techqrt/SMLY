@@ -70,6 +70,7 @@ class HandoverData(serializers.Serializer):
     shiftId = _int()
     notes = _text()
     openIncidents = serializers.ListField(child=serializers.DictField())
+    pendingVisitors = serializers.ListField(child=serializers.DictField())
     createdBy = _text()
     createdAt = _time()
     acknowledgedBy = _text(allow_null=True)

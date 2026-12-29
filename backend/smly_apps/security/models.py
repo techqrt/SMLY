@@ -97,6 +97,7 @@ class HandoverReport(SocietyScopedModel):
     notes = models.CharField(max_length=2000)
     open_incidents = models.JSONField(default=list)
     """The incidents open when it was written."""
+    pending_visits = models.JSONField(default=list)
     created_by = _user()
     acknowledged_by = _user(null=True, blank=True)
     acknowledged_at = models.DateTimeField(null=True, blank=True)

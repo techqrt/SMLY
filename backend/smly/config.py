@@ -16,6 +16,10 @@ class Configurations:
     db_host: str = config("DB_HOST", default="localhost")
     db_port: str = config("DB_PORT", default="5432")
 
+    archive_db_name: str = config("ARCHIVE_DB_NAME", default="smly_archive")
+    archive_db_host: str = config("ARCHIVE_DB_HOST", default="")
+    archive_after_days: int = config("ARCHIVE_AFTER_DAYS", default=30, cast=int)
+
     redis_url: str = config("REDIS_URL", default="redis://localhost:6379/0")
     celery_eager: bool = config("CELERY_TASK_ALWAYS_EAGER", default=False, cast=bool)
     private_media_root: str = config("PRIVATE_MEDIA_ROOT", default="private_media")
@@ -42,6 +46,10 @@ class Configurations:
     payment_encryption_keys: list = config("PAYMENT_ENCRYPTION_KEY", default="", cast=Csv())
     throttle_payment: str = config("THROTTLE_PAYMENT", default="30/minute")
     throttle_webhook: str = config("THROTTLE_WEBHOOK", default="600/minute")
+
+    throttle_visit_code: str = config("THROTTLE_VISIT_CODE", default="20/minute")
+
+    firebase_credentials: str = config("FIREBASE_CREDENTIALS", default="")
 
     pagination_count: int = 10
     pagination_max_limit: int = 100

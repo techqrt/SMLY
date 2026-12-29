@@ -23,6 +23,9 @@ class Perm:
     security_manage = "security.manage"
     security_duty = "security.duty"
     staff_view = "staff.view"
+    visitor_view = "visitor.view"
+    visitor_register = "visitor.register"
+    visitor_manage = "visitor.manage"
     staff_manage = "staff.manage"
     user_view = "user.view"
     user_edit = "user.edit"
@@ -61,6 +64,9 @@ PERMISSIONS = {
     Perm.security_view: ("View gates, shifts, incidents and handovers", "security", SOCIETY),
     Perm.security_manage: ("Plan shifts and gates, and close incidents", "security", SOCIETY),
     Perm.security_duty: ("Check in to duty and write handovers", "security", SOCIETY),
+    Perm.visitor_view: ("View visitors", "visitors", SOCIETY),
+    Perm.visitor_register: ("Register visitors and record entry and exit", "visitors", SOCIETY),
+    Perm.visitor_manage: ("Open identity documents and see visitor statistics", "visitors", SOCIETY),
     Perm.staff_view: ("View the society's staff", "staff", SOCIETY),
     Perm.staff_manage: ("Add, edit and remove staff", "staff", SOCIETY),
     Perm.user_view: ("View accounts of the society's people", "users", SOCIETY),

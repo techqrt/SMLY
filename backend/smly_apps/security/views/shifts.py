@@ -15,6 +15,7 @@ from smly_apps.common.files import IMAGES, check_upload
 from smly_apps.common.pagination import GetAll, apply_list_params, paginate
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
+from smly_apps.notifications.events import publish_guard
 from smly_apps.organizations.dates import zone_of
 from smly_apps.security.dataclasses.request import CreateShiftRequest
 from smly_apps.security.models import GuardShift
@@ -147,6 +148,7 @@ class ShiftView:
             shift.checked_in_at, shift.check_in_photo = now, photo
             shift.save()
             audit("shift_check_in", shift, actor, {"checked_in_at": now})
+            publish_guard("shift_check_in", shift.society_id, {"shiftId": shift.pk})
         return success_response(self.data_in, shift_rows([shift_id])[0])
 
     def check_out_extract(self, scope: TenantScope, actor, shift_id: int) -> Response:
@@ -159,6 +161,7 @@ class ShiftView:
             shift.checked_out_at = timezone.now()
             shift.save(update_fields=["checked_out_at", "updated_at"])
             audit("shift_check_out", shift, actor, {"checked_out_at": shift.checked_out_at})
+            publish_guard("shift_check_out", shift.society_id, {"shiftId": shift.pk})
         return success_response(self.data_out, shift_rows([shift_id])[0])
 
     def photo_extract(self, scope: TenantScope, user, shift_id: int) -> Response:

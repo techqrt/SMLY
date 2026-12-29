@@ -18,6 +18,8 @@ SESSION_COOKIE_SECURE = Configurations.secure_https
 CSRF_COOKIE_SECURE = Configurations.secure_https
 
 INSTALLED_APPS = [
+    # First, so that `runserver` serves WebSockets too.
+    "daphne",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -39,6 +41,10 @@ INSTALLED_APPS = [
     "smly_apps.maintenance",
     "smly_apps.payments",
     "smly_apps.security",
+    "smly_apps.notifications",
+    "smly_apps.visitors",
+    "smly_apps.gate_operations",
+    "smly_apps.archive",
 ]
 
 MIDDLEWARE = [
@@ -82,6 +88,14 @@ DATABASES = {
         "OPTIONS": {"connect_timeout": 3},
     }
 }
+# Old gate records live apart from daily work (ADR 040). Same server unless told otherwise.
+DATABASES["archive"] = {
+    **DATABASES["default"],
+    "NAME": Configurations.archive_db_name,
+    "HOST": Configurations.archive_db_host or Configurations.db_host,
+}
+DATABASE_ROUTERS = ["smly_apps.archive.router.ArchiveRouter"]
+ARCHIVE_AFTER_DAYS = Configurations.archive_after_days
 
 AUTH_USER_MODEL = "accounts.User"
 AUTH_PASSWORD_VALIDATORS = [
@@ -124,6 +138,7 @@ REST_FRAMEWORK = {
         "auth_password_change": Configurations.throttle_password_change,
         "payment": Configurations.throttle_payment,
         "webhook": Configurations.throttle_webhook,
+        "visit_code": Configurations.throttle_visit_code,
     },
 }
 
@@ -136,6 +151,8 @@ SPECTACULAR_SETTINGS = {
     "ENUM_NAME_OVERRIDES": {
         "AdjustmentKindEnum": "smly_apps.maintenance.models.BillAdjustment.Kind",
         "IncidentKindEnum": ["suspicious", "accident", "security", "other"],
+        "DeliveryKindEnum": ["food", "courier", "parcel"],
+        "ArchiveKindEnum": ["visit", "delivery", "vehicle"],
     },
 }
 
@@ -159,11 +176,29 @@ CACHES = {
     if Configurations.cache_url == "locmem"
     else {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": Configurations.cache_url or REDIS_URL}
 }
+# In memory only reaches sockets held by the same process: local development and tests.
+CHANNEL_LAYERS = {
+    "default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}
+    if Configurations.cache_url == "locmem"
+    else {"BACKEND": "channels_redis.core.RedisChannelLayer", "CONFIG": {"hosts": [REDIS_URL]}}
+}
+
+# Path to the Firebase service account key. Without it no push is sent.
+FIREBASE_CREDENTIALS = Configurations.firebase_credentials
+PUSH_SENDER = "smly_apps.notifications.sender.FcmSender" if FIREBASE_CREDENTIALS else ""
+
 CELERY_BROKER_URL = REDIS_URL
+# Requests queue push messages, so an unreachable broker must fail fast, not stall them.
+CELERY_BROKER_CONNECTION_TIMEOUT = 1
+CELERY_BROKER_TRANSPORT_OPTIONS = {"socket_connect_timeout": 1, "socket_timeout": 5, "max_retries": 0}
 CELERY_TASK_ALWAYS_EAGER = Configurations.celery_eager
 CELERY_TASK_EAGER_PROPAGATES = True
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_BEAT_SCHEDULE = {
+    "archive-gate-records": {
+        "task": "smly_apps.archive.tasks.archive_old_records",
+        "schedule": crontab(hour=20, minute=30),  # UTC: 02:00 the next night in India
+    },
     "daily-billing": {"task": "smly_apps.maintenance.tasks.run_daily_billing", "schedule": crontab(hour=1, minute=0)},
     "recheck-payments": {"task": "smly_apps.payments.tasks.recheck_open_payments", "schedule": crontab(minute="*/15")},
     "reconcile-settlements": {"task": "smly_apps.payments.tasks.reconcile_daily", "schedule": crontab(hour=2, minute=0)},
