@@ -1,6 +1,6 @@
 # M05 Residents, family, staff, invitations: Plan (2026-12-29)
 
-Status: **approved** (2026-12-29). Part A built; part B not started. As in M04, two M03 test
+Status: **approved** (2026-12-29). Both parts built. As in M04, two M03 test
 expectations gained the society admin's new default permissions.
 
 ## 1. Requirement
@@ -94,6 +94,9 @@ Part B: staff, `users/`, invitations. Each part is tested and reported before th
 
 Added after part A (user, 2026-12-29): `POST users/residents/{id}/leave-flat/` ends one of a
 resident's flats, and residents see only the name and contact typed when someone was added.
+
+Added in part B: RWP may reactivate an account (`PATCH is_active`); invitations are limited
+to 5 sends each, 5 messages per identifier per day and 10 open ones per resident's flat.
 
 ## 12. Answers (user, 2026-12-29)
 1. Direct registration gives access at once; only invitations wait for acceptance.

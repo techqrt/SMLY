@@ -23,6 +23,9 @@ class Constants:
     flat_inactive = "This flat is deactivated"
     already_in_flat = "This person is already in this flat"
     flat_occupied = "Remove the people in this flat first"
+    account_exists = "An account with this phone or email already exists"
+    invitation_closed = "This invitation can no longer be used"
+    invitation_wait = "Too many invitations, try again later"
     page_num_exceeded = "The given page number is greater than maximum available limit"
 
 

@@ -8,7 +8,7 @@ Status: Not started · Planned · In progress · Verified
 | M02 | P0 | `super-admin/`, `societies/` | Organization, societies, settings, society admins (`docs/M02_PLAN.md`) | M01 | Verified 2026-12-28 (114 tests total) |
 | M03 | P0 | Roles & permissions (`system/roles`, `permissions`) | Data-driven RBAC, memberships, `GET auth/permissions/` (moved from M01) (`docs/M03_PLAN.md`) | M02 | Verified 2026-12-28 (129 tests total) |
 | M04 | P0 | `units/` | Building, wing, floor, flat, occupancy, bulk import | M03 | Verified 2026-12-28 (157 tests total) |
-| M05 | P0 | `users/` | Occupancy, flat residents and history, occupancy summary (from M04), residents, family access, staff, invitations | M04 | Part A verified 2026-12-29 (181 tests); part B not started |
+| M05 | P0 | `users/` | Occupancy, flat residents and history, occupancy summary (from M04), residents, family access, staff, invitations | M04 | Verified 2026-12-29 (198 tests total) |
 | M06 | P0 | `finance/` core | Funds, ledger, fund transfers | M05 | Not started |
 | M07 | P0 | `maintenance/` | Categories, plans, bills, monthly generation, penalties, adjustments | M06 | Not started |
 | M08 | P0 | `payments/` | Razorpay, webhooks, receipts, refunds, reconciliation | M07 | Not started |

@@ -56,3 +56,51 @@ class Occupancy(SocietyScopedModel):
                 name="occupancies_end_after_start",
             ),
         ]
+
+
+class Invitation(SocietyScopedModel):
+    """An offer to join. It gives nothing until the holder of the phone or email accepts it."""
+
+    class Kind(models.TextChoices):
+        RESIDENT = "resident"
+        FAMILY = "family"
+        STAFF = "staff"
+
+    class Status(models.TextChoices):
+        PENDING = "pending"
+        ACCEPTED = "accepted"
+        REVOKED = "revoked"
+        EXPIRED = "expired"
+
+    identifier = models.CharField(max_length=254)
+    name = models.CharField(max_length=150)
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    flat = models.ForeignKey("units.Flat", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    relation = models.CharField(max_length=10, blank=True, default="")
+    lives_here = models.BooleanField(default=True)
+    sponsor = models.ForeignKey(
+        "residents.Occupancy", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    can_approve_visitors = models.BooleanField(default=False)
+    can_pay_bills = models.BooleanField(default=False)
+    staff_type = models.CharField(max_length=20, blank=True, default="")
+    invited_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    expires_at = models.DateTimeField()
+    sent_at = models.DateTimeField()
+    send_count = models.PositiveSmallIntegerField(default=1)
+
+    class Meta:
+        db_table = "invitations"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["society", "identifier", "flat"],
+                condition=Q(status="pending", flat__isnull=False),
+                name="invitations_one_pending_per_flat",
+            ),
+            models.UniqueConstraint(
+                fields=["society", "identifier"],
+                condition=Q(status="pending", flat__isnull=True),
+                name="invitations_one_pending_staff",
+            ),
+        ]

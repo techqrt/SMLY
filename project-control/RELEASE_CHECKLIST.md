@@ -39,6 +39,11 @@ made by Microsoft Excel itself has been tried.
 Passed: role matrix, cross-society and cross-flat isolation, family cascade, parallel add,
 audit, schema, leave-flat and typed-detail privacy, 181 tests. Open: no live-server smoke test.
 
+## M05 part B record (2026-12-29)
+Passed: role matrix, isolation, account reach, invitation accept and limits, audit, schema,
+198 tests. Open: no live-server smoke test; no real SMS or email sender; a society admin can
+link any existing phone as a resident or guard and then see and rename that account.
+
 ## Before production
 - [ ] `DEBUG` off; hosts and CORS restricted; secrets from environment
 - [ ] HTTPS; rate limits on login, OTP and webhooks

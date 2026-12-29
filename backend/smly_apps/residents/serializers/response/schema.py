@@ -46,3 +46,20 @@ class SummaryData(serializers.Serializer):
     rented = serializers.IntegerField()
     ownerOccupied = serializers.IntegerField()
     vacant = serializers.IntegerField()
+
+
+class InvitationData(serializers.Serializer):
+    invitationId = serializers.IntegerField()
+    kind = serializers.CharField()
+    name = serializers.CharField()
+    identifier = serializers.CharField()
+    societyId = serializers.IntegerField()
+    societyName = serializers.CharField()
+    flatId = serializers.IntegerField(allow_null=True)
+    flatNumber = serializers.CharField(allow_null=True)
+    buildingName = serializers.CharField(allow_null=True)
+    relation = serializers.CharField(allow_blank=True)
+    staffType = serializers.CharField(allow_blank=True)
+    status = serializers.CharField()
+    expiresAt = serializers.DateTimeField()
+    createdAt = serializers.DateTimeField()

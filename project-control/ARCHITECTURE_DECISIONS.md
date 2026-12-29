@@ -56,6 +56,9 @@ Changes approved 2026-12-28 with M01:
 | 034 | Accepted | `leave-flat/` (not in the spec) ends one occupancy and its family | User, 2026-12-29 |
 | 035 | Accepted | Residents see the typed name and contact (`entered_*`), never the account's; staff see the account | A phone number must not reveal its holder |
 
+| 036 | Built in M05 | Invitations match a verified phone or email, last 7 days, and are send-limited; creating one never looks up an account | No tokens to leak, no account probing, no message spam |
+| 037 | Built in M05 | RWP may reactivate accounts; guards sign in, other staff have no account | A deactivation must be reversible |
+
 ## Open questions (with the module that needs the answer)
 1. M08: one Razorpay account per society, or one RWP account that settles to societies?
 2. M01/M14: SMS, WhatsApp and email providers?
