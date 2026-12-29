@@ -156,6 +156,9 @@ SPECTACULAR_SETTINGS = {
         "IncidentKindEnum": ["suspicious", "accident", "security", "other"],
         "DeliveryKindEnum": ["food", "courier", "parcel"],
         "ArchiveKindEnum": ["visit", "delivery", "vehicle"],
+        "DeliveryChannelEnum": ["push", "email", "sms", "whatsapp"],
+        "SenderChannelEnum": ["email", "sms", "whatsapp"],
+        "PlatformChannelEnum": ["email", "sms"],
     },
 }
 
@@ -167,6 +170,9 @@ SIMPLE_JWT = {
 
 DEFAULT_COUNTRY_CODE = Configurations.default_country_code
 OTP_SENDER = Configurations.otp_sender
+# No SMS or WhatsApp provider is chosen yet; empty means those channels record "skipped".
+SMS_SENDER = Configurations.sms_sender
+WHATSAPP_SENDER = Configurations.whatsapp_sender
 OTP_LENGTH = Configurations.otp_length
 OTP_EXPIRY_SECONDS = Configurations.otp_expiry_seconds
 OTP_MAX_ATTEMPTS = Configurations.otp_max_attempts

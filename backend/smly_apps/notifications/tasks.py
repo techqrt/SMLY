@@ -7,8 +7,15 @@ from django.db.models import F
 from django.utils import timezone
 
 from smly_apps.notifications.email import send_mail
-from smly_apps.notifications.models import ChannelAccount, Device, NotificationDelivery
+from smly_apps.notifications.models import (
+    ChannelAccount,
+    Device,
+    NotificationDelivery,
+    NotificationTemplate,
+)
+from smly_apps.notifications.providers import provider
 from smly_apps.notifications.sender import GONE, SENT, push_sender
+from smly_apps.notifications.templates import fill
 
 logger = logging.getLogger(__name__)
 
@@ -52,19 +59,58 @@ def _push(notification) -> None:
         raise Skip("No device")
 
 
-def _email(notification) -> None:
+def _account(notification, channel: str) -> ChannelAccount:
     account = ChannelAccount.objects.filter(
-        society_id=notification.society_id, channel="email", is_active=True
+        society_id=notification.society_id, channel=channel, is_active=True
     ).first()
     if account is None:
-        raise Skip("The society has no email account")
+        raise Skip(f"The society has no {channel} account")
+    return account
+
+
+def _template(notification, channel: str):
+    return NotificationTemplate.objects.filter(
+        society_id=notification.society_id, event=notification.event, channel=channel, is_active=True
+    ).first()
+
+
+def _fill(text: str, notification) -> str:
+    try:
+        return fill(text, notification)
+    except KeyError:
+        raise Skip("The template asks for something this message does not have") from None
+
+
+def _email(notification) -> None:
+    account = _account(notification, "email")
     if not notification.user.email:
         raise Skip("No email address")
-    subject = f"{notification.society.name}: {notification.title}"
-    send_mail(account, notification.user.email, subject, notification.body)
+    subject, body = f"{notification.society.name}: {notification.title}", notification.body
+    template = _template(notification, "email")
+    if template:
+        subject = _fill(template.subject, notification) if template.subject else subject
+        body = _fill(template.body, notification)
+    send_mail(account, notification.user.email, subject, body)
 
 
-SENDERS = {"push": _push, "email": _email}
+def _to_phone(channel: str):
+    def send(notification) -> None:
+        sender = provider(channel)
+        if sender is None:
+            raise Skip(f"No {channel} provider is connected")
+        account = _account(notification, channel)
+        template = _template(notification, channel)
+        if template is None:
+            raise Skip("No approved template")
+        if not notification.user.phone:
+            raise Skip("No phone number")
+        sender.send(account, notification.user.phone, _fill(template.body, notification),
+                    template.provider_template_id)
+
+    return send
+
+
+SENDERS = {"push": _push, "email": _email, "sms": _to_phone("sms"), "whatsapp": _to_phone("whatsapp")}
 
 
 def send_one(pk: int) -> None:

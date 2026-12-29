@@ -30,6 +30,8 @@ class Configurations:
 
     default_country_code: str = config("DEFAULT_COUNTRY_CODE", default="+91")
     otp_sender: str = config("OTP_SENDER", default="smly_apps.accounts.sender.ConsoleOtpSender")
+    sms_sender: str = config("SMS_SENDER", default="")
+    whatsapp_sender: str = config("WHATSAPP_SENDER", default="")
     otp_length: int = config("OTP_LENGTH", default=6, cast=int)
     otp_expiry_seconds: int = config("OTP_EXPIRY_SECONDS", default=300, cast=int)
     otp_max_attempts: int = config("OTP_MAX_ATTEMPTS", default=5, cast=int)

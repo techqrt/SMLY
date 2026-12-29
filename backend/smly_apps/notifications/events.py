@@ -31,11 +31,13 @@ def user_group(user_id: int) -> str:
 def publish(
     event: str, data: dict, groups: list, users: list = (), title: str = "", body: str = "",
     required: bool = False, dedupe: str | None = None, queue: bool = True,
+    broadcast=None, strict: bool = False,
 ) -> None:
     """Call inside the transaction: nothing leaves unless it commits.
 
     `users` get an inbox entry and what they chose to be sent. With `queue=False` the sending
-    waits for the next sweep, so a bulk run does not call the broker once per person.
+    waits for the next sweep, so a bulk run does not call the broker once per person. With
+    `strict=True` a fault is raised: for messages whose whole point is to reach people.
     """
     message = {"type": "smly.event", "id": uuid.uuid4().hex, "event": event, "data": data}
     deliveries, told = [], []
@@ -43,8 +45,10 @@ def publish(
         try:
             # A savepoint: a fault here must not undo or fail what is being announced.
             with transaction.atomic():
-                deliveries, told = store(event, data, list(users), title, body, required, dedupe)
+                deliveries, told = store(event, data, list(users), title, body, required, dedupe, broadcast)
         except Exception:
+            if strict:
+                raise
             logger.exception("Could not store the notification for %s", event)
 
     def send() -> None:

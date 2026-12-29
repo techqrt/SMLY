@@ -1,8 +1,17 @@
 # Implementation Status
 
-**Active module:** M14 · part A built · **Next:** approval of M14 part B; M08 test-mode run still open
+**Active module:** M14 · parts A and B built · **Next:** the M15 plan; M08 test-mode run still open
 
 ## Log
+### 2026-12-29 — M14 part B Broadcasts, templates, SMS and WhatsApp committed on `Rayyan`
+- `broadcast/` (society, wing or flats), `emergency/` (admins and guards), `templates/`,
+  `platform-accounts/` (RWP), SMS and WhatsApp in `accounts/`. `access.0019` seeds
+  `notification.broadcast` and `notification.emergency`.
+- `OTP_SENDER=smly_apps.notifications.otp.AccountOtpSender` sends codes through the person's
+  society account, else RWP's.
+- **No SMS or WhatsApp provider is connected**: those channels, SMS codes included, send nothing
+  until a sender class is written for the chosen provider.
+- Results: 434 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
 ### 2026-12-29 — M14 part A Inbox, preferences, push and email committed on `Rayyan`
 - `api/v1/notifications/`: inbox, unread count, read, remove, `preferences/`, `accounts/`
   (society email); `ws/notifications/`. `access.0018` seeds `notification.manage`.

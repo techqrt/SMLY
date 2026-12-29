@@ -14,11 +14,23 @@ CATEGORIES = {
     "complaint": Category.WORK,
     "work": Category.WORK,
     "booking": Category.BOOKINGS,
+    "broadcast": Category.SOCIETY,
+    "emergency": Category.EMERGENCY,
 }
 
 
+def _channels(user_id: int, category: str, required: bool) -> list:
+    wanted = chosen(user_id)
+    if category == Category.EMERGENCY:
+        # Every channel; WhatsApp only for those who have opted in to it anywhere.
+        opted = any(on for (_, channel), on in wanted.items() if channel == Channel.WHATSAPP)
+        return [c for c in Channel.values if c != Channel.WHATSAPP or opted]
+    return [c for c in Channel.values if wanted[(category, c)] or (required and c == Channel.PUSH)]
+
+
 def store(
-    event: str, data: dict, users: list, title: str, body: str, required: bool = False, dedupe: str | None = None
+    event: str, data: dict, users: list, title: str, body: str, required: bool = False,
+    dedupe: str | None = None, broadcast=None,
 ) -> tuple:
     """Returns (delivery ids, users who got a new entry). `required` pushes whatever was chosen."""
     society = Society.objects.get(pk=data["societyId"])
@@ -29,11 +41,9 @@ def store(
             continue
         row = Notification.objects.create(
             society=society, user_id=user_id, category=category, event=event, title=title,
-            body=body[:300], data=data, dedupe_key=dedupe,
+            body=body[:300], data=data, dedupe_key=dedupe, broadcast=broadcast,
         )
         told.append(user_id)
-        wanted = chosen(user_id)
-        for channel in Channel.values:
-            if wanted[(category, channel)] or (required and channel == Channel.PUSH):
-                deliveries.append(NotificationDelivery.objects.create(notification=row, channel=channel).pk)
+        for channel in _channels(user_id, category, required):
+            deliveries.append(NotificationDelivery.objects.create(notification=row, channel=channel).pk)
     return deliveries, told

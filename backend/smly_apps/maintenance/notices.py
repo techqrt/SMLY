@@ -37,7 +37,12 @@ def tell_payers(event: str, bill, text: str, amount, **options) -> None:
                 number=bill.number, flat=bill.flat.number, due=f"{bill.due_date:%d %b %Y}",
                 money=f"{currency_of(bill.society)} {amount:.2f}",
             )
-            data = {"billId": bill.pk, "societyId": bill.society_id, "flatId": bill.flat_id}
+            data = {
+                "billId": bill.pk, "societyId": bill.society_id, "flatId": bill.flat_id,
+                # For message templates.
+                "number": bill.number, "flat": bill.flat.number, "amount": f"{amount:.2f}",
+                "due": f"{bill.due_date:%d %b %Y}",
+            }
             publish(event, data, [], users=payers_of(bill), title="Maintenance", body=body, **options)
     except Exception:
         logger.exception("Could not tell the payers of bill %s", bill.pk)

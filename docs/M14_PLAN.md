@@ -1,6 +1,7 @@
 # M14 Notifications: Plan (2026-12-29)
 
-Status: part A approved and built 2026-12-29 (424 tests). Part B not started.
+Status: parts A and B approved and built 2026-12-29 (434 tests). No SMS or WhatsApp provider is
+connected yet.
 
 ## 1. Requirement
 People see what happened in an in-app inbox and choose how they are told: push, email, SMS or

@@ -125,7 +125,14 @@ or building a message fails, internal mail hosts refused, password never returne
 new server, reminders once per day and switchable, schema, 424 tests. Open: no real SMTP, push,
 socket or beat run; the mail host check does not pin the address it checked (DNS rebinding).
 
+## M14 part B record (2026-12-29)
+Passed: audience and once each, repeated request, role and society isolation, guard emergency
+with sender shown to admins only, preferences and opt-in, SMS only with an approved template,
+placeholders restricted, OTP account choice, OTP absent from storage and logs, schema, 434
+tests. Open: no SMS or WhatsApp provider; no limit on how often a guard can raise an emergency.
+
 ## Before production
+- [ ] SMS provider chosen, its sender class written, `SMS_SENDER` and `OTP_SENDER` set
 - [ ] `DEBUG` off; hosts and CORS restricted; secrets from environment
 - [ ] HTTPS; rate limits on login, OTP and webhooks
 - [ ] WebSocket authentication and group isolation tested

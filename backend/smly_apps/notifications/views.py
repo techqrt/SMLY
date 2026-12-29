@@ -13,6 +13,7 @@ from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
 from smly_apps.notifications.models import ChannelAccount, Notification, NotificationPreference
 from smly_apps.notifications.preferences import chosen
+from smly_apps.organizations.models import Organization
 from smly_apps.payments.crypto import encrypt
 from smly_apps.units.views.common import lock_society
 
@@ -35,6 +36,7 @@ ACCOUNT_COLUMNS = {
     "host": "host",
     "port": "port",
     "username": "username",
+    "otp_template_id": "otpTemplateId",
     "is_active": "isActive",
 }
 
@@ -108,30 +110,50 @@ class AccountView:
     def get_extract(self, scope: TenantScope, society_id: int):
         if society_id not in scope.society_ids:
             raise Http404
-        rows = ChannelAccount.objects.filter(society_id=society_id).order_by("channel")
-        return success_response(self.data_get, map_rows(rows.values(*ACCOUNT_COLUMNS), ACCOUNT_COLUMNS))
+        return self._list(society_id)
+
+    def platform_get_extract(self):
+        return self._list(None)
 
     def save_extract(self, params: dict, scope: TenantScope, actor):
         values = dict(params)
-        society_id, channel = values.pop("society_id"), values.pop("channel")
-        password = values.pop("password", "")
+        society_id = values.pop("society_id")
         with transaction.atomic():
             society = lock_society(scope, society_id)
-            account = ChannelAccount.objects.filter(society=society, channel=channel).first()
-            moved = account and any(getattr(account, n) != values[n] for n in ("host", "port", "username"))
-            if not password and (account is None or moved):
-                # A saved password must never be sent to a server it was not typed for.
-                raise ValidationError({"password": "Give the password"})
-            account = account or ChannelAccount(society=society, channel=channel)
-            for name, value in values.items():
-                setattr(account, name, value)
-            if password:
-                account.secret = encrypt(password)
-            account.save()
-            record_audit(
-                action="channel_account_saved", entity=account, actor=actor,
-                new_values={"channel": channel, "host": account.host, "sender": account.sender,
-                            "is_active": account.is_active},
-                organization_id=account.organization_id, society_id=account.society_id,
-            )
-        return self.get_extract(scope, society_id)
+            self._save(values, society.organization_id, society, actor)
+        return self._list(society_id, self.data_saved)
+
+    def platform_save_extract(self, params: dict, organization_id: int, actor):
+        with transaction.atomic():
+            Organization.objects.select_for_update(no_key=True).get(pk=organization_id)
+            self._save(dict(params), organization_id, None, actor)
+        return self._list(None, self.data_saved)
+
+    def _list(self, society_id: int | None, message: str = ""):
+        rows = ChannelAccount.objects.filter(society_id=society_id).order_by("channel")
+        return success_response(message or self.data_get, map_rows(rows.values(*ACCOUNT_COLUMNS), ACCOUNT_COLUMNS))
+
+    @staticmethod
+    def _save(values: dict, organization_id: int, society, actor) -> None:
+        channel, password = values.pop("channel"), values.pop("password", "")
+        account = ChannelAccount.objects.filter(
+            organization_id=organization_id, society=society, channel=channel
+        ).first()
+        moved = account and any(
+            name in values and getattr(account, name) != values[name] for name in ("host", "port", "username")
+        )
+        if not password and (account is None or moved):
+            # A saved password must never be sent to a server it was not typed for.
+            raise ValidationError({"password": "Give the password or API key"})
+        account = account or ChannelAccount(organization_id=organization_id, society=society, channel=channel)
+        for name, value in values.items():
+            setattr(account, name, value)
+        if password:
+            account.secret = encrypt(password)
+        account.save()
+        record_audit(
+            action="channel_account_saved", entity=account, actor=actor,
+            new_values={"channel": channel, "sender": account.sender, "host": account.host,
+                        "is_active": account.is_active},
+            organization_id=organization_id, society_id=account.society_id,
+        )

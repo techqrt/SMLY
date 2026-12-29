@@ -136,6 +136,13 @@ archive, with access limited and audited.
 | 081 | Built in M14 | A society's mail server must resolve to public addresses and use port 25, 465, 587 or 2525; a saved password is not reused for a changed server | A typed host must not reach our network or leak the password |
 | 082 | Built in M14 | Bulk bill and reminder messages wait for the sweep | One broker call per bill would stall a large run when the broker is down |
 
+| ID | Status | Decision | Why |
+|---|---|---|---|
+| 083 | Built in M14 | SMS and WhatsApp providers are a class named by `SMS_SENDER` / `WHATSAPP_SENDER`; none is chosen, so both record "skipped" | Provider not decided |
+| 084 | Built in M14 | An emergency goes by every channel, except WhatsApp to people who never opted in | WhatsApp requires opt-in |
+| 085 | Built in M14 | Broadcasts and emergencies fail loudly if they cannot be stored, unlike other notifications | Their whole point is to reach people |
+| 086 | Built in M14 | OTP send failures are logged by type and not reported to the caller | An error would reveal which accounts exist |
+
 ## Open questions (with the module that needs the answer)
 1. Answered 2026-12-29: see 039.
 2. M01/M14: SMS, WhatsApp and email providers?

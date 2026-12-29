@@ -28,11 +28,37 @@ class Category(models.TextChoices):
     WORK = "work"
     BOOKINGS = "bookings"
     SOCIETY = "society"
+    EMERGENCY = "emergency"
 
 
 class Channel(models.TextChoices):
     PUSH = "push"
     EMAIL = "email"
+    SMS = "sms"
+    WHATSAPP = "whatsapp"
+
+
+class Broadcast(SocietyScopedModel):
+    """A message an admin or guard sent to residents."""
+
+    class Audience(models.TextChoices):
+        SOCIETY = "society"
+        WING = "wing"
+        FLATS = "flats"
+
+    title = models.CharField(max_length=150)
+    body = models.CharField(max_length=300)
+    audience = models.CharField(max_length=10, choices=Audience.choices)
+    wing = models.ForeignKey("units.Wing", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    flats = models.JSONField(default=list, blank=True)
+    urgent = models.BooleanField(default=False)
+    sent_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    request_id = models.UUIDField()
+    """Chosen by the client, so that sending a request twice sends once."""
+
+    class Meta:
+        db_table = "broadcasts"
+        constraints = [models.UniqueConstraint(fields=["society", "request_id"], name="broadcasts_once")]
 
 
 class Notification(SocietyScopedModel):
@@ -48,6 +74,7 @@ class Notification(SocietyScopedModel):
     hidden_at = models.DateTimeField(null=True, blank=True)
     dedupe_key = models.CharField(max_length=60, null=True, blank=True)
     """Set where the same message must not be made twice."""
+    broadcast = models.ForeignKey(Broadcast, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
 
     class Meta:
         db_table = "notifications"
@@ -91,17 +118,48 @@ class NotificationPreference(TimeStampedModel):
         ]
 
 
-class ChannelAccount(SocietyScopedModel):
-    """The society's own sender. The secret is stored encrypted and never read back."""
+class ChannelAccount(TimeStampedModel):
+    """A society's own sender; with no society, RWP's, used for OTPs only.
 
+    `sender` is the address, SMS header or WhatsApp number. The secret (password or API key) is
+    stored encrypted and never read back.
+    """
+
+    organization = models.ForeignKey("organizations.Organization", on_delete=models.PROTECT, related_name="+")
+    society = models.ForeignKey(
+        "organizations.Society", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
     channel = models.CharField(max_length=10, choices=Channel.choices)
-    sender = models.EmailField()
-    host = models.CharField(max_length=200)
-    port = models.PositiveIntegerField()
-    username = models.CharField(max_length=200)
+    sender = models.CharField(max_length=200)
+    host = models.CharField(max_length=200, blank=True, default="")
+    port = models.PositiveIntegerField(null=True, blank=True)
+    username = models.CharField(max_length=200, blank=True, default="")
     secret = models.TextField()
+    otp_template_id = models.CharField(max_length=100, blank=True, default="")
     is_active = models.BooleanField(default=True)
 
     class Meta:
         db_table = "channel_accounts"
-        constraints = [models.UniqueConstraint(fields=["society", "channel"], name="channel_accounts_once")]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organization", "society", "channel"], nulls_distinct=False,
+                name="channel_accounts_once",
+            ),
+        ]
+
+
+class NotificationTemplate(SocietyScopedModel):
+    """Wording for one event on one channel. SMS and WhatsApp send nothing without one."""
+
+    event = models.CharField(max_length=40)
+    channel = models.CharField(max_length=10, choices=Channel.choices)
+    subject = models.CharField(max_length=150, blank=True, default="")
+    body = models.CharField(max_length=1000)
+    provider_template_id = models.CharField(max_length=100, blank=True, default="")
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "notification_templates"
+        constraints = [
+            models.UniqueConstraint(fields=["society", "event", "channel"], name="templates_once"),
+        ]

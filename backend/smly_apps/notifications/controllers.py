@@ -9,10 +9,15 @@ from smly_apps.common.permissions import IsMember, has_permission
 from smly_apps.common.serializer_validations import SerializerValidations
 from smly_apps.common.swagger import SwaggerPage, envelope, page_of
 from smly_apps.notifications import serializers as shapes
+from smly_apps.notifications.broadcasts import BroadcastView
+from smly_apps.notifications.template_views import TemplateView
 from smly_apps.notifications.views import AccountView, InboxView
 
 TAGS = ["notifications"]
 CanManage = has_permission(Perm.notification_manage)
+CanBroadcast = has_permission(Perm.notification_broadcast)
+CanAlert = has_permission(Perm.notification_emergency)
+CanPlatform = has_permission(Perm.organization_manage)
 
 One = envelope("Notification", shapes.NotificationData())
 Done = envelope("NotificationDone")
@@ -36,9 +41,91 @@ def _accounts(request: Request) -> Response:
     return AccountView().get_extract(request.scope, request.params["society_id"])
 
 
-@SerializerValidations(serializer=shapes.EmailAccountSerializer).validate
+@SerializerValidations(serializer=shapes.SocietySenderSerializer).validate
 def _save_account(request: Request) -> Response:
     return AccountView().save_extract(request.params, request.scope, request.user)
+
+
+@SerializerValidations(serializer=shapes.PlatformSenderSerializer).validate
+def _save_platform(request: Request) -> Response:
+    organization_id = next(iter(request.scope.grants)).organization_id
+    return AccountView().platform_save_extract(request.params, organization_id, request.user)
+
+
+@SerializerValidations(serializer=shapes.BroadcastList).validate
+def _broadcasts(request: Request) -> Response:
+    return BroadcastView().get_all_extract(request.params, request.scope)
+
+
+@SerializerValidations(serializer=shapes.BroadcastSerializer).validate
+def _broadcast(request: Request) -> Response:
+    return BroadcastView().send_extract(request.params, request.scope, request.user)
+
+
+@SerializerValidations(serializer=shapes.EmergencySerializer).validate
+def _emergency(request: Request) -> Response:
+    return BroadcastView().send_extract(request.params, request.scope, request.user, urgent=True)
+
+
+@SerializerValidations(serializer=shapes.AccountQuerySerializer).validate
+def _templates(request: Request) -> Response:
+    return TemplateView().get_all_extract(request.scope, request.params["society_id"])
+
+
+@SerializerValidations(serializer=shapes.TemplateSerializer).validate
+def _create_template(request: Request) -> Response:
+    return TemplateView().create_extract(request.params, request.scope, request.user)
+
+
+@SerializerValidations(serializer=shapes.UpdateTemplateSerializer).validate
+def _update_template(request: Request, template_id: int) -> Response:
+    return TemplateView().update_extract(request.params.changes, request.scope, request.user, template_id)
+
+
+Sent = envelope("Broadcast", shapes.BroadcastData())
+Template = envelope("NotificationTemplate", shapes.TemplateData())
+
+
+class BroadcastController:
+    @extend_schema(
+        methods=["GET"], operation_id="notifications_broadcast_list",
+        parameters=SwaggerPage.get_all_parameters(tuple(shapes.SORT), tuple(shapes.BROADCAST_FILTERS)),
+        responses=envelope("BroadcastList", page_of("Broadcast", shapes.BroadcastData)), tags=TAGS,
+    )
+    @extend_schema(methods=["POST"], request=shapes.BroadcastSerializer, responses=Sent, tags=TAGS)
+    @api_view(["GET", "POST"])
+    @permission_classes([CanBroadcast])
+    def collection(request: Request) -> Response:
+        return _broadcast(request) if request.method == "POST" else _broadcasts(request)
+
+    @extend_schema(request=shapes.EmergencySerializer, responses=Sent, tags=TAGS)
+    @api_view(["POST"])
+    @permission_classes([CanAlert])
+    def emergency(request: Request) -> Response:
+        return _emergency(request)
+
+
+class TemplateController:
+    @extend_schema(
+        methods=["GET"], parameters=[shapes.AccountQuerySerializer],
+        responses=envelope("NotificationTemplates", shapes.TemplateData(many=True)), tags=TAGS,
+    )
+    @extend_schema(methods=["POST"], request=shapes.TemplateSerializer, responses=Template, tags=TAGS)
+    @api_view(["GET", "POST"])
+    @permission_classes([CanManage])
+    def collection(request: Request) -> Response:
+        return _create_template(request) if request.method == "POST" else _templates(request)
+
+    @extend_schema(methods=["PATCH"], request=shapes.UpdateTemplateSerializer, responses=Template, tags=TAGS)
+    @extend_schema(methods=["DELETE"], responses=Template, tags=TAGS)
+    @api_view(["PATCH", "DELETE"])
+    @permission_classes([CanManage])
+    def detail(request: Request, template_id: int) -> Response:
+        if request.method == "DELETE":
+            return TemplateView().update_extract(
+                {"is_active": False}, request.scope, request.user, template_id
+            )
+        return _update_template(request, template_id=template_id)
 
 
 class NotificationController:
@@ -91,8 +178,17 @@ class NotificationController:
     @extend_schema(
         methods=["GET"], parameters=[shapes.AccountQuerySerializer], responses=Accounts, tags=TAGS
     )
-    @extend_schema(methods=["POST"], request=shapes.EmailAccountSerializer, responses=Accounts, tags=TAGS)
+    @extend_schema(methods=["POST"], request=shapes.SocietySenderSerializer, responses=Accounts, tags=TAGS)
     @api_view(["GET", "POST"])
     @permission_classes([CanManage])
     def accounts(request: Request) -> Response:
         return _save_account(request) if request.method == "POST" else _accounts(request)
+
+    @extend_schema(methods=["GET"], responses=Accounts, tags=TAGS)
+    @extend_schema(methods=["POST"], request=shapes.PlatformSenderSerializer, responses=Accounts, tags=TAGS)
+    @api_view(["GET", "POST"])
+    @permission_classes([CanPlatform])
+    def platform_accounts(request: Request) -> Response:
+        if request.method == "POST":
+            return _save_platform(request)
+        return AccountView().platform_get_extract()
