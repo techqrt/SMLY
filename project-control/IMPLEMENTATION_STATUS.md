@@ -1,8 +1,22 @@
 # Implementation Status
 
-**Active module:** none · M00–M09 built · **Next:** M10 plan when asked; M08 test-mode run still open
+**Active module:** none · M00–M10 built · **Next:** M11 plan when asked; M08 test-mode run still open
 
 ## Log
+### 2026-12-29 — M10 Guards, gates, shifts and incidents built, committed on `Rayyan`
+- `smly_apps/security`: guards (over staff records), gates, single and daily repeated shifts,
+  selfie check-in, incidents with photos, activity log, handover, dashboard.
+- `security.view/manage` (society admin), `security.view/duty` (guard): access migration 0013.
+  Upload check and signed link moved to `common/files.py`. Leaving cancels future shifts.
+- `ENUM_NAME_OVERRIDES` added for two fields called `kind`.
+- Results: 330 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not tried: live-server smoke test; a selfie from a real phone camera.
+- Next: M11 plan when the user asks.
+### 2026-12-29 — M10 plan
+- Wrote `docs/M10_PLAN.md`. No code, no tests.
+- Answered: single or daily repeated shifts, selfie at check-in, incidents staff only, each
+  guard signs in as themselves.
+- Next: user approves.
 ### 2026-12-29 — M09 Income, expenses and statements built, committed on `Rayyan`
 - `smly_apps/finance`: other income, expense categories, expenses with approval, bill
   attachments with signed links, dashboard, cash flow, balance sheet, gateway fee booking.

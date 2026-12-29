@@ -13,7 +13,7 @@ Status: Not started · Planned · In progress · Verified
 | M07 | P0 | `maintenance/` | Categories, plans, bills, monthly generation, penalties, adjustments | M06 | Verified 2026-12-29 (251 tests total) |
 | M08 | P0 | `payments/` | Razorpay, webhooks, receipts, refunds, reconciliation | M07 | Built 2026-12-29 (291 tests total); not tried against Razorpay |
 | M09 | P0 | `finance/` rest | Income, expenses and approval, dashboard, statements (`docs/M09_PLAN.md`) | M08 | Verified 2026-12-29 (313 tests total) |
-| M10 | P0 | `security/` | Guards, gates, shifts, attendance, incidents, handover | M05 | Not started |
+| M10 | P0 | `security/` | Guards, gates, shifts, attendance, incidents, handover (`docs/M10_PLAN.md`) | M05 | Verified 2026-12-29 (330 tests total); `ws/guard-activity/` moves to M11 |
 | M11 | P0 | `visitors/`, `gate-operations/` | Visitors, approvals, pre-approval codes, OCR (optional), deliveries, vehicles, material; minimal push + WebSocket | M10 | Not started |
 | M12 | P1 | `service-providers/` | Categories, providers, services, reviews, invoices, marketplace browse and book (no platform payment, ADR 018) | M09 | Not started |
 | M13 | P1 | `complaints/`, `work-orders/` | Lifecycle, assignment, approval, expenses, feedback | M12 | Not started |

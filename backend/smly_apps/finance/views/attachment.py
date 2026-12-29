@@ -1,34 +1,24 @@
 """Bill photos and PDFs: checked by content, stored privately, opened through a short-lived link."""
 import uuid
-from pathlib import PurePosixPath
 
-from django.core import signing
 from django.db import transaction
 from django.http import FileResponse, Http404
 from rest_framework import status
-from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from smly.constants import Constants
 from smly_apps.accounts.models import User
 from smly_apps.audit.writer import record_audit
 from smly_apps.common.exceptions import Conflict
+from smly_apps.common.files import IMAGES, LINK_SECONDS, PDF, check_upload, download, make_token, read_token
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope, build_scope
 from smly_apps.finance.access import visible_expenses
 from smly_apps.finance.models import Expense, ExpenseAttachment
 from smly_apps.finance.views.expense import lock_expense
 
-MAX_BYTES = 5 * 1024 * 1024
 MAX_FILES = 5
-LINK_SECONDS = 300
 SALT = "expense-file"
-# The first bytes decide the type; the name and the client's claim are not trusted.
-TYPES = (
-    (b"%PDF-", "application/pdf", ".pdf"),
-    (b"\x89PNG\r\n\x1a\n", "image/png", ".png"),
-    (b"\xff\xd8\xff", "image/jpeg", ".jpg"),
-)
 LOCKED = (Expense.Status.APPROVED, Expense.Status.CANCELLED)
 
 
@@ -38,15 +28,7 @@ class AttachmentView:
     data_link = "Link created"
 
     def add_extract(self, upload, scope: TenantScope, actor, expense_id: int) -> Response:
-        if upload.size > MAX_BYTES:
-            raise ValidationError({"file": "At most 5 MB"})
-        head = upload.read(8)
-        upload.seek(0)
-        found = next(((kind, suffix) for start, kind, suffix in TYPES if head.startswith(start)), None)
-        if found is None:
-            raise ValidationError({"file": "Only PDF, PNG and JPG files"})
-        kind, suffix = found
-        name = PurePosixPath(upload.name.replace("\\", "/")).name[:150]
+        kind, suffix, name = check_upload(upload, (PDF, *IMAGES))
         with transaction.atomic():
             expense = self._open(scope, expense_id)
             if expense.attachments.count() >= MAX_FILES:
@@ -77,26 +59,18 @@ class AttachmentView:
         row = self._visible(scope, user, file_id)
         if row.expense_id != expense_id:
             raise Http404
-        token = signing.dumps({"file": row.pk, "user": user.pk}, salt=SALT)
+        token = make_token(SALT, {"file": row.pk, "user": user.pk})
         data = {"url": f"/api/v1/finance/expense-files/{token}/", "expiresIn": LINK_SECONDS}
         return success_response(self.data_link, data)
 
     def download_extract(self, token: str) -> FileResponse:
-        try:
-            claim = signing.loads(token, salt=SALT, max_age=LINK_SECONDS)
-        except signing.BadSignature:
-            raise ValidationError({"link": Constants.link_expired}) from None
+        claim = read_token(SALT, token)
         user = User.objects.filter(pk=claim["user"], is_active=True).first()
         if user is None:
             raise Http404
         # Asked again: access may have ended since the link was made.
         row = self._visible(build_scope(user), user, claim["file"])
-        response = FileResponse(
-            row.file.open("rb"), as_attachment=True, filename=row.name, content_type=row.content_type
-        )
-        response["X-Content-Type-Options"] = "nosniff"
-        response["Cache-Control"] = "private, no-store"
-        return response
+        return download(row.file, row.name, row.content_type)
 
     @staticmethod
     def _visible(scope: TenantScope, user, file_id: int) -> ExpenseAttachment:

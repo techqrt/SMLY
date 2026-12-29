@@ -19,6 +19,9 @@ class Perm:
     unit_manage = "unit.manage"
     resident_view = "resident.view"
     resident_manage = "resident.manage"
+    security_view = "security.view"
+    security_manage = "security.manage"
+    security_duty = "security.duty"
     staff_view = "staff.view"
     staff_manage = "staff.manage"
     user_view = "user.view"
@@ -55,6 +58,9 @@ PERMISSIONS = {
     Perm.unit_manage: ("Create, edit and import buildings and flats", "units", SOCIETY),
     Perm.resident_view: ("View residents and occupancy", "residents", SOCIETY),
     Perm.resident_manage: ("Add, move and remove residents", "residents", SOCIETY),
+    Perm.security_view: ("View gates, shifts, incidents and handovers", "security", SOCIETY),
+    Perm.security_manage: ("Plan shifts and gates, and close incidents", "security", SOCIETY),
+    Perm.security_duty: ("Check in to duty and write handovers", "security", SOCIETY),
     Perm.staff_view: ("View the society's staff", "staff", SOCIETY),
     Perm.staff_manage: ("Add, edit and remove staff", "staff", SOCIETY),
     Perm.user_view: ("View accounts of the society's people", "users", SOCIETY),

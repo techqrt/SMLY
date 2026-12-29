@@ -4,6 +4,7 @@ from datetime import date
 from smly.constants import Roles
 from smly_apps.access.models import Membership, Role
 from smly_apps.audit.writer import record_audit
+from smly_apps.security.roster import cancel_future_shifts
 from smly_apps.staff.models import Staff
 
 
@@ -18,6 +19,7 @@ def leave(staff: Staff, on: date, actor) -> None:
     staff.left_on = max(on, staff.joined_on)
     staff.save(update_fields=["left_on", "updated_at"])
     audit("staff_left", staff, actor, {"left_on": staff.left_on})
+    cancel_future_shifts(staff, actor)
     sync_guard_role(staff)
 
 
