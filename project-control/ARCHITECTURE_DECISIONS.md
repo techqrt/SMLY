@@ -103,6 +103,14 @@ archive, with access limited and audited.
 | 060 | Built in M10 | Guards are staff records; attendance is the two times on a shift; activity is read from the audit log | No duplicate data |
 | 061 | Built in M10 | `ws/guard-activity/` and pending visitors in handovers ship with M11 | They need the visitor dispatcher (ADR 011) |
 
+| ID | Status | Decision | Why |
+|---|---|---|---|
+| 062 | Accepted | Only a resident of the flat approves a visitor or material: no guard or admin override | User, 2026-12-29 |
+| 063 | Accepted | Regular visitors use a repeating pass (at most a year); no OCR provider yet | User, 2026-12-29 |
+| 064 | Built in M11 | Once a visit is answered only the gate can be changed; a pass dies when its maker can no longer approve | The approval was for that person |
+| 065 | Built in M11 | Sockets authenticate in the first message, only push, and recheck access on every event | No token in addresses; access ends at once |
+| 066 | Built in M11 | A push device is tied to its sign-in session | Signing out stops push |
+
 ## Open questions (with the module that needs the answer)
 1. Answered 2026-12-29: see 039.
 2. M01/M14: SMS, WhatsApp and email providers?

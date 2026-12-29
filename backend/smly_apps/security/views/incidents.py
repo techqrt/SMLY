@@ -13,6 +13,7 @@ from smly_apps.common.mapper import map_rows
 from smly_apps.common.pagination import GetAll, apply_list_params, paginate
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
+from smly_apps.notifications.events import publish_guard
 from smly_apps.organizations.views.common import apply_changes
 from smly_apps.security.dataclasses.request import CreateIncidentRequest, ResolveRequest
 from smly_apps.security.models import Incident, IncidentPhoto
@@ -91,6 +92,7 @@ class IncidentView:
             number = (Incident.objects.filter(society=society).aggregate(last=Max("number"))["last"] or 0) + 1
             incident = Incident.objects.create(society=society, number=number, reported_by=actor, **values)
             audit("incident_reported", incident, actor, {"number": number, "kind": incident.kind})
+            publish_guard("incident_reported", society.pk, {"incidentId": incident.pk})
         return success_response(self.data_create, _rows([incident.pk])[0], status.HTTP_201_CREATED)
 
     def update_extract(self, changes: dict, scope: TenantScope, actor, incident_id: int) -> Response:

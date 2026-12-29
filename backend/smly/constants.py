@@ -77,6 +77,12 @@ class Constants:
     handover_exists = "This shift already has a handover"
     handover_done = "This handover is already acknowledged"
     handover_own = "Another guard has to acknowledge your handover"
+    visit_wrong_state = "This cannot be done in the visit's present state"
+    visit_details_fixed = "Once answered, only the gate can be changed"
+    flat_unreachable = "Nobody in this flat can approve a visitor"
+    code_invalid = "This code is not valid"
+    photo_exists = "This visit already has a photo"
+    document_limit = "A visit can have at most 3 documents"
     page_num_exceeded = "The given page number is greater than maximum available limit"
 
 

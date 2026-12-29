@@ -18,6 +18,8 @@ SESSION_COOKIE_SECURE = Configurations.secure_https
 CSRF_COOKIE_SECURE = Configurations.secure_https
 
 INSTALLED_APPS = [
+    # First, so that `runserver` serves WebSockets too.
+    "daphne",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -39,6 +41,8 @@ INSTALLED_APPS = [
     "smly_apps.maintenance",
     "smly_apps.payments",
     "smly_apps.security",
+    "smly_apps.notifications",
+    "smly_apps.visitors",
 ]
 
 MIDDLEWARE = [
@@ -124,6 +128,7 @@ REST_FRAMEWORK = {
         "auth_password_change": Configurations.throttle_password_change,
         "payment": Configurations.throttle_payment,
         "webhook": Configurations.throttle_webhook,
+        "visit_code": Configurations.throttle_visit_code,
     },
 }
 
@@ -159,7 +164,21 @@ CACHES = {
     if Configurations.cache_url == "locmem"
     else {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": Configurations.cache_url or REDIS_URL}
 }
+# In memory only reaches sockets held by the same process: local development and tests.
+CHANNEL_LAYERS = {
+    "default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}
+    if Configurations.cache_url == "locmem"
+    else {"BACKEND": "channels_redis.core.RedisChannelLayer", "CONFIG": {"hosts": [REDIS_URL]}}
+}
+
+# Path to the Firebase service account key. Without it no push is sent.
+FIREBASE_CREDENTIALS = Configurations.firebase_credentials
+PUSH_SENDER = "smly_apps.notifications.sender.FcmSender" if FIREBASE_CREDENTIALS else ""
+
 CELERY_BROKER_URL = REDIS_URL
+# Requests queue push messages, so an unreachable broker must fail fast, not stall them.
+CELERY_BROKER_CONNECTION_TIMEOUT = 1
+CELERY_BROKER_TRANSPORT_OPTIONS = {"socket_connect_timeout": 1, "socket_timeout": 5, "max_retries": 0}
 CELERY_TASK_ALWAYS_EAGER = Configurations.celery_eager
 CELERY_TASK_EAGER_PROPAGATES = True
 CELERY_TIMEZONE = TIME_ZONE

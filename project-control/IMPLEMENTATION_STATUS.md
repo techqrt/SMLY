@@ -1,8 +1,24 @@
 # Implementation Status
 
-**Active module:** none · M00–M10 built · **Next:** M11 plan when asked; M08 test-mode run still open
+**Active module:** M11 (part A built, part B not started) · **Next:** M11 part B when asked; M08 test-mode run still open
 
 ## Log
+### 2026-12-29 — M11 part A Visitors built, committed on `Rayyan`
+- `smly_apps/visitors` (visits, invitations, photos, ID documents) and `smly_apps/notifications`
+  (devices, FCM sender, three WebSockets). ASGI routes; `daphne` serves `runserver`.
+- `visitor.view/manage` (society admin), `visitor.view/register` (guard): migration 0014.
+  Pending visitors in handovers and dashboard (security migration 0002).
+- New: `channels`, `channels-redis`, `daphne`, `google-auth`, `requests`; settings
+  `FIREBASE_CREDENTIALS`, `THROTTLE_VISIT_CODE`; broker timeouts so a dead Redis fails fast.
+- Results: 351 tests and schema validation pass on PostgreSQL 16.2; dev database migrated;
+  the three sockets answered on a temporary server and refused a bad token.
+- Not tried: real Firebase, real Redis channel layer, Celery worker.
+- Next: part B when the user asks.
+### 2026-12-29 — M11 plan
+- Wrote `docs/M11_PLAN.md` (part A visitors, part B gate operations and archive). No code.
+- Answered: no entry without a resident's approval, repeating passes, residents approve
+  material, no OCR provider yet.
+- Next: user approves.
 ### 2026-12-29 — M10 Guards, gates, shifts and incidents built, committed on `Rayyan`
 - `smly_apps/security`: guards (over staff records), gates, single and daily repeated shifts,
   selfie check-in, incidents with photos, activity log, handover, dashboard.

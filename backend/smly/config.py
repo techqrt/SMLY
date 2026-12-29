@@ -43,5 +43,9 @@ class Configurations:
     throttle_payment: str = config("THROTTLE_PAYMENT", default="30/minute")
     throttle_webhook: str = config("THROTTLE_WEBHOOK", default="600/minute")
 
+    throttle_visit_code: str = config("THROTTLE_VISIT_CODE", default="20/minute")
+
+    firebase_credentials: str = config("FIREBASE_CREDENTIALS", default="")
+
     pagination_count: int = 10
     pagination_max_limit: int = 100
