@@ -203,11 +203,14 @@ CACHES = {
     if Configurations.cache_url == "locmem"
     else {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": Configurations.cache_url or REDIS_URL}
 }
+# A socket waits on Redis in 5 second blocks. The client must wait longer than that, or it gives up
+# first and the socket closes; redis-py's own default is also 5 seconds.
+REDIS_CHANNEL_HOST = {"address": REDIS_URL, "socket_timeout": 15}
 # In memory only reaches sockets held by the same process: local development and tests.
 CHANNEL_LAYERS = {
     "default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}
     if Configurations.cache_url == "locmem"
-    else {"BACKEND": "channels_redis.core.RedisChannelLayer", "CONFIG": {"hosts": [REDIS_URL]}}
+    else {"BACKEND": "channels_redis.core.RedisChannelLayer", "CONFIG": {"hosts": [REDIS_CHANNEL_HOST]}}
 }
 
 # Path to the Firebase service account key. Without it no push is sent.

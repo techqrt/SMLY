@@ -1,8 +1,20 @@
 # Implementation Status
 
-**Active module:** M22 (common chat) · committed on `Rayyan` · **Next:** live smoke test (`TEST.md`) when asked; M08 test-mode run still open
+**Active module:** idle socket fix · committed on `Rayyan` · **Next:** M08 test-mode run still open
 
 ## Log
+### 2026-12-30 — Idle socket fix
+- Channel layer Redis `socket_timeout` is 15 seconds; `redis==8.2.1` pinned; `lupa==2.9` added for
+  the new test.
+- Full check: 572 tests and schema validation pass. Live retest: sockets open after 90 seconds idle.
+- Not tried: a real Redis server.
+
+### 2026-12-30 — Live smoke test
+- Ran the `TEST.md` flows on a local server with a worker and beat: 346 of 350 checks passed.
+- Open bug: WebSockets close after about 5 seconds idle (`redis` 8.2.1 default socket timeout
+  against the channel layer's 5 second wait). No application code changed.
+- Next: fix when approved (channel layer `socket_timeout`, pin `redis`), then retest.
+
 ### 2026-12-30 — M22 Society common chat committed on `Rayyan`
 - New app `chat` (`api/v1/chat/`, `ws/chat/`): messages (text or photo), delete, report, mute,
   read position, own push switch. Tables `chat_messages`, `chat_reports`, `chat_mutes`,

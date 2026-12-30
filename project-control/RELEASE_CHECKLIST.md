@@ -225,3 +225,8 @@ repeated stock request is recorded twice.
 - [ ] Redis and a Celery worker run; a message reaches a second phone live and as a push.
 - [ ] Societies are told the chat is on by default and who moderates it.
 - [ ] Privacy notice and chat rules cover resident messages and photos.
+
+## Live smoke test record (2026-12-30)
+- [x] Local server, worker and beat: main flows, scheduled jobs, backup and restore pass.
+- [x] Idle WebSockets no longer close after about 5 seconds (see `TEST.md`).
+- [ ] Repeat on a real Redis server.

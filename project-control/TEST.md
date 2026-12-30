@@ -3,7 +3,8 @@
 Measured 2026-12-30 by recording every request the 518 automated tests make.
 
 ## Answer
-**No. A full end-to-end smoke test on a running server has not been done.**
+**A smoke test on a running local server was done on 2026-12-30. It found one serious bug, fixed
+the same day (below).** The counts under this heading are from the automated tests, measured before M21.
 
 - HTTP operations: 478. With a successful automated call: 404. Without one: 74, of which never called: 26.
 - With a refused call (401/403/404): 320. With an invalid-input call (400/409/429): 170.
@@ -18,14 +19,38 @@ Measured 2026-12-30 by recording every request the 518 automated tests make.
 - No SMS provider, so real users cannot receive an OTP.
 - Changing a society's Razorpay account leaves its old payments unrefundable here.
 
-## Flows to smoke test on a live server (all open)
-- [ ] RWP creates society, admin, flats (import), residents, staff
-- [ ] Plan, bills, cash payment, online payment, refund, receipt, ledger and reports agree
-- [ ] Guard shift, visitor, approval, check-in and out, delivery, handover
-- [ ] Complaint, work order, expense approval, provider invoice
-- [ ] Announcement, poll, emergency, document, amenity booking, parking, asset, stock
-- [ ] Scheduled jobs, sockets, push, backup and restore
-- [ ] Every flow again as the wrong role and from a second society
+## Live smoke test (2026-12-30)
+Setup: Daphne, a Celery worker and beat, PostgreSQL 16, and `fakeredis` in place of Redis, with a
+fake Razorpay gateway, a file in place of Firebase, and throwaway data.
+
+346 of 350 checks passed; the 4 failures are one bug. No HTTP 500 in any request. Called with
+success: 119 of 290 write operations and 213 of 233 read operations.
+
+### Fixed: live sockets closed after about 5 seconds idle
+- Was seen on `ws/chat/` and `ws/notifications/`; every socket uses the same layer.
+- Cause: `redis` 8.2.1 has a 5 second default socket timeout, the same as the channel layer's
+  blocking wait, so the client gave up first.
+- Fix: `REDIS_CHANNEL_HOST` in `settings.py` sets `socket_timeout` to 15 seconds; `redis==8.2.1`
+  is pinned.
+- Test: `notifications/tests/test_channel_layer.py` waits past the blocking wait on a real Redis
+  channel layer over a `fakeredis` server. It fails with a 5 second timeout.
+- Retest on the running server: chat and notification sockets stayed open for 90 seconds idle and a
+  chat message then arrived; no timeout in the server log.
+- Not checked against a real Redis server.
+
+### Flows
+- [x] RWP creates society, admin, flats (import), residents, staff
+- [x] Plan, bills, cash and online payment (fake gateway), refund, receipts, ledger and reports agree
+- [x] Guard shift, visitor, approval, check-in and out, delivery, handover
+- [x] Complaint, work order, expense approval, provider invoice
+- [x] Announcement, poll, emergency, document, amenity booking, parking, asset, stock
+- [x] Scheduled jobs, push, backup and restore; sockets (after the fix above)
+- [x] Wrong role and second society: sampled on each flow, and every read endpoint as eight users
+- [x] Directory, SOS, attendance, meetings, chat
+
+Still not tested: real Redis, Razorpay, Firebase, SMS and email; 171 write operations that were
+not called with success; load; a mobile or web client; handover acknowledged by a second guard; a
+webhook from the gateway.
 
 ## Added after the measurement: M21 part A
 Covered by 12 tests in `directory/tests`; not in the counts above.
