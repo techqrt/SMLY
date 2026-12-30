@@ -74,10 +74,18 @@ class Incident(SocietyScopedModel):
     resolution = models.CharField(max_length=1000, blank=True, default="")
     resolved_by = _user(null=True, blank=True)
     resolved_at = models.DateTimeField(null=True, blank=True)
+    idempotency_key = models.CharField(max_length=80, blank=True, default="")
+    request_hash = models.CharField(max_length=64, blank=True, default="")
 
     class Meta:
         db_table = "incidents"
-        constraints = [models.UniqueConstraint(fields=["society", "number"], name="incidents_number_unique")]
+        constraints = [
+            models.UniqueConstraint(fields=["society", "number"], name="incidents_number_unique"),
+            models.UniqueConstraint(
+                fields=["society", "reported_by", "idempotency_key"], condition=~Q(idempotency_key=""),
+                name="incidents_key_unique",
+            ),
+        ]
 
 
 class IncidentPhoto(SocietyScopedModel):
@@ -87,6 +95,10 @@ class IncidentPhoto(SocietyScopedModel):
     content_type = models.CharField(max_length=40)
     size = models.PositiveIntegerField()
     uploaded_by = _user()
+    hidden_at = models.DateTimeField(null=True, blank=True)
+    """A hidden photo is kept but no longer shown to anyone."""
+    hidden_by = _user(null=True, blank=True)
+    hidden_reason = models.CharField(max_length=300, blank=True, default="")
 
     class Meta:
         db_table = "incident_photos"

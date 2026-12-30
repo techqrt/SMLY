@@ -1,8 +1,12 @@
 # Implementation Status
 
-**Active module:** `TEST.md` break tests, M07 tested and fixed (ADR 111), committed on `Rayyan` · **Next:** M08 tested and fixed (ADR 112), committed on `Rayyan`; M09 tested and fixed (ADR 113), committed on `Rayyan`; M10 when asked; open items in `STILL_OPEN.md`; M08 test-mode run still open
+**Active module:** `TEST.md` break tests, M07 tested and fixed (ADR 111), committed on `Rayyan` · **Next:** M08 tested and fixed (ADR 112), committed on `Rayyan`; M09 tested and fixed (ADR 113), committed on `Rayyan`; M10 tested and fixed 2026-12-30 (ADR 114), committed on `Rayyan`; open items in `STILL_OPEN.md`; M08 test-mode run still open
 
 ## Log
+
+- 2026-12-30: M10 gaps fixed (ADR 114, migration `security/0003`), 653 tests pass, retested live. Committed on `Rayyan`. Next: M11 break tests when asked.
+
+- 2026-12-30: M10 break tests run live: 10 gaps recorded in `TEST.md`, no code changed. Next: the user's decision on the fixes.
 ### 2026-12-30 — M09 fixes (ADR 113)
 - Fixed the 8 approved gaps; migration `finance/0006_expense_keys`; 642 tests pass; live retest, no 500. Also fixed the 404 on parallel income edits (643 tests).
 ### 2026-12-30 — M09 break tests

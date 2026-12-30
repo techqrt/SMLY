@@ -1096,11 +1096,19 @@ waited answered 404. All now apply; 643 tests pass.
 | PATCH `security/guards/{guard_id}/` | yes | **no** | **no** |
 | DELETE `security/guards/{guard_id}/` | yes | **no** | **no** |
 
-1. [ ] Gate removed while shifts are scheduled
-2. [ ] Guard's phone reused by a new guard
-3. [ ] Removed guard keeps an open app
-4. [ ] Duplicate gate names
-5. [ ] Guard listing shares phone numbers
+1. [x] Gate removed while shifts are scheduled
+2. [x] Guard's phone reused by a new guard
+3. [x] Removed guard keeps an open app
+4. [x] Duplicate gate names
+5. [x] Guard listing shares phone numbers
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | Pass. 409 while a shift is ahead; allowed after cancelling, and no new shift can use the gate. 8 delete-against-schedule races left no shift on a removed gate. |
+| 2 | **Gap 1.** The new guard gets the old guard's account: sees their shifts and selfie, and the old guard's signed-in app works again. |
+| 3 | Pass. Every security, visitor and inbox call answered 403, the old photo link 404, the future shift was cancelled. |
+| 4 | **Gap 9.** Same name, other case and trailing space are refused (409). Zero-width, full-width and double-space copies are accepted. |
+| 5 | Pass. A guard sees no phone number anywhere; only staff with `staff.view` get them. |
 
 ### Shifts and attendance
 
@@ -1115,11 +1123,19 @@ waited answered 404. All now apply; 643 tests pass.
 | POST `security/shifts/{shift_id}/check-out/` | yes | **no** | yes |
 | GET `security/shifts/{shift_id}/photo/` | yes | yes | **no** |
 
-1. [ ] Check-in with an old or gallery photo
-2. [ ] Friend checks in using the guard's phone
-3. [ ] Night shift crossing midnight
-4. [ ] Overlapping shifts for one guard
-5. [ ] Guard forgets to check out for days
+1. [x] Check-in with an old or gallery photo
+2. [x] Friend checks in using the guard's phone
+3. [x] Night shift crossing midnight
+4. [x] Overlapping shifts for one guard
+5. [x] Guard forgets to check out for days
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | Accepted by design: the server cannot tell an old picture from a live one. The same picture was accepted for another guard and shift, as was an 8-byte file with only a PNG header. Text, PDF, HTML and 6 MB files refused. |
+| 2 | Pass as far as the server can tell: another guard's account gets 404. Whoever holds the signed-in phone can check in. Early check-in refused. |
+| 3 | Pass. 22:00 to 06:00 is one 8-hour shift on its start date; overlap next morning refused, back to back allowed, a clash in a repeat rejects the whole repeat. Start equal to end makes a 24-hour shift. |
+| 4 | Pass within a society, also in 8 create races and 2 moves to one day. The same person can hold the same hours in two societies (201). |
+| 5 | **Gaps 2 and 3.** Check-out 3 days late is accepted and records 72 hours. A missed shift can be moved to next week, which removes the absence. The guard dashboard stops showing the unfinished shift. |
 
 ### Incidents, handover, guard files
 
@@ -1137,11 +1153,19 @@ waited answered 404. All now apply; 643 tests pass.
 | GET `security/incidents/{incident_id}/photos/{photo_id}/` | yes | **no** | **no** |
 | POST `security/incidents/{incident_id}/resolve/` | yes | yes | yes |
 
-1. [ ] Guard floods incidents
-2. [ ] Incident edited after it is resolved
-3. [ ] Handover acknowledged without reading or by the writer
-4. [ ] Offensive or private photo uploaded
-5. [ ] Upload fails on weak gate network and is retried as a duplicate
+1. [x] Guard floods incidents
+2. [x] Incident edited after it is resolved
+3. [x] Handover acknowledged without reading or by the writer
+4. [x] Offensive or private photo uploaded
+5. [x] Upload fails on weak gate network and is retried as a duplicate
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Gap 6.** 60 reports in a row all accepted. |
+| 2 | Pass. Edit, photo and second resolve answer 409; 10 edit-against-resolve races and 5 resolves at once were safe. Another guard can add a photo to my incident but cannot edit it. |
+| 3 | Writer refused (409), one acknowledgement wins. A guard with no shift at all can acknowledge. Reading cannot be proved. |
+| 4 | **Gap 7.** No way to remove or hide a photo (405 for guard, admin and RWP). Type, size and the 5-photo limit hold, also with 10 uploads at once. |
+| 5 | **Gap 6.** The same report sent 3 times with one `Idempotency-Key` made 3 incidents. |
 
 ### Guard dashboard and activity
 
@@ -1150,11 +1174,40 @@ waited answered 404. All now apply; 643 tests pass.
 | GET `security/activity-logs/` | yes | yes | **no** |
 | GET `security/dashboard/` | yes | yes | **no** |
 
-1. [ ] Dashboard polled every few seconds
-2. [ ] Guard in two societies sees the wrong one
-3. [ ] Old handover shown as current
-4. [ ] Activity used to blame a guard though the phone was shared
-5. [ ] Clock wrong on the guard's phone confuses shift state
+1. [x] Dashboard polled every few seconds
+2. [x] Guard in two societies sees the wrong one
+3. [x] Old handover shown as current
+4. [x] Activity used to blame a guard though the phone was shared
+5. [x] Clock wrong on the guard's phone confuses shift state
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | Pass. 100 polls, all 200, about 6 ms each. No limit of its own. |
+| 2 | Pass. One entry per society, each with its `societyId`; `X-Society-Id` narrows to one. The app has to label them. |
+| 3 | **Gap 8.** A 30-day-old unacknowledged report is shown although a newer one was acknowledged. A report can be written 10 days after the shift. |
+| 4 | Accepted by design: entries name the account, not the device. |
+| 5 | **Gaps 4 and 5.** A time without a zone is read as UTC (5.5 h off in India). An incident time 30 seconds ahead of the server is refused. Shift check-in and check-out use server time. |
+
+M10 totals: about 1,200 live requests. Two caused a 500 (gap 10). Residents, another society's admin
+and no token were refused where they should be. The 17 security tests pass. Guard socket events were
+not tested (only managers receive them).
+
+**Gaps found:**
+
+1. A reused phone gives the new guard the old guard's shifts and selfies, and revives the old app session.
+2. A missed shift can be rescheduled, so the absence disappears.
+3. Check-out has no time limit, and the dashboard hides a shift waiting for check-out.
+4. Zone-less times in shift corrections and incidents are read as UTC, not society time.
+5. A slightly fast phone clock gets an incident refused; an incident dated year 0001 is accepted.
+6. Retried incidents are duplicated (`Idempotency-Key` ignored) and there is no rate limit.
+7. An offensive or private incident photo cannot be removed or hidden.
+8. The dashboard can show an old handover as current; reports can be written long after the shift.
+9. Gate names accept look-alikes.
+10. A shift date of 9999-12-31 returns 500 (create overnight shift, or move a shift to it).
+
+**Fixed 2026-12-30 (ADR 114), retested live** (no 500; 653 tests pass). The tables above show what
+was found before this.
+
 
 ## M11
 

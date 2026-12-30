@@ -311,3 +311,16 @@ archive, with access limited and audited.
 - Submitted expenses keep their files and hold their fund open.
 - `common/files.safe_name` ends every upload and download name with the detected type.
 - A row lock does not join a row that the same edit replaces (income and its ledger entry).
+
+## ADR 114 — Guard duty safeguards (2026-12-30, user approved)
+- Leaving a job signs the account out when it has no other active role; a guard sees only the
+  shifts of a current job.
+- An ended shift cannot be moved. The guard may check out up to 4 hours after the end; later an
+  admin records the time with a reason.
+- A time without a zone (shift correction, incident) is the society's wall clock.
+- An incident may be 5 minutes ahead (stored as now) and at most 30 days before its report.
+- `POST incidents/` honours an optional `Idempotency-Key` per reporter; without `security.manage`,
+  20 reports an hour.
+- An admin hides an incident photo with a reason (`.../photos/{id}/hide/`); the file is kept.
+- A handover is written within 12 hours of the shift; the dashboard shows the newest one.
+- Gate names use `units/labels.LabelField`; shifts are planned at most a year ahead.

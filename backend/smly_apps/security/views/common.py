@@ -9,11 +9,14 @@ from smly_apps.audit.writer import record_audit
 from smly_apps.common.files import LINK_SECONDS, make_token
 from smly_apps.common.mapper import map_rows
 from smly_apps.common.tenancy import TenantScope
+from smly_apps.organizations.dates import zone_of
 from smly_apps.security.models import Gate, GuardShift
 from smly_apps.staff.models import Staff
 
 SALT = "security-file"
 EARLY = dt.timedelta(minutes=30)
+CHECKOUT_GRACE = dt.timedelta(hours=4)
+"""How long after a shift ends the guard may still check out."""
 
 SHIFT_COLUMNS = {
     "id": "shiftId",
@@ -57,6 +60,13 @@ def shift_rows(ids: list, values: str = "") -> list:
     return result
 
 
+def local_time(value: dt.datetime | None, society) -> dt.datetime | None:
+    """A time sent without a zone is the society's wall clock."""
+    if value is None or timezone.is_aware(value):
+        return value
+    return value.replace(tzinfo=zone_of(society))
+
+
 def managed(scope: TenantScope) -> frozenset:
     return scope.restrict_to_permissions((Perm.security_manage,)).society_ids
 
@@ -64,7 +74,8 @@ def managed(scope: TenantScope) -> frozenset:
 def visible_shifts(scope: TenantScope, user):
     """Those who manage see every shift of the society, a guard only their own."""
     everything = GuardShift.objects.for_scope(scope)
-    return everything.filter(society_id__in=managed(scope)) | everything.filter(staff__user=user)
+    own = everything.filter(staff__user=user, staff__left_on__isnull=True)
+    return everything.filter(society_id__in=managed(scope)) | own
 
 
 def own_shift(scope: TenantScope, user, shift_id: int, lock: bool = False) -> GuardShift:

@@ -13,6 +13,7 @@ from smly.constants import Roles
 from smly_apps.access.models import Membership
 from smly_apps.accounts.models import User
 from smly_apps.audit.models import AuditLog
+from smly_apps.organizations.dates import zone_of
 from smly_apps.organizations.tests.base import OrganizationTestCase
 from smly_apps.security.models import Gate, GuardShift
 from smly_apps.security.views.shifts import _period
@@ -309,6 +310,98 @@ class HandoverTests(SecurityTestCase):
         self.assertEqual([r["action"] for r in rows], ["shift_check_in"])
         self.assertEqual(set(rows[0]), {"activityId", "societyId", "userId", "userName", "action", "entity",
                                         "entityId", "createdAt"})
+
+
+class BreakTestFixes(SecurityTestCase):
+    def move(self, shift, ends_ago=None, **fields):
+        if ends_ago is not None:
+            end = timezone.now() - dt.timedelta(hours=ends_ago)
+            fields.update(starts_at=end - dt.timedelta(hours=8), ends_at=end)
+        GuardShift.objects.filter(pk=shift["shiftId"]).update(**fields)
+
+    def report(self, user=None, expected=201, key="", **changes):
+        body = {"society_id": self.green.pk, "kind": "security", "title": "Fence", "description": "Broken", **changes}
+        client = client_for(user or self.ravi_user)
+        headers = {"HTTP_IDEMPOTENCY_KEY": key} if key else {}
+        return self.data(client.post(BASE + "incidents/", body, format="json", **headers), expected)
+
+    def test_a_reused_phone_gets_neither_the_old_shifts_nor_the_old_session(self):
+        self.shift()
+        old = client_for(self.ravi_user)
+        self.delete(f"guards/{self.ravi['staffId']}/")
+        _, again = self.hire("9600000001", "Ravi Two")
+        self.assertEqual(old.get(BASE + "shifts/").status_code, 401)
+        self.assertEqual(self.get("shifts/", user=again)["data"], [])
+
+    def test_an_ended_shift_cannot_be_moved(self):
+        shift = self.shift()
+        self.move(shift, ends_ago=1)
+        later = str((timezone.now() + dt.timedelta(days=7)).date())
+        self.patch(f"shifts/{shift['shiftId']}/", {"date": later}, expected=409)
+
+    def test_check_out_closes_four_hours_after_the_end(self):
+        shift = self.shift()
+        self.move(shift, ends_ago=3, checked_in_at=timezone.now() - dt.timedelta(hours=10))
+        mine = self.get("dashboard/", user=self.ravi_user)["societies"][0]["myShift"]
+        self.assertEqual(mine["shiftId"], shift["shiftId"])
+        self.move(shift, ends_ago=5)
+        self.post(f"shifts/{shift['shiftId']}/check-out/", user=self.ravi_user, expected=409)
+
+    def test_a_time_without_a_zone_is_the_societys(self):
+        zone = zone_of(self.green)
+        at = (timezone.now() - dt.timedelta(hours=1)).astimezone(zone).replace(microsecond=0)
+        data = self.report(occurred_at=at.replace(tzinfo=None).isoformat())
+        self.assertEqual(dt.datetime.fromisoformat(data["occurredAt"]), at)
+
+    def test_incident_time_limits(self):
+        now = timezone.now()
+        data = self.report(occurred_at=(now + dt.timedelta(minutes=2)).isoformat())
+        self.assertLessEqual(dt.datetime.fromisoformat(data["occurredAt"]), timezone.now())
+        self.report(occurred_at=(now + dt.timedelta(minutes=10)).isoformat(), expected=400)
+        self.report(occurred_at=(now - dt.timedelta(days=31)).isoformat(), expected=400)
+
+    def test_a_retry_is_one_report_and_reports_are_limited(self):
+        first = self.report(key="a")
+        self.assertEqual(self.report(key="a", expected=200)["incidentId"], first["incidentId"])
+        self.report(key="a", title="Other", expected=409)
+        for _ in range(19):
+            self.report()
+        self.report(expected=429)
+        self.report(key="a", expected=200)
+        self.report(user=self.admin)
+
+    def test_an_admin_hides_a_photo(self):
+        number = self.report()["incidentId"]
+        photo = self.upload(f"incidents/{number}/photos/", "file", expected=201)["photoId"]
+        link = self.get(f"incidents/{number}/photos/{photo}/")["url"]
+        path = f"incidents/{number}/photos/{photo}/hide/"
+        self.post(path, {"reason": "Private"}, user=self.ravi_user, expected=403)
+        self.assertEqual(self.post(path, {"reason": "Private"}, expected=200)["photos"], [])
+        self.post(path, {"reason": "Private"}, expected=409)
+        self.get(f"incidents/{number}/photos/{photo}/", expected=404)
+        self.assertEqual(APIClient().get(link).status_code, 404)
+
+    def test_handover_is_written_in_time_and_the_newest_is_shown(self):
+        old, new = self.running(), self.running(self.sam)
+        for shift in (old, new):
+            self.move(shift, checked_in_at=timezone.now())
+        self.post("handover-reports/", {"shift_id": old["shiftId"], "notes": "Old"}, user=self.ravi_user)
+        report = self.post("handover-reports/", {"shift_id": new["shiftId"], "notes": "New"}, user=self.sam_user)
+        self.post(f"handover-reports/{report['handoverId']}/acknowledge/", user=self.ravi_user, expected=200)
+        shown = self.get("dashboard/", user=self.ravi_user)["societies"][0]["latestHandover"]
+        self.assertEqual(shown["notes"], "New")
+        late = self.shift(days=9)
+        self.move(late, ends_ago=13, checked_in_at=timezone.now() - dt.timedelta(hours=20))
+        self.post("handover-reports/", {"shift_id": late["shiftId"], "notes": "x"}, user=self.ravi_user, expected=409)
+
+    def test_gate_names_that_look_alike(self):
+        for name in ("Ma\u200bin", "\uff2dain", " main "):
+            self.post("gates/", {"society_id": self.green.pk, "name": name}, expected=409)
+
+    def test_shifts_are_planned_at_most_a_year_ahead(self):
+        self.shift(expected=400, date="9999-12-31", start_time="22:00", end_time="06:00")
+        shift = self.shift()
+        self.patch(f"shifts/{shift['shiftId']}/", {"date": "9999-12-31"}, expected=400)
 
 
 class ShiftConcurrencyTests(TransactionTestCase):

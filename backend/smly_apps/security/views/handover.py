@@ -1,3 +1,5 @@
+import datetime as dt
+
 from django.db import transaction
 from django.http import Http404
 from django.utils import timezone
@@ -15,6 +17,7 @@ from smly_apps.security.models import HandoverReport, Incident
 from smly_apps.security.views.common import audit, current_guard, own_shift
 from smly_apps.visitors.models import Visit
 
+WRITE_WITHIN = dt.timedelta(hours=12)
 COLUMNS = {
     "id": "handoverId",
     "society_id": "societyId",
@@ -50,6 +53,8 @@ class HandoverView:
                 raise Conflict(Constants.not_checked_in)
             if HandoverReport.objects.filter(shift=shift).exists():
                 raise Conflict(Constants.handover_exists)
+            if timezone.now() > shift.ends_at + WRITE_WITHIN:
+                raise Conflict(Constants.handover_closed)
             waiting = Incident.objects.filter(society_id=shift.society_id, status=Incident.Status.OPEN)
             visits = Visit.objects.filter(society_id=shift.society_id, status=Visit.Status.PENDING)
             report = HandoverReport.objects.create(

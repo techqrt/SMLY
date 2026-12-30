@@ -1,6 +1,6 @@
 from django.http import FileResponse
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
 from rest_framework.decorators import (
     api_view,
@@ -69,9 +69,9 @@ def _list_schema(operation_id: str, listing: tuple, name: str, item: type):
     )
 
 
-def _write(method: str, request, response, status_code: int = 200):
+def _write(method: str, request, response, status_code: int = 200, parameters: list | None = None):
     return extend_schema(
-        methods=[method], request=request,
+        methods=[method], request=request, parameters=parameters,
         responses=SwaggerPage.response(response=response, status_code=status_code), tags=TAGS,
     )
 
@@ -142,7 +142,8 @@ def _incidents(request: Request) -> Response:
 
 @SerializerValidations(serializer=request_of.CreateIncidentSerializer).validate
 def _create_incident(request: Request) -> Response:
-    return IncidentView().create_extract(request.params, request.scope, request.user)
+    key = request.headers.get("Idempotency-Key", "")
+    return IncidentView().create_extract(request.params, key, request.scope, request.user)
 
 
 @SerializerValidations(serializer=request_of.UpdateIncidentSerializer).validate
@@ -158,6 +159,11 @@ def _resolve(request: Request, incident_id: int) -> Response:
 @SerializerValidations(serializer=request_of.IncidentPhotoSerializer).validate
 def _add_photo(request: Request, incident_id: int) -> Response:
     return IncidentView().add_photo_extract(request.params.file, request.scope, request.user, incident_id)
+
+
+@SerializerValidations(serializer=request_of.HidePhotoSerializer).validate
+def _hide_photo(request: Request, incident_id: int, photo_id: int) -> Response:
+    return IncidentView().hide_photo_extract(request.params, request.scope, request.user, incident_id, photo_id)
 
 
 @SerializerValidations(serializer=ActivityList[0]).validate
@@ -266,7 +272,10 @@ class ShiftController:
 
 class IncidentController:
     @_list_schema("security_incidents_list", IncidentList, "Incident", schema.IncidentData)
-    @_write("POST", request_of.CreateIncidentSerializer, IncidentResponse, 201)
+    @_write(
+        "POST", request_of.CreateIncidentSerializer, IncidentResponse, 201,
+        parameters=[OpenApiParameter("Idempotency-Key", OpenApiTypes.STR, OpenApiParameter.HEADER)],
+    )
     @api_view(["GET", "POST"])
     @permission_classes([CanView])
     def collection(request: Request) -> Response:
@@ -305,6 +314,13 @@ class IncidentController:
     @permission_classes([CanView])
     def photo(request: Request, incident_id: int, photo_id: int) -> Response:
         return IncidentView().photo_link_extract(request.scope, request.user, incident_id, photo_id)
+
+
+    @_write("POST", request_of.HidePhotoSerializer, IncidentResponse)
+    @api_view(["POST"])
+    @permission_classes([CanManage])
+    def hide_photo(request: Request, incident_id: int, photo_id: int) -> Response:
+        return _hide_photo(request, incident_id=incident_id, photo_id=photo_id)
 
 
 class HandoverController:

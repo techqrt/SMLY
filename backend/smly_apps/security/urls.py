@@ -26,6 +26,7 @@ urlpatterns = [
     path("incidents/<int:incident_id>/resolve/", IncidentController.resolve),
     path("incidents/<int:incident_id>/photos/", IncidentController.add_photo),
     path("incidents/<int:incident_id>/photos/<int:photo_id>/", IncidentController.photo),
+    path("incidents/<int:incident_id>/photos/<int:photo_id>/hide/", IncidentController.hide_photo),
     path("activity-logs/", OverviewController.activity),
     path("handover-reports/", HandoverController.collection),
     path("handover-reports/<int:handover_id>/acknowledge/", HandoverController.acknowledge),
