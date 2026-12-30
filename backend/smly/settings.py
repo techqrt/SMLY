@@ -154,6 +154,8 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "auth_ip": Configurations.throttle_auth_ip,
         "auth_identifier": Configurations.throttle_auth_identifier,
+        "auth_login": Configurations.throttle_auth_login,
+        "auth_login_total": Configurations.throttle_auth_login_total,
         "auth_password_change": Configurations.throttle_password_change,
         "payment": Configurations.throttle_payment,
         "webhook": Configurations.throttle_webhook,
@@ -196,6 +198,9 @@ OTP_EXPIRY_SECONDS = Configurations.otp_expiry_seconds
 OTP_MAX_ATTEMPTS = Configurations.otp_max_attempts
 OTP_RESEND_SECONDS = Configurations.otp_resend_seconds
 OTP_MAX_SENDS_PER_HOUR = Configurations.otp_max_sends_per_hour
+OTP_MAX_REGISTRATIONS_PER_HOUR = Configurations.otp_max_registrations_per_hour
+# The reply must not wait for the SMS, or its timing shows which numbers have an account.
+OTP_SEND_IN_BACKGROUND = Configurations.otp_send_in_background
 
 REDIS_URL = Configurations.redis_url
 CACHES = {

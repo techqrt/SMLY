@@ -182,6 +182,9 @@ repeated stock request is recorded twice.
       `BACKUP_KEY` stored away from it
 - [ ] Health check, error monitoring and logging in place
 - [ ] Probes use `GET` with a listed `Host`; behind a TLS proxy, Daphne runs with `--proxy-headers`
+- [ ] The proxy overwrites `X-Forwarded-For`, and Daphne's port is not reachable directly
+- [x] M01 findings in `TEST.md` fixed or accepted
+- [ ] The real SMS sender has a request timeout; registration cap fits the onboarding plan
 - [ ] The worker and beat are monitored separately: `/health/` does not check them
 - [ ] Razorpay live keys and webhook secret configured and tested
 

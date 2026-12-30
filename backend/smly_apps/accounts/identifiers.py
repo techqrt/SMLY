@@ -16,6 +16,9 @@ def normalize_phone(phone: str | None) -> str | None:
         cleaned = f"{settings.DEFAULT_COUNTRY_CODE}{cleaned}"
     if not INTERNATIONAL.fullmatch(cleaned):
         raise ValidationError("Enter a 10 digit number, or + followed by the country code and number")
+    # "+91 098..." would be a second account for the same phone.
+    if cleaned.startswith(f"{settings.DEFAULT_COUNTRY_CODE}0"):
+        raise ValidationError("Leave out the 0 at the start of the number")
     return cleaned
 
 

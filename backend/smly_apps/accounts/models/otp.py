@@ -24,4 +24,7 @@ class OtpChallenge(models.Model):
 
     class Meta:
         db_table = "otp_challenges"
-        indexes = [models.Index(fields=["identifier", "created_at"], name="otp_identifier_time")]
+        indexes = [
+            models.Index(fields=["identifier", "created_at"], name="otp_identifier_time"),
+            models.Index(fields=["purpose", "created_at"], name="otp_purpose_time"),
+        ]

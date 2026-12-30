@@ -6,7 +6,7 @@ from rest_framework.test import APIClient
 
 from smly.constants import Roles
 from smly_apps.accounts.models import UserSession
-from smly_apps.accounts.tests.base import BASE, NEW_PASSWORD, AuthTestCase
+from smly_apps.accounts.tests.base import BASE, BASE, NEW_PASSWORD, AuthTestCase
 from smly_apps.accounts.throttles import IdentifierThrottle, IpThrottle
 from smly_apps.audit.models import AuditLog
 from smly_apps.testsupport.factories import PASSWORD, make_member, make_society, make_user
@@ -35,13 +35,45 @@ class LoginTests(AuthTestCase):
         data = {"phone": "9000000001", "password": PASSWORD}
         self.assertEqual(self.post("login/", data, token="garbage").status_code, 200)
 
+    RATES = {"auth_identifier": "10/hour", "auth_login": "3/hour", "auth_login_total": "5/hour"}
+
+    def attempt(self, address: str, password: str = "no") -> int:
+        data = {"phone": "9000000001", "password": password}
+        return self.post("login/", data, REMOTE_ADDR=address).status_code
+
+    def test_one_address_cannot_lock_the_owner_out(self):
+        with mock.patch.object(IdentifierThrottle, "THROTTLE_RATES", self.RATES):
+            statuses = [self.attempt("10.0.0.1") for _ in range(8)]
+            self.assertEqual(statuses, [401] * 3 + [429] * 5)
+            self.assertEqual(self.attempt("10.0.0.2", PASSWORD), 200)
+
     def test_attempts_on_one_account_are_limited_across_addresses(self):
-        with mock.patch.object(IdentifierThrottle, "THROTTLE_RATES", {"auth_identifier": "3/hour"}):
-            statuses = [
-                self.post("login/", {"phone": "9000000001", "password": "no"}, REMOTE_ADDR=f"10.0.0.{n}").status_code
-                for n in range(4)
-            ]
-        self.assertEqual(statuses, [401, 401, 401, 429])
+        with mock.patch.object(IdentifierThrottle, "THROTTLE_RATES", self.RATES):
+            statuses = [self.attempt(f"10.0.0.{n}") for n in range(6)]
+        self.assertEqual(statuses, [401] * 5 + [429])
+
+    def test_wrong_passwords_do_not_block_codes(self):
+        with mock.patch.object(IdentifierThrottle, "THROTTLE_RATES", self.RATES):
+            for n in range(6):
+                self.attempt(f"10.0.0.{n}")
+            for path in ("send-otp/", "forgot-password/"):
+                self.age_challenges()
+                self.assertEqual(self.post(path, {"phone": "9000000001"}).status_code, 200, path)
+
+    def test_unicode_password_matches_either_typed_form(self):
+        composed, decomposed = "Caf\u00e9-\u095bmeen-4417", "Cafe\u0301-\u091c\u093cmeen-4417"
+        token = self.login()["accessToken"]
+        data = {"current_password": PASSWORD, "new_password": decomposed}
+        self.assertEqual(self.post("change-password/", data, token=token).status_code, 200)
+        self.login(password=composed)
+        self.login(password=decomposed)
+
+    def test_oversized_request_is_refused_not_an_error(self):
+        response = self.post("login/", {"phone": "9000000001", "password": "x" * 3_000_000})
+        self.assertEqual(response.status_code, 413, response.content[:200])
+        many = "&".join(f"f{n}=1" for n in range(1500))
+        response = self.client.post(BASE + "login/", many, content_type="application/x-www-form-urlencoded")
+        self.assertIn(response.status_code, (400, 413), response.content[:200])
 
     def test_forwarded_header_does_not_dodge_the_ip_limit(self):
         self.assertEqual(api_settings.NUM_PROXIES, 0)

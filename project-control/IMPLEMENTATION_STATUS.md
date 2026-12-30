@@ -1,8 +1,20 @@
 # Implementation Status
 
-**Active module:** `TEST.md` break tests, M00 done · **Next:** M01 when asked; M08 test-mode run still open
+**Active module:** `TEST.md` break tests, M01 done · **Next:** M02; M08 test-mode run still open
 
 ## Log
+### 2026-12-30 — M01 fixes
+- Sign-in limits per address and in total, registration cap, codes sent after the reply, 413 for
+  oversized requests, `+91 0…` refused, passwords NFC normalised (ADR 105). Migration
+  `accounts.0003`, applied to the dev database.
+- 581 tests and schema validation pass; M01 scenarios retested live.
+
+### 2026-12-30 — M01 break tests
+- The 16 `auth/` APIs tried live against their scenarios (results in `TEST.md`). No code changed.
+- Open: 500 on a body over 2.5 MB (every API); shared sign-in counter lets anyone block a user for
+  an hour; reply timing shows registered numbers; `+91 0…` makes a second account; no SMS cap;
+  Unicode password forms; spoofable `X-Forwarded-For` if the proxy appends.
+
 ### 2026-12-30 — M00 break tests
 - `GET /health/` tried live against its five scenarios (results in `TEST.md`).
 - Fixed: the archive database is checked (`data.archive`, 503 when down); `HEAD` is answered.

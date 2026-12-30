@@ -44,10 +44,15 @@ class Configurations:
     otp_resend_seconds: int = config("OTP_RESEND_SECONDS", default=60, cast=int)
     otp_max_sends_per_hour: int = config("OTP_MAX_SENDS_PER_HOUR", default=5, cast=int)
 
+    otp_max_registrations_per_hour: int = config("OTP_MAX_REGISTRATIONS_PER_HOUR", default=200, cast=int)
+    otp_send_in_background: bool = config("OTP_SEND_IN_BACKGROUND", default=True, cast=bool)
+
     access_token_minutes: int = config("ACCESS_TOKEN_MINUTES", default=15, cast=int)
     refresh_token_days: int = config("REFRESH_TOKEN_DAYS", default=30, cast=int)
     throttle_auth_ip: str = config("THROTTLE_AUTH_IP", default="30/minute")
     throttle_auth_identifier: str = config("THROTTLE_AUTH_IDENTIFIER", default="10/hour")
+    throttle_auth_login: str = config("THROTTLE_AUTH_LOGIN", default="10/hour")
+    throttle_auth_login_total: str = config("THROTTLE_AUTH_LOGIN_TOTAL", default="50/hour")
     throttle_password_change: str = config("THROTTLE_PASSWORD_CHANGE", default="10/hour")
 
     # Newest first, comma separated. Make one with `Fernet.generate_key()`.

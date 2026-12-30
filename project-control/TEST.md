@@ -131,8 +131,9 @@ Also found:
   is now checked and reported as `archive`; live, a missing one gave 503 and restoring it gave 200.
 - With both databases and Redis hanging, a probe takes 8 s: set the probe timeout above that.
 - With `SECURE_HTTPS` on (the default), a plain HTTP probe gets 301. Behind a proxy that handles
-  TLS, start Daphne with `--proxy-headers` and have the proxy send both `X-Forwarded-Proto` and
-  `X-Forwarded-For`, or every request redirects. Tried: 200 with both, 301 without.
+  TLS, start Daphne with `--proxy-headers` and have the proxy set both `X-Forwarded-Proto` and
+  `X-Forwarded-For` (overwriting what the client sent); without both, every request redirects.
+  Tried: 200 with both, 301 without.
 - Not tried: a real load balancer, a real Redis server, a long outage.
 
 ## M01
@@ -145,11 +146,19 @@ Also found:
 | POST `auth/send-otp/` | yes | **no** | yes |
 | POST `auth/verify-otp/` | yes | **no** | yes |
 
-1. [ ] Script requests OTPs for thousands of numbers and runs up the SMS bill
-2. [ ] User taps Resend repeatedly and types the older code
-3. [ ] Same number typed with and without +91 makes two accounts or none
-4. [ ] Guessing 6 digits from many IPs against one number
-5. [ ] SMS arrives after expiry on a slow network
+1. [x] Script requests OTPs for thousands of numbers and runs up the SMS bill
+2. [x] User taps Resend repeatedly and types the older code
+3. [x] Same number typed with and without +91 makes two accounts or none
+4. [x] Guessing 6 digits from many IPs against one number
+5. [x] SMS arrives after expiry on a slow network
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Fixed.** Registration codes are capped at 200 an hour in all: 260 parallel from 260 addresses gave 200 messages. Existing users still get sign-in codes. A flood stops new registrations for the hour |
+| 2 | **Holds.** Only the newest code works; a resend within 60 s is refused |
+| 3 | **Fixed.** `+91`, spaces, dashes and brackets reach one account; `+91 0XXXXXXXXXX` is now refused |
+| 4 | **Holds.** 5 tries per code, also when parallel; 5 codes an hour per number |
+| 5 | **Holds, wording gap.** An expired code is refused with the same "Invalid or expired code" |
 
 ### Login and tokens
 
@@ -159,11 +168,19 @@ Also found:
 | POST `auth/logout/` | yes | yes | **no** |
 | POST `auth/refresh-token/` | yes | yes | **no** |
 
-1. [ ] Password stuffing from rotating IPs
-2. [ ] Two tabs refresh at once, reuse detection signs the user out
-3. [ ] App loses the new refresh token on a dropped reply and is locked out
-4. [ ] Lost phone stays signed in until someone revokes it
-5. [ ] Attacker fails logins to exhaust a victim's hourly limit
+1. [x] Password stuffing from rotating IPs
+2. [x] Two tabs refresh at once, reuse detection signs the user out
+3. [x] App loses the new refresh token on a dropped reply and is locked out
+4. [x] Lost phone stays signed in until someone revokes it
+5. [x] Attacker fails logins to exhaust a victim's hourly limit
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Partly.** One account stops at 10 tries an hour from one address and 50 from all. 100 accounts with one password each, from changing addresses: none blocked |
+| 2 | **Confirmed.** Two parallel refreshes: one succeeds, then the whole session is revoked (5 of 5) |
+| 3 | **Confirmed.** Retrying the old token ends the session; the user can sign in again |
+| 4 | **Holds.** Revoking ends access and refresh at once. An unused session lasts 30 days |
+| 5 | **Fixed for one address.** 10 wrong passwords block that address only; the owner signs in from elsewhere. 50 an hour from all addresses stops password sign-in, not codes. Still possible: repeated code requests use up a number's codes for the hour |
 
 ### Passwords
 
@@ -173,11 +190,19 @@ Also found:
 | POST `auth/forgot-password/` | yes | **no** | **no** |
 | POST `auth/reset-password/` | yes | **no** | yes |
 
-1. [ ] Recycled phone number takes over the old owner's account
-2. [ ] Reset used to learn which numbers are registered (timing or wording)
-3. [ ] Old sessions expected to die after reset
-4. [ ] Double submit uses the reset code twice
-5. [ ] Hindi or emoji password typed differently by two keyboards
+1. [x] Recycled phone number takes over the old owner's account
+2. [x] Reset used to learn which numbers are registered (timing or wording)
+3. [x] Old sessions expected to die after reset
+4. [x] Double submit uses the reset code twice
+5. [x] Hindi or emoji password typed differently by two keyboards
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Confirmed.** Whoever holds the number can take the old account. By design of phone OTP; an admin has to deactivate the old user |
+| 2 | **Fixed.** SMS is sent after the reply: with SMS taking 0.5 s, known and unknown numbers both answer in 6 to 7 ms |
+| 3 | **Holds.** Reset ends every session; change-password ends all others |
+| 4 | **Holds.** Parallel submits: one 200, one 400 (5 of 5). A weak password does not use up the code |
+| 5 | **Fixed.** Passwords are normalised (NFC): both typed forms of accented and Hindi text sign in |
 
 ### Profile and sessions
 
@@ -191,11 +216,33 @@ Also found:
 | GET `auth/sessions/` | yes | yes | **no** |
 | DELETE `auth/sessions/{session_id}/` | yes | yes | **no** |
 
-1. [ ] Name set to a formula, HTML or 150 Hindi characters
-2. [ ] Phone or email sent in the update expecting it to change
-3. [ ] Revoking the current session by mistake
-4. [ ] Revoking someone else's session id
-5. [ ] Permissions cached by the app after an admin removed the role
+1. [x] Name set to a formula, HTML or 150 Hindi characters
+2. [x] Phone or email sent in the update expecting it to change
+3. [x] Revoking the current session by mistake
+4. [x] Revoking someone else's session id
+5. [x] Permissions cached by the app after an admin removed the role
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Holds.** Stored as typed up to 150 characters; CSV and Excel exports neutralise formulas. Newlines and right-to-left marks are accepted. Clients must escape HTML |
+| 2 | **Holds.** Phone, email and other extra fields are ignored; the reply still says updated |
+| 3 | **Confirmed.** Revoking the current session is allowed and signs out at once |
+| 4 | **Holds.** 404, and the other session keeps working |
+| 5 | **Holds.** Server side the role is gone at once, on the same token. An app's own cache is its job |
+
+**How M01 was tested:** Daphne with `DEBUG=False`, PostgreSQL, `fakeredis`, a file in place of SMS.
+The 42 accounts tests pass. Every private API refuses no token and a junk token with 401.
+
+**Fixed on every API:** a request body over about 2.5 MB, or over 1000 form fields, got 500; it now
+gets 413. Other bad bodies get 400. After the fixes: 581 tests pass, and no 500 in 943 live requests.
+
+**Forwarded addresses:** with `--proxy-headers`, Daphne takes the first address in
+`X-Forwarded-For`. A proxy that appends to a client's header lets the client dodge the per-address
+limit and write a false address into sessions and audit. The proxy must overwrite the header.
+Without `--proxy-headers` behind a proxy, all users share one limit of 30 a minute.
+
+Not tried: a real SMS provider, a real Redis server, a real proxy.
+
 
 ## M02
 

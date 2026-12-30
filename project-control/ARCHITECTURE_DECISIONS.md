@@ -221,3 +221,12 @@ archive, with access limited and audited.
 - Removed text and photos are hidden from residents and kept for admins; the audit log records who
   removed, not the words.
 - A new member sees the earlier history. 20 messages a minute per person.
+
+## ADR 105 — Sign-in limits and code delivery (2026-12-30)
+- Password attempts: 10 an hour per number and address, 50 per number from all addresses. Code and
+  reset requests have their own counter, so wrong passwords never block them (user's choice).
+- Registration codes: 200 an hour across the platform (`OTP_MAX_REGISTRATIONS_PER_HOUR`), known
+  numbers included so a full cap shows nothing. Sign-in codes are not counted (user's choice).
+- Codes are sent from a thread pool after the reply, not through Celery, so no code is written to the
+  broker. A restart drops unsent codes; the user asks again. A real sender needs its own timeout.
+- Passwords are NFC normalised. `+91 0…` is refused.

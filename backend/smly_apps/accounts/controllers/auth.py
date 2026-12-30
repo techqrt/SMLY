@@ -21,7 +21,12 @@ from smly_apps.accounts.serializers.request.auth import (
 from smly_apps.accounts.serializers.response.auth import ChallengeData, LoginData, TokenData
 from smly_apps.common.swagger import envelope
 from smly_apps.accounts.sessions import SESSION_CLAIM
-from smly_apps.accounts.throttles import IdentifierThrottle, IpThrottle, PasswordChangeThrottle
+from smly_apps.accounts.throttles import (
+    IdentifierThrottle,
+    IpThrottle,
+    LoginThrottle,
+    PasswordChangeThrottle,
+)
 from smly_apps.accounts.views.auth import AuthView
 from smly_apps.common.serializer_validations import SerializerValidations
 
@@ -47,6 +52,7 @@ def public_endpoint(serializer, response, throttles: tuple = (IpThrottle,)):
 
 
 ACCOUNT_THROTTLES = (IpThrottle, IdentifierThrottle)
+LOGIN_THROTTLES = (IpThrottle, LoginThrottle)
 
 
 class AuthController:
@@ -62,7 +68,7 @@ class AuthController:
     def verify_otp(request: Request) -> Response:
         return AuthView().verify_otp_extract(params=request.params)
 
-    @public_endpoint(LoginSerializer, LoginResponse, ACCOUNT_THROTTLES)
+    @public_endpoint(LoginSerializer, LoginResponse, LOGIN_THROTTLES)
     def login(request: Request) -> Response:
         return AuthView().login_extract(params=request.params)
 

@@ -1,6 +1,8 @@
+import threading
 from datetime import timedelta
 from unittest import mock
 
+from django.test import override_settings
 from django.utils import timezone
 
 from smly_apps.access.models import Membership
@@ -99,6 +101,36 @@ class OtpLoginTests(AuthTestCase):
             self.challenge("send-otp/", {"phone": "9000000001"})
         self.age_challenges()
         self.assertEqual(self.post("send-otp/", {"phone": "9000000001"}).status_code, 429)
+
+    @override_settings(OTP_MAX_REGISTRATIONS_PER_HOUR=2)
+    def test_registrations_are_capped_across_numbers(self):
+        def register(phone):
+            data = {"phone": phone, "name": "New", "password": NEW_PASSWORD}
+            return self.post("register/", data).status_code
+
+        self.assertEqual([register("9000000011"), register("9000000012")], [200, 200])
+        self.assertEqual(register("9000000013"), 429)
+        # Known numbers get the same answer, and signing in is not affected.
+        self.assertEqual(register("9000000001"), 429)
+        self.assertEqual(self.post("send-otp/", {"phone": "9000000001"}).status_code, 200)
+
+    def test_zero_after_the_country_code_is_refused(self):
+        for phone in ("+91 09000000001", "0900000001"):
+            self.assertEqual(self.post("send-otp/", {"phone": phone}).status_code, 400, phone)
+
+    @override_settings(OTP_SEND_IN_BACKGROUND=True)
+    def test_reply_does_not_wait_for_the_sms(self):
+        release, sent = threading.Event(), threading.Event()
+
+        def slow(sender, identifier, message):
+            release.wait(5)
+            sent.set()
+
+        with mock.patch.object(MemoryOtpSender, "send", slow):
+            self.challenge("send-otp/", {"phone": "9000000001"})
+            self.assertFalse(sent.is_set())
+            release.set()
+            self.assertTrue(sent.wait(5))
 
     def test_reset_code_cannot_sign_in(self):
         challenge = self.challenge("forgot-password/", {"phone": "9000000001"})

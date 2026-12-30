@@ -13,3 +13,4 @@ PAYMENT_ENCRYPTION_KEYS = [base64.urlsafe_b64encode(b"test-only-payment-key-32-b
 CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
 PUSH_SENDER = "smly_apps.testsupport.push.MemoryPushSender"
 CELERY_TASK_ALWAYS_EAGER = True
+OTP_SEND_IN_BACKGROUND = False
