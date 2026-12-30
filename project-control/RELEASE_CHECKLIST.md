@@ -181,3 +181,9 @@ repeated stock request is recorded twice.
 - [ ] Backup taken and restored successfully
 - [ ] Health check, error monitoring and logging in place
 - [ ] Razorpay live keys and webhook secret configured and tested
+
+## M19 part A record (2026-12-30)
+- [x] 489 tests and schema validation pass; `access.0026` applied to the dev database.
+- [x] Another society gives 404; resident and guard refused society and RWP dashboards.
+- [x] RWP money totals kept per currency; society money matches the finance dashboard.
+- [ ] Live-server run; response time with many societies.

@@ -19,7 +19,15 @@ def full_societies(scope: TenantScope) -> frozenset:
 
 
 def visible_posts(scope: TenantScope, user, kind: str) -> QuerySet:
-    query = Q(society_id__in=full_societies(scope))
+    return _posts(scope, user, kind, Q(society_id__in=full_societies(scope)))
+
+
+def addressed_posts(scope: TenantScope, user, kind: str) -> QuerySet:
+    """Only what is addressed to the caller's own flats, whatever else they may read."""
+    return _posts(scope, user, kind, Q(pk__in=[]))
+
+
+def _posts(scope: TenantScope, user, kind: str, query: Q) -> QuerySet:
     for row in _homes(scope, user):
         seen = _addressed(row)
         # A cancelled event stays in view, so that people learn it is off.

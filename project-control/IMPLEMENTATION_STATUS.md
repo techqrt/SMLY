@@ -1,8 +1,21 @@
 # Implementation Status
 
-**Active module:** M18 · parts A and B built · **Next:** the M19 plan; M08 test-mode run still open
+**Active module:** M19 · part A built · **Next:** M19 part B (reports and exports) when asked; M08 test-mode run still open
 
 ## Log
+### 2026-12-30 — M19 part A Dashboards committed on `Rayyan`
+- `smly_apps/reports`, no tables. `reports/dashboard/` (a part per hat in each society:
+  `management`, `home`, `gate`, `work`); `societies/{id}/dashboard/` and `statistics/`;
+  `super-admin/dashboard/` with `financial-summary/`, `operational-summary/`, and
+  `super-admin/societies/{id}/dashboard/`, `financial-summary/`. `access.0026` seeds
+  `report.view` (society admin).
+- Money totals are per currency. A flat is rented with a current tenant, else owner occupied
+  with an owner living in it, else vacant. RWP's resident total counts a person once per society.
+- Results: 489 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not tried: a live-server run, speed with many societies.
+### 2026-12-30 — M19 plan
+- Wrote `docs/M19_PLAN.md` (part A dashboards, part B reports and exports). Names without phones, no live
+  updates, PDFs in English, Hindi and Hinglish. No code. Next: approval to build part A.
 ### 2026-12-30 — M18 part B Inventory committed on `Rayyan`
 - `assets/inventory/`: items, `stock-in/`, `stock-out/`, `inventory/transactions/`.
   `assets.0002`. Stock changes only by a transaction with the item locked and never goes below

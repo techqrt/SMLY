@@ -160,6 +160,9 @@ archive, with access limited and audited.
 |---|---|---|---|
 | 094 | Accepted | Asset maintenance is a repeating schedule with reminders; staff may mark it done and record stock issued; items have a minimum with a low-stock alert | User, 2026-12-30 |
 | 095 | Built in M18 | The `staff` role holds `asset.record`: assets without costs, open jobs, marking them done | User, 2026-12-30; the one thing staff open beyond assigned work |
+| ID | Status | Decision | Why |
+|---|---|---|---|
+| 096 | Accepted | Reports show names, not phones; dashboards are not live; PDFs must render English, Hindi and Hinglish | User, 2026-12-30 |
 
 ## Open questions (with the module that needs the answer)
 1. Answered 2026-12-29: see 039.

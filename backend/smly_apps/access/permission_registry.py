@@ -48,6 +48,7 @@ class Perm:
     asset_view = "asset.view"
     asset_manage = "asset.manage"
     asset_record = "asset.record"
+    report_view = "report.view"
     user_view = "user.view"
     user_edit = "user.edit"
     user_manage = "user.manage"
@@ -111,6 +112,7 @@ PERMISSIONS = {
     Perm.asset_view: ("View assets and inventory", "assets", SOCIETY),
     Perm.asset_manage: ("Manage assets and inventory", "assets", SOCIETY),
     Perm.asset_record: ("Record upkeep done and stock issued", "assets", SOCIETY),
+    Perm.report_view: ("View dashboards and reports", "reports", SOCIETY),
     Perm.user_view: ("View accounts of the society's people", "users", SOCIETY),
     Perm.user_edit: ("Correct names on accounts", "users", SOCIETY),
     Perm.user_manage: ("Create and deactivate accounts", "users", ORGANIZATION),
