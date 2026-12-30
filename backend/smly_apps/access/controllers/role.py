@@ -77,7 +77,7 @@ class RoleController:
     @permission_classes([CanManage])
     @SerializerValidations(serializer=SetPermissionsSerializer).validate
     def set_permissions(request: Request, role_id: int) -> Response:
-        return RoleView().set_permissions_extract(request.params.codes, request.scope, request.user, role_id)
+        return RoleView().set_permissions_extract(request.params, request.scope, request.user, role_id)
 
 
 class PermissionController:

@@ -38,9 +38,9 @@ class RoleTestCase(OrganizationTestCase):
         self.grant(data["roleId"], *permissions)
         return data["roleId"]
 
-    def grant(self, role_id: int, *permissions: str, expected: int = 200):
+    def grant(self, role_id: int, *permissions: str, expected: int = 200, **extra):
         url = f"{ROLES}{role_id}/permissions/"
-        return self.data(self.call(self.rwp, "post", url, {"permissions": list(permissions)}), expected)
+        return self.data(self.call(self.rwp, "post", url, {"permissions": list(permissions), **extra}), expected)
 
     def assign(self, society, role_id: int, phone: str = "9100000005", expected: int = 201):
         body = {"society_id": society.pk, "name": "Person", "phone": phone, "role_id": role_id}
@@ -106,6 +106,29 @@ class RoleManagementTests(RoleTestCase):
             self.data(self.call(self.rwp, "delete", url), 400)
         self.grant(self.role(Roles.rwp_super_admin).pk, expected=400)
 
+    def test_other_built_in_roles_keep_their_permissions(self):
+        for code in (Roles.owner, Roles.tenant, Roles.family_member, Roles.guard, Roles.staff, Roles.service_provider):
+            with self.subTest(code=code):
+                self.grant(self.role(code).pk, SETTINGS, expected=400)
+                self.grant(self.role(code).pk, expected=400)
+
+    def test_adding_to_the_admin_role_needs_no_confirmation(self):
+        role = self.role(Roles.society_admin)
+        codes = self.data(self.call(self.rwp, "get", f"{ROLES}{role.pk}/"))["permissions"]
+        self.grant(role.pk, *codes)
+
+    def test_save_from_an_old_screen_is_refused(self):
+        role_id = self.create_role()
+        url = f"{ROLES}{role_id}/"
+        seen = self.data(self.call(self.rwp, "get", url))["updatedAt"]
+        after = self.grant(role_id, SETTINGS, updated_at=seen)["updatedAt"]
+        self.assertNotEqual(after, seen)
+        self.grant(role_id, expected=409, updated_at=seen)
+        self.data(self.call(self.rwp, "patch", url, {"name": "Old", "updated_at": seen}), 409)
+        self.data(self.call(self.rwp, "patch", url, {"updated_at": after}), 400)
+        self.data(self.call(self.rwp, "patch", url, {"name": "New", "updated_at": after}))
+        self.assertEqual(self.data(self.call(self.rwp, "get", url))["permissions"], [SETTINGS])
+
     def test_role_of_another_organization_is_404(self):
         foreign = Role.objects.create(
             code="foreign", name="Foreign", level="society", organization=self.other.organization
@@ -143,7 +166,10 @@ class EffectTests(RoleTestCase):
         self.assertEqual(self.settings_status(self.owner, self.green), 404)
 
     def test_built_in_admin_can_be_narrowed(self):
-        self.grant(self.role(Roles.society_admin).pk, SETTINGS)
+        role_id = self.role(Roles.society_admin).pk
+        self.grant(role_id, SETTINGS, expected=409)
+        self.assertEqual(self.data(self.call(self.admin, "patch", f"{SOCIETIES}{self.green.pk}/", {"city": "y"}))["city"], "y")
+        self.grant(role_id, SETTINGS, confirm=True)
         self.data(self.call(self.admin, "patch", f"{SOCIETIES}{self.green.pk}/", {"city": "x"}), 403)
         self.assertEqual(self.settings_status(self.admin, self.green), 200)
         entry = AuditLog.objects.get(action="role_permissions_changed")

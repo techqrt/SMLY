@@ -242,3 +242,10 @@ archive, with access limited and audited.
   no database constraint, so older duplicates stay.
 - Society, organization and settings saves may send the `updatedAt` they loaded as `updated_at`;
   a mismatch is 409. Optional, so a client that does not send it can still overwrite.
+
+## ADR 107 — Role changes are limited and confirmed (2026-12-30, user approved)
+- Permissions can be changed only on `society_admin` and custom roles. The other built-in roles
+  are shared by every society, so one change would widen access everywhere.
+- Removing any permission from `society_admin` is 409 without `confirm=true`.
+- Role saves may send `updated_at` (PATCH and permissions); a mismatch is 409. Optional.
+- The new-admin message names the role instead of saying "administrator".

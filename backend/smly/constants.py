@@ -18,6 +18,7 @@ class Constants:
     role_already_held = "This person already holds this role in the society"
     role_in_use = "This role is still assigned to someone"
     role_built_in = "Built-in roles cannot be changed this way"
+    role_fixed_permissions = "Only the society admin role and custom roles can have their permissions changed"
     parent_inactive = "The building, wing or floor above is deactivated"
     has_active_children = "Deactivate what is inside this first"
     building_has_wings = "This building has wings, so give the wing"

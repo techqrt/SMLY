@@ -348,11 +348,25 @@ parameter is ignored and returns everything the caller may see.
 | DELETE `system/roles/{role_id}/` | yes | yes | yes |
 | POST `system/roles/{role_id}/permissions/` | yes | yes | yes |
 
-1. [ ] Custom role given a permission the creator does not hold
-2. [ ] Role deactivated while people use it
-3. [ ] Permissions replaced with an empty list
-4. [ ] Two admins edit one role at once
-5. [ ] New permission in an update is missing from custom roles so menus vanish
+1. [x] Custom role given a permission the creator does not hold
+2. [x] Role deactivated while people use it
+3. [x] Permissions replaced with an empty list
+4. [x] Two admins edit one role at once
+5. [x] New permission in an update is missing from custom roles so menus vanish
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Holds** for custom roles: all 10 organization permissions get 400, a mixed list saves nothing, only RWP reaches role APIs. **Fixed:** RWP could give society permissions to `owner` or `guard`, whose holders could then add residents and funds; only `society_admin` and custom roles can be changed now (400 otherwise) |
+| 2 | **Holds.** 409 while anyone holds the role, also in a deactivated society; an inactive role cannot be assigned or reactivated onto a member. Assign and deactivate at once, both orders: no member ever held an inactive role |
+| 3 | **Holds** for custom roles: the access goes at once. **Fixed:** removing any permission from `society_admin` gets 409 without `confirm=true` |
+| 4 | **Fixed for apps that send `updated_at`.** Parallel saves always left one whole set. With one `updated_at`, 5 different saves at once: one 200, four 409 (10 rounds). Without it, the last save wins as before |
+| 5 | **Partly holds** (checked in the migrations, not live). No update so far removes or renames a permission, so menus do not vanish; new permissions never reach custom roles until RWP adds them |
+
+A member with no permissions still reads what any member can: the society record, category lists and
+service providers with phone and email. Residents' data, the directory, community and chat stayed closed.
+1150 live requests in the first run and 109 in the retest, no 500; 591 tests pass.
+
+The new-member message said "administrator" for every role. **Fixed:** it names the role (ADR 107).
 
 ## M04
 

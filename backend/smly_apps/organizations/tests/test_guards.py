@@ -17,7 +17,7 @@ class NewAdminNoticeTests(OrganizationTestCase):
         body = {"society_id": self.blue.pk, "name": "New", "phone": "9100000077"}
         added = self.data(self.call(self.rwp, "post", ADMINS, body), 201)
         self.assertEqual([to for to, _ in MemoryOtpSender.outbox], ["+919100000077"])
-        self.assertIn("Society BLUE", MemoryOtpSender.outbox[0][1])
+        self.assertIn("Society Admin role for Society BLUE", MemoryOtpSender.outbox[0][1])
         url = f"{ADMINS}{added['adminId']}/"
         self.data(self.call(self.rwp, "delete", f"{url}?confirm=true"))
         self.data(self.call(self.rwp, "patch", url, {"is_active": True}))

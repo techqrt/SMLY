@@ -1,10 +1,20 @@
 # Implementation Status
 
-**Active module:** `TEST.md` break tests, M02 done · **Next:** M03 break tests; open items in `STILL_OPEN.md`; M08 test-mode run still open
+**Active module:** `TEST.md` break tests, M03 done · **Next:** M04 break tests; open items in `STILL_OPEN.md`; M08 test-mode run still open
 
 ## Log
 ### 2026-12-30 — Open items listed
 - `STILL_OPEN.md` added, with the per-society integration requirement. No code changed.
+
+### 2026-12-30 — M03 fixes
+- ADR 107: fixed built-in role permissions, `confirm` to narrow `society_admin`, optional
+  `updated_at` on role saves, role name in the new-admin message.
+- 591 tests and schema validation pass; retested live. No migration.
+
+### 2026-12-30 — M03 break tests
+- Tested all 7 role APIs live. No 500; 19 access tests pass. No code changed.
+- Gaps in `TEST.md` M03: built-in roles editable, `society_admin` can be emptied without
+  `confirm`, no stale-save check on roles, wording of the new-member notice.
 
 ### 2026-12-30 — M02 fixes
 - Admin notice, confirmations for deactivation and last admin, ISO currencies, setting `reset`,

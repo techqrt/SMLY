@@ -17,4 +17,5 @@ class RoleData(serializers.Serializer):
     level = serializers.CharField()
     isSystem = serializers.BooleanField()
     isActive = serializers.BooleanField()
+    updatedAt = serializers.DateTimeField()
     permissions = serializers.ListField(child=serializers.CharField())

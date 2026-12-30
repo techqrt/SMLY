@@ -61,7 +61,7 @@ class AdminView:
             role = self._assignable_role(params.role_id, society.organization_id)
             user = find_or_create_user(params.identifier, params.name)
             membership = self._assign(user, society, role, actor)
-        self._tell(user, society)
+        self._tell(user, society, role)
         return success_response(self.data_create, self._data(scope, membership.pk), status.HTTP_201_CREATED)
 
     def status_extract(
@@ -87,7 +87,7 @@ class AdminView:
                 organization_id=membership.organization_id, society_id=membership.society_id,
             )
         if added:
-            self._tell(membership.user, membership.society)
+            self._tell(membership.user, membership.society, membership.role)
         if not is_active:
             return success_response(self.data_delete)
         return success_response(self.data_update, self._data(scope, admin_id))
@@ -103,12 +103,12 @@ class AdminView:
             raise Conflict("This is the society's last admin. Send confirm=true to remove them anyway")
 
     @staticmethod
-    def _tell(user: User, society: Society) -> None:
+    def _tell(user: User, society: Society, role: Role) -> None:
         """So a mistyped number or address learns of the access it was given. Call after commit."""
         identifier, what = (user.phone, "phone number") if user.phone else (user.email, "email")
         deliver(
             identifier,
-            f"You are now an administrator of {society.name} on SMLY. Sign in with this {what}. "
+            f"You now have the {role.name} role for {society.name} on SMLY. Sign in with this {what}. "
             "If you did not expect this, do not sign in and ignore this.",
         )
 
