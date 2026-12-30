@@ -31,6 +31,6 @@ ship with the module that produces their events.
 ## Context features without spec endpoints (decided 2026-12-30)
 - Built in M21 part A: society directory, emergency contacts, resident SOS.
 - Built in M21 part B: staff attendance, domestic workers (frequent visitors).
-- Planned in M21 (`docs/M21_PLAN.md`) part C: meeting management.
+- Built in M21 part C: meeting management.
 - Already built: resident service booking, marketplace listing and booking, provider sign-in (M12);
   emergency alert by admins and guards (M14); repeating passes (M11).

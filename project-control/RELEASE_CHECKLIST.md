@@ -214,3 +214,8 @@ repeated stock request is recorded twice.
 - [x] 548 tests and schema validation pass; `access.0029` and `attendance.0001` applied to the dev database.
 - [ ] Gate check-in and a worker photo upload tried from a real phone on a live server.
 - [ ] Each society has decided which of the two switches to turn on.
+
+## M21 part C record (2026-12-30)
+- [x] 559 tests and schema validation pass; `access.0030` and `meetings.0001` applied to the dev database.
+- [ ] Celery beat runs `meeting-reminders` on the server.
+- [ ] A meeting called, reminded and its minutes published on a live server.

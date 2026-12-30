@@ -53,6 +53,7 @@ class Perm:
     directory_manage = "directory.manage"
     attendance_manage = "attendance.manage"
     attendance_record = "attendance.record"
+    meeting_manage = "meeting.manage"
     user_view = "user.view"
     user_edit = "user.edit"
     user_manage = "user.manage"
@@ -120,6 +121,7 @@ PERMISSIONS = {
     Perm.audit_view: ("Read audit and sign-in logs", "system", SOCIETY),
     Perm.attendance_manage: ("Manage staff attendance and domestic workers", "attendance", SOCIETY),
     Perm.attendance_record: ("Record entry and exit at the gate", "attendance", SOCIETY),
+    Perm.meeting_manage: ("Call meetings and keep their minutes", "meetings", SOCIETY),
     Perm.directory_manage: ("Keep the society's emergency contacts", "directory", SOCIETY),
     Perm.user_view: ("View accounts of the society's people", "users", SOCIETY),
     Perm.user_edit: ("Correct names on accounts", "users", SOCIETY),

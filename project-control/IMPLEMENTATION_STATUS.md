@@ -1,8 +1,16 @@
 # Implementation Status
 
-**Active module:** M21 · part B committed on `Rayyan` · **Next:** M21 part C when asked; live smoke test; M08 test-mode run still open
+**Active module:** M21 · all parts committed on `Rayyan` · **Next:** live smoke test (`TEST.md`) when asked; M08 test-mode run still open
 
 ## Log
+### 2026-12-30 — M21 part C Meetings committed on `Rayyan`
+- New app `meetings` (`api/v1/meetings/`): call, change, cancel, minutes (save, publish, amend),
+  private files. Tables `meetings`, `meeting_invitees`, `meeting_files`. Permission
+  `meeting.manage` (access.0030). Task `remind_meetings` every 15 minutes.
+- Full check: 559 tests and schema validation pass; dev database migrated.
+- Not tried: a live server, Celery beat running the reminder, real push.
+- Next: live smoke testing when asked.
+
 ### 2026-12-30 — M21 part B Staff attendance and domestic workers committed on `Rayyan`
 - New app `attendance` (`api/v1/attendance/`): staff roster, mark in and out; workers add, list,
   remove, block, photo, check-in, check-out, history. Tables `staff_attendance`, `domestic_workers`,

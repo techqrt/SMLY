@@ -197,3 +197,15 @@ archive, with access limited and audited.
 - A worker's photo is added once by an employing flat or the admin; only the admin replaces it.
 - Added beyond the plan: `attendance/staff/roster/` (the gate needs staff ids) and guards may
   list workers (they need to find one to check in).
+
+## ADR 103 — Meetings (2026-12-30)
+- Invitees are residents. "All residents" is taken as those current when it is saved; someone who
+  moves in later is added by saving it again. An invited person who moves out loses access.
+- Residents see the agenda, published minutes and files of meetings they were invited to, not the
+  list of invitees. Draft minutes are for holders of `meeting.manage`.
+- Published minutes are amended with a note, never edited; the meeting then cannot be changed or
+  cancelled, and its files cannot be removed (files can still be added).
+- Minutes are published only after the start time. Cancelling keeps the record.
+- Notices: invitation, change, cancellation, published or amended minutes, and one reminder within
+  24 hours. A meeting called or moved inside that day gets no extra reminder. The message carries
+  title, time and place, not the agenda.

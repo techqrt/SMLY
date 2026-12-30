@@ -35,6 +35,7 @@ urlpatterns = [
     path("api/v1/assets/", include("smly_apps.assets.urls")),
     path("api/v1/directory/", include("smly_apps.directory.urls")),
     path("api/v1/attendance/", include("smly_apps.attendance.urls")),
+    path("api/v1/meetings/", include("smly_apps.meetings.urls")),
     path("api/v1/reports/", include("smly_apps.reports.urls")),
     path("api/v1/societies/", include("smly_apps.reports.society_urls")),
     path("api/v1/super-admin/", include("smly_apps.reports.super_admin_urls")),

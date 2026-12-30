@@ -1,6 +1,6 @@
 # M21 Directory, SOS, Attendance and Meetings: Plan (2026-12-30)
 
-Status: approved. Part A built and committed 2026-12-30. Part B built and committed 2026-12-30. Part C not started.
+Status: approved. Part A built and committed 2026-12-30. Part B built and committed 2026-12-30. Part C built and committed 2026-12-30.
 
 ## 1. Requirement
 Features named in the product context that have no endpoints in the spec: society directory,

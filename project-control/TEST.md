@@ -50,6 +50,17 @@ Covered by 18 tests in `attendance/tests`; not in the counts above. `attendance/
 | `workers/{id}/photo/`, `files/{token}/` | A wrong face is uploaded and the flat cannot replace it; a large camera photo exceeds 5 MB; iPhone HEIC is refused; the link is shared within its five minutes; no photo at all, so identity is not checked |
 | `workers/{id}/history/` | Read as proof of hours for pay although check-outs are missed; a resident expects visits from before they added the worker; dates read in the wrong timezone; a removed flat expects its old history; the admin reads a very long unfiltered list |
 
+## Added after the measurement: M21 part C
+Covered by 11 tests in `meetings/tests`; not in the counts above. `meetings/` is `api/v1/meetings/`.
+
+| API | Five ways real users may break it |
+|---|---|
+| `meetings/` GET, POST | Double tap calls two meetings (no idempotency key); "all residents" chosen by mistake and everyone is told; the wrong year is typed; a new resident never sees an all-residents meeting; two meetings booked in the same hall at once |
+| `meetings/{id}/` GET, PATCH, DELETE | Every small edit notifies everyone; removed invitees are not told; two admins edit and the later wins; cancelled by mistake with no undo; details changed after the meeting took place |
+| `{id}/minutes/`, `publish/`, `amend/` | Published too early with mistakes; a long draft lost because saving replaces all of it; minutes never published; amendments pile up and contradict; private matters written where all invitees read |
+| `{id}/files/`, `meeting-files/{token}/` | A file with personal data attached to an all-residents meeting; over 10 MB or a Word or Excel file is refused; a file added after publishing without notice; a link shared within its five minutes; a wrong file not removable after publishing |
+| Reminder job | Beat is not running and nobody is reminded; a resident muted society notices; a meeting moved twice reminds twice; the server is down through the 24 hours; the society timezone is set wrong so the shown time is off |
+
 ## Every API and how users may break it
 Columns: OK = a test got success, Refused = a test was refused, Invalid = a test sent bad input. The five scenarios are things to try; they are not confirmed bugs, and some may already be handled.
 
