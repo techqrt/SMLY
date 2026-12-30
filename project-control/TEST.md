@@ -1571,95 +1571,168 @@ above show what was found before this. A retry without `Idempotency-Key` still b
 
 | API | OK | Refused | Invalid |
 |---|---|---|---|
-| GET `complaints/` | yes | yes | **no** |
-| POST `complaints/` | yes | yes | **no** |
-| GET `complaints/{complaint_id}/` | yes | yes | **no** |
-| PATCH `complaints/{complaint_id}/` | yes | **no** | yes |
-| DELETE `complaints/{complaint_id}/` | yes | yes | **no** |
-| GET `complaints/categories/` | **no** | **no** | **no** |
-| POST `complaints/categories/` | yes | **no** | **no** |
-| PATCH `complaints/categories/{category_id}/` | **no** | **no** | **no** |
-| DELETE `complaints/categories/{category_id}/` | **no** | **no** | **no** |
-| GET `complaints/my-complaints/` | yes | **no** | **no** |
+| GET `complaints/` | yes | yes | yes |
+| POST `complaints/` | yes | yes | yes |
+| GET `complaints/{complaint_id}/` | yes | yes | yes |
+| PATCH `complaints/{complaint_id}/` | yes | yes | yes |
+| DELETE `complaints/{complaint_id}/` | yes | yes | yes |
+| GET `complaints/categories/` | yes | yes | yes |
+| POST `complaints/categories/` | yes | yes | yes |
+| PATCH `complaints/categories/{category_id}/` | yes | yes | yes |
+| DELETE `complaints/categories/{category_id}/` | yes | yes | yes |
+| GET `complaints/my-complaints/` | yes | yes | yes |
 
-1. [ ] Same leak reported by ten residents
-2. [ ] Abusive or personal text in a common-area complaint
-3. [ ] Edited after work started
-4. [ ] Raised for a flat the user left
-5. [ ] Everything marked urgent
+1. [x] Same leak reported by ten residents
+2. [x] Abusive or personal text in a common-area complaint
+3. [x] Edited after work started
+4. [x] Raised for a flat the user left
+5. [x] Everything marked urgent
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | Accepted each time as separate complaints. Common-area ones are visible to all, and an admin can reject the repeats with a reason. |
+| 2 | **Gap 3.** After rejection every resident still reads the title and text, and the admin can no longer edit them. |
+| 3 | Pass for the resident: 409 once assigned. An admin edit mid-work is not told to the worker (**gap 6**). |
+| 4 | Pass: after move-out every complaint call is 403, and the new tenant gets 404. The open complaint stays with the admin. |
+| 5 | **Gap 14.** Ten urgent in a row are accepted. An admin can lower each; the list cannot be sorted by priority. |
 
 ### Complaint workflow
 
 | API | OK | Refused | Invalid |
 |---|---|---|---|
 | POST `complaints/{complaint_id}/assign/` | yes | yes | yes |
-| POST `complaints/{complaint_id}/complete/` | yes | **no** | yes |
-| POST `complaints/{complaint_id}/confirm/` | yes | yes | **no** |
+| POST `complaints/{complaint_id}/complete/` | yes | yes | yes |
+| POST `complaints/{complaint_id}/confirm/` | yes | yes | yes |
 | POST `complaints/{complaint_id}/feedback/` | yes | yes | yes |
-| GET `complaints/{complaint_id}/history/` | yes | **no** | **no** |
-| POST `complaints/{complaint_id}/reject/` | yes | **no** | yes |
-| POST `complaints/{complaint_id}/reopen/` | yes | **no** | **no** |
-| POST `complaints/{complaint_id}/send-back/` | yes | **no** | yes |
-| POST `complaints/{complaint_id}/start/` | yes | yes | **no** |
-| GET `complaints/my-assignments/` | yes | **no** | **no** |
+| GET `complaints/{complaint_id}/history/` | yes | yes | yes |
+| POST `complaints/{complaint_id}/reject/` | yes | yes | yes |
+| POST `complaints/{complaint_id}/reopen/` | yes | yes | yes |
+| POST `complaints/{complaint_id}/send-back/` | yes | yes | yes |
+| POST `complaints/{complaint_id}/start/` | yes | yes | yes |
+| GET `complaints/my-assignments/` | yes | yes | yes |
 
-1. [ ] Staff marks complete without doing it
-2. [ ] Admin never confirms, stuck in review
-3. [ ] Reopen and close loop
-4. [ ] Assignee removed mid-job
-5. [ ] Two admins assign different people
+1. [x] Staff marks complete without doing it
+2. [x] Admin never confirms, stuck in review
+3. [x] Reopen and close loop
+4. [x] Assignee removed mid-job
+5. [x] Two admins assign different people
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | Pass: it goes to in review, not completed. The resident can reopen after an admin confirms. |
+| 2 | **Gap 14.** It was still in review after 40 days with no reminder. |
+| 3 | Accepted by design (ADR 074): reopen at any time, even a year later. History keeps the old rating. |
+| 4 | Pass for an open job of departed staff. **Gap 4** for one already in review, **gap 5** for a removed admin. |
+| 5 | **Gap 6.** Both get 200, the second wins, and the first worker is not told. |
 
 ### Complaint files
 
 | API | OK | Refused | Invalid |
 |---|---|---|---|
-| GET `complaints/{complaint_id}/files/{file_id}/` | yes | yes | **no** |
+| GET `complaints/{complaint_id}/files/{file_id}/` | yes | yes | yes |
 | POST `complaints/{complaint_id}/upload-file/` | yes | yes | yes |
-| GET `complaints/complaint-files/{token}/` | yes | **no** | **no** |
+| GET `complaints/complaint-files/{token}/` | yes | yes | yes |
 
-1. [ ] Video uploaded, rejected
-2. [ ] Photo shows faces or number plates to all residents
-3. [ ] Many large photos fill the disk
-4. [ ] Retry creates duplicates
-5. [ ] Link forwarded outside the society
+1. [x] Video uploaded, rejected
+2. [x] Photo shows faces or number plates to all residents
+3. [x] Many large photos fill the disk
+4. [x] Retry creates duplicates
+5. [x] Link forwarded outside the society
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | Pass: 400, only PDF, PNG and JPG. HEIC is refused too, so the app must convert iPhone photos. |
+| 2 | Pass: neighbours see no files and get 404. **Gap 13:** a wrong photo cannot be removed. |
+| 3 | Pass per complaint (5 files of 5 MB, also under 8 at once). No limit on complaints (**gap 12**). |
+| 4 | **Gap 12.** The same file attaches again each time, up to the limit. |
+| 5 | Accepted: the link works for anyone holding it for 5 minutes, like other modules. |
 
 ### Work orders
 
 | API | OK | Refused | Invalid |
 |---|---|---|---|
-| GET `work-orders/` | yes | yes | **no** |
+| GET `work-orders/` | yes | yes | yes |
 | POST `work-orders/` | yes | yes | yes |
-| GET `work-orders/{order_id}/` | yes | yes | **no** |
-| PATCH `work-orders/{order_id}/` | yes | **no** | **no** |
-| DELETE `work-orders/{order_id}/` | **no** | **no** | yes |
+| GET `work-orders/{order_id}/` | yes | yes | yes |
+| PATCH `work-orders/{order_id}/` | yes | yes | yes |
+| DELETE `work-orders/{order_id}/` | yes | yes | yes |
 | POST `work-orders/{order_id}/approve/` | yes | yes | yes |
 | POST `work-orders/{order_id}/assign/` | yes | yes | yes |
 | POST `work-orders/{order_id}/complete/` | yes | yes | yes |
-| POST `work-orders/{order_id}/confirm/` | yes | yes | **no** |
-| GET `work-orders/{order_id}/history/` | yes | yes | **no** |
-| POST `work-orders/{order_id}/reject/` | yes | **no** | yes |
-| POST `work-orders/{order_id}/send-back/` | yes | **no** | **no** |
+| POST `work-orders/{order_id}/confirm/` | yes | yes | yes |
+| GET `work-orders/{order_id}/history/` | yes | yes | yes |
+| POST `work-orders/{order_id}/reject/` | yes | yes | yes |
+| POST `work-orders/{order_id}/send-back/` | yes | yes | yes |
 | POST `work-orders/{order_id}/start/` | yes | yes | yes |
-| GET `work-orders/my-assignments/` | yes | **no** | **no** |
+| GET `work-orders/my-assignments/` | yes | yes | yes |
 
-1. [ ] Budget split to stay under the approval limit
-2. [ ] Work starts before approval
-3. [ ] Creator approves own order
-4. [ ] Cancelled while the provider is working
-5. [ ] Due date passes and nobody notices
+1. [x] Budget split to stay under the approval limit
+2. [x] Work starts before approval
+3. [x] Creator approves own order
+4. [x] Cancelled while the provider is working
+5. [x] Due date passes and nobody notices
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Gap 11.** Three orders of 900 on one complaint passed a limit of 1000. |
+| 2 | Pass: 409 for start and assign. **Gap 8** for a budget raised mid-work. |
+| 3 | Accepted by design (ADR 075). |
+| 4 | **Gap 9.** The provider gets 409, no reason is kept, and the cost of work done cannot be recorded. |
+| 5 | **Gap 14.** A past due date is accepted and nothing marks or lists overdue orders. |
 
 ### Work order expenses
 
 | API | OK | Refused | Invalid |
 |---|---|---|---|
-| GET `work-orders/{order_id}/expenses/` | yes | yes | **no** |
+| GET `work-orders/{order_id}/expenses/` | yes | yes | yes |
 | POST `work-orders/{order_id}/expenses/` | yes | yes | yes |
 
-1. [ ] Same expense linked to two jobs
-2. [ ] Spend exceeds the approved budget
-3. [ ] Expense rejected but work shows paid
-4. [ ] Double submit
-5. [ ] Wrong fund chosen
+1. [x] Same expense linked to two jobs
+2. [x] Spend exceeds the approved budget
+3. [x] Expense rejected but work shows paid
+4. [x] Double submit
+5. [x] Wrong fund chosen
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | Pass: one expense belongs to one order. The same bill typed on a second order is accepted as a new draft. |
+| 2 | **Gap 10.** An expense of 5000 on a budget of 500 was approved. |
+| 3 | Pass: a rejected or cancelled expense is not counted in `spent`. |
+| 4 | **Gap 12.** Two submits made two drafts. |
+| 5 | Pass: the fund can be changed on a draft in finance, and the draft can be cancelled. |
+
+M13 totals: 744 live requests, no 500. Another society's admin, other residents, unassigned staff,
+another provider and no token saw nothing of Green's complaints or work orders, except the account
+names in gap 1. Disguised, oversized and empty files were refused, and a changed link did not open.
+Push sending and sockets were not tested.
+
+**Gaps found:**
+
+1. Account names leak across societies (breaks the M05 rule): `raisedBy` and complaint history `by`
+   (admins and workers), `assignedUser`, and work order `createdBy` show a name another society typed.
+2. Whoever worked a complaint keeps the raiser's phone after it is completed, rejected or cancelled.
+3. Abusive or personal text in a common-area complaint stays readable by all after rejection, and
+   cannot be edited or hidden.
+4. A job in review whose worker then leaves can be sent back to that departed worker (complaints and
+   work orders).
+5. A removed admin stays the assignee of their complaints.
+6. A worker is not told when a job is given to someone else, or when an admin changes it mid-work.
+7. Work orders and complaints drift apart: one of two orders finishing puts the complaint in review;
+   a cancelled or rejected complaint leaves its order running.
+8. Rejecting a budget increase mid-work rejects the whole job, and the worker is not told. Putting
+   the old budget back resumes it.
+9. A cancelled work order keeps no reason, and the cost of work already done cannot be recorded.
+10. Spending past the approved budget is approved with no warning.
+11. The approval limit can be passed by splitting one job into several orders.
+12. A double tap or retry duplicates a complaint, work order, work order expense or file; complaints
+    have no rate limit.
+13. A file attached by mistake cannot be removed.
+14. Nothing chases a complaint left in review or an overdue work order; no overdue filter and no sort
+    by priority.
+
+**Fixed 2026-12-30 (ADR 117), retested live** (475 requests plus a short expense retry run, no 500;
+695 tests pass). The tables above show what was found before this. A retried complaint, order or
+expense without `Idempotency-Key` is still made twice.
 
 ## M14
 

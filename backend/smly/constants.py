@@ -154,6 +154,8 @@ class Constants:
     complaint_wrong_state = "This cannot be done in the complaint's present state"
     complaint_rated = "This completion is already rated"
     complaint_file_limit = "A complaint can have at most 5 files"
+    complaint_key_reused = "This Idempotency-Key was used for a different complaint"
+    complaint_too_many = "You have raised too many complaints today. Try again tomorrow"
     community_post_removed = "This post has been removed"
     community_event_closed = "This event no longer takes replies"
     community_file_limit = "A post can have at most 5 files"
@@ -175,6 +177,13 @@ class Constants:
     document_category_inactive = "This category is no longer in use"
     work_wrong_state = "This cannot be done in the work order's present state"
     work_complaint_closed = "This complaint is already closed"
+    work_key_reused = "This Idempotency-Key was used for something else"
+    work_cancel_reason = "Work has started: say why it is being cancelled, as `reason`"
+    work_over_budget = (
+        "This goes past the work order's approved budget of {budget}. Raise the budget first, "
+        "or whoever approves work can send confirm=true"
+    )
+    expense_over_work_budget = "This goes past the work order's approved budget of {budget}"
     ocr_not_configured = "Reading documents is not set up; type the details"
     page_num_exceeded = "The given page number is greater than maximum available limit"
 

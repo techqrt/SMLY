@@ -26,4 +26,6 @@ urlpatterns = [
     path("<int:complaint_id>/send-back/", ComplaintController.send_back),
     path("<int:complaint_id>/reopen/", ComplaintController.reopen),
     path("<int:complaint_id>/feedback/", ComplaintController.feedback),
+    path("<int:complaint_id>/hide/", ComplaintController.hide),
+    path("<int:complaint_id>/unhide/", ComplaintController.unhide),
 ]

@@ -16,6 +16,7 @@ from smly_apps.common.mapper import map_rows
 from smly_apps.common.pagination import GetAll, apply_list_params, paginate
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
+from smly_apps.complaints.release import release_admin
 from smly_apps.organizations.dataclasses.request import CreateAdminRequest
 from smly_apps.organizations.models import Society
 from smly_apps.organizations.views.common import apply_changes
@@ -61,6 +62,8 @@ class AdminView:
             role = self._assignable_role(params.role_id, society.organization_id)
             user = find_or_create_user(params.identifier, params.name)
             membership = self._assign(user, society, role, actor)
+            membership.entered_name = params.name
+            membership.save(update_fields=["entered_name", "updated_at"])
         self._tell(user, society, role)
         return success_response(self.data_create, self._data(scope, membership.pk), status.HTTP_201_CREATED)
 
@@ -86,6 +89,8 @@ class AdminView:
                 membership, {"is_active": is_active}, actor, action,
                 organization_id=membership.organization_id, society_id=membership.society_id,
             )
+            if not is_active:
+                release_admin(actor, membership.user_id, membership.society_id)
         if added:
             self._tell(membership.user, membership.society, membership.role)
         if not is_active:

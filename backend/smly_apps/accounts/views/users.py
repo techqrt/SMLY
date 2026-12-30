@@ -13,6 +13,7 @@ from smly_apps.access.permission_registry import Perm
 from smly_apps.accounts.dataclasses.request.users import CreateUserRequest
 from smly_apps.accounts.models import User, UserSession
 from smly_apps.audit.writer import record_audit
+from smly_apps.complaints.release import release as release_complaints
 from smly_apps.common.exceptions import Conflict
 from smly_apps.common.mapper import map_rows
 from smly_apps.common.pagination import GetAll, apply_list_params, paginate
@@ -171,6 +172,7 @@ class UsersView:
                 leave(row, past_date(row.society, None), actor)
             for row in providing:
                 end_provider(row, actor)
+            release_complaints(actor, assigned_user_id=user.pk)
         UserSession.revoke(UserSession.objects.filter(user=user))
 
     @staticmethod

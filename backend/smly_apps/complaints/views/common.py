@@ -1,5 +1,6 @@
 from smly_apps.audit.writer import record_audit
 from smly_apps.common.mapper import map_rows
+from smly_apps.common.names import known_as
 from smly_apps.common.tenancy import TenantScope
 from smly_apps.complaints.access import full_societies
 from smly_apps.complaints.models import Complaint, ComplaintEvent, ComplaintFile
@@ -38,6 +39,7 @@ CONTACT_COLUMNS = {
     "assigned_staff_id": "assignedStaffId",
     "assigned_staff__name": "assignedStaff",
     "assigned_provider_id": "assignedProviderId",
+    "is_hidden": "isHidden",
 }
 EXTRA = (
     "raised_by_id", "rating", "feedback", "assigned_user_id", "assigned_staff_id", "assigned_staff__user_id",
@@ -45,20 +47,34 @@ EXTRA = (
 )
 
 
+CLOSED = (Complaint.Status.COMPLETED, Complaint.Status.REJECTED, Complaint.Status.CANCELLED)
+
+
 def rows(ids: list, scope: TenantScope, user, values: str = "") -> list:
     full = full_societies(scope)
     found = {r["id"]: r for r in Complaint.objects.filter(pk__in=ids).values(*CONTACT_COLUMNS, *EXTRA)}
     files: dict = {}
-    for row in ComplaintFile.objects.filter(complaint_id__in=ids).order_by("pk"):
+    for row in ComplaintFile.objects.filter(complaint_id__in=ids, removed_at__isnull=True).order_by("pk"):
         files.setdefault(row.complaint_id, []).append(
             {"fileId": row.pk, "contentType": row.content_type, "size": row.size}
         )
+    people: dict = {}
+    for row in found.values():
+        people.setdefault(row["society_id"], set()).update((row["raised_by_id"], row["assigned_user_id"]))
+    people = {society: known_as(society, users) for society, users in people.items()}
     result = []
     for pk in ids:
         row = found[pk]
+        known = people[row["society_id"]]
+        row["raised_by__name"], row["raised_by__phone"] = known[row["raised_by_id"]]
+        if row["assigned_user_id"]:
+            row["assigned_user__name"] = known[row["assigned_user_id"]][0]
         worker = user.pk in (row["assigned_staff__user_id"], row["assigned_provider__user_id"])
         contact = row["society_id"] in full or worker
         mine = row["raised_by_id"] == user.pk
+        # Whoever does the work needs the number only while there is work to do.
+        if row["society_id"] not in full and row["status"] in CLOSED:
+            row["raised_by__phone"] = None
         columns = CONTACT_COLUMNS if contact else PUBLIC_COLUMNS
         data = map_rows([{name: row[name] for name in columns}], columns, values)[0]
         if not values:

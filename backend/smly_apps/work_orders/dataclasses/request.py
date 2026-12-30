@@ -35,3 +35,4 @@ class WorkExpenseRequest:
     description: str
     expense_date: dt.date | None = None
     vendor: str = ""
+    confirm: bool = False

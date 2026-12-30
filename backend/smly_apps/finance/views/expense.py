@@ -3,7 +3,7 @@ import hashlib
 import json
 
 from django.db import transaction
-from django.db.models import Max
+from django.db.models import Max, Sum
 from django.http import Http404
 from django.utils import timezone
 from rest_framework import status
@@ -31,6 +31,7 @@ from smly_apps.organizations.dates import today
 from smly_apps.organizations.views.common import apply_changes
 from smly_apps.service_providers.models import ProviderInvoice
 from smly_apps.units.views.common import lock_society
+from smly_apps.work_orders.models import WorkOrder, WorkOrderExpense
 
 Status = Expense.Status
 EDITABLE = (Status.DRAFT, Status.REJECTED)
@@ -98,6 +99,18 @@ def lock_expense(scope: TenantScope, expense_id: int) -> Expense:
     if expense is None:
         raise Http404
     return expense
+
+
+def _within_work_budget(expense: Expense) -> None:
+    """A work order's expense may have been changed since it was added."""
+    link = WorkOrderExpense.objects.filter(expense=expense).values_list("work_order_id", flat=True).first()
+    if link is None:
+        return
+    order = WorkOrder.objects.select_for_update(no_key=True).get(pk=link)
+    approved = WorkOrderExpense.objects.filter(work_order=order, expense__status=Status.APPROVED)
+    total = expense.amount + (approved.exclude(expense=expense).aggregate(t=Sum("expense__amount"))["t"] or 0)
+    if order.approved_budget is not None and total > order.approved_budget:
+        raise Conflict(Constants.expense_over_work_budget.format(budget=f"{order.approved_budget:.2f}"))
 
 
 def _audit(action: str, row, actor, values: dict) -> None:
@@ -255,6 +268,7 @@ class ExpenseView:
         with transaction.atomic():
             expense = self._move(scope, expense_id, (Status.SUBMITTED,), Status.APPROVED)
             fund = lock_funds(scope, [expense.fund_id])[expense.fund_id]
+            _within_work_budget(expense)
             require_held(fund, expense.amount, expense.expense_date)
             expense.ledger_entry = post(
                 fund, -expense.amount, LedgerEntry.Type.EXPENSE, expense.expense_date, actor,

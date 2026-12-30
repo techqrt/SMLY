@@ -199,6 +199,7 @@ OTP_MAX_ATTEMPTS = Configurations.otp_max_attempts
 OTP_RESEND_SECONDS = Configurations.otp_resend_seconds
 OTP_MAX_SENDS_PER_HOUR = Configurations.otp_max_sends_per_hour
 OTP_MAX_REGISTRATIONS_PER_HOUR = Configurations.otp_max_registrations_per_hour
+COMPLAINT_MAX_PER_DAY = Configurations.complaint_max_per_day
 # The reply must not wait for the SMS, or its timing shows which numbers have an account.
 OTP_SEND_IN_BACKGROUND = Configurations.otp_send_in_background
 
@@ -245,6 +246,7 @@ CELERY_BEAT_SCHEDULE = {
     },
     "daily-billing": {"task": "smly_apps.maintenance.tasks.run_daily_billing", "schedule": crontab(hour=1, minute=0)},
     "meeting-reminders": {"task": "smly_apps.meetings.tasks.remind_meetings", "schedule": crontab(minute="*/15")},
+    "work-reminders": {"task": "smly_apps.work_orders.tasks.remind_work", "schedule": crontab(hour=5, minute=0)},
     "deliver-notifications": {"task": "smly_apps.notifications.tasks.sweep", "schedule": crontab(minute="*/5")},
     "due-reminders": {  # UTC: 10:00 in India
         "task": "smly_apps.maintenance.tasks.send_due_reminders", "schedule": crontab(hour=4, minute=30),

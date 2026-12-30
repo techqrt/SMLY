@@ -60,6 +60,8 @@ class Membership(ActiveModel):
     organization = models.ForeignKey("organizations.Organization", on_delete=models.PROTECT, related_name="+")
     society = models.ForeignKey(Society, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
     role = models.ForeignKey(Role, on_delete=models.PROTECT, related_name="+")
+    entered_name = models.CharField(max_length=150, blank=True, default="")
+    """What an admin was called when this society added them."""
 
     class Meta:
         db_table = "memberships"

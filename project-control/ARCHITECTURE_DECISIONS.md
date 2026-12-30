@@ -354,3 +354,20 @@ archive, with access limited and audited.
   a resident's own, cancelled or declined booking.
 - An expense made from an invoice keeps its amount; cancelling it reopens the invoice.
 - Hiding a review needs a reason, can be undone, and the hidden count is shown.
+
+## ADR 117 — Complaint and work order safeguards (2026-12-30, user approved)
+
+- A society shows the name it typed (`common/names.known_as`); `Membership.entered_name` holds an
+  admin's. With nothing typed and the account known elsewhere, it shows "Society admin".
+- A worker sees the raiser's phone only while the complaint is open.
+- Admins hide a complaint from neighbours (`hide`, `unhide`); files are removed by marking them.
+- Leaving or removal also covers jobs in review; sending one back then returns it to the admin.
+- A complaint goes to review when its last running order ends; closing one marks its orders.
+- Rejecting a budget increase keeps the approved budget. Orders on one complaint count together
+  against the limit.
+- Expenses stop at the approved budget; a `work.approve` holder may pass it with `confirm=true`.
+- Cancelling started work needs `reason`; its cost can still be recorded.
+- `Idempotency-Key` is optional on complaints, orders and order expenses. A resident raises at most
+  `COMPLAINT_MAX_PER_DAY` (20) complaints in 24 hours.
+- A daily task chases complaints in review for over a day and overdue orders.
+

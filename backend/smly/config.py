@@ -45,6 +45,8 @@ class Configurations:
     otp_max_sends_per_hour: int = config("OTP_MAX_SENDS_PER_HOUR", default=5, cast=int)
 
     otp_max_registrations_per_hour: int = config("OTP_MAX_REGISTRATIONS_PER_HOUR", default=200, cast=int)
+    # Complaints one resident may raise in a day. Admins are not limited.
+    complaint_max_per_day: int = config("COMPLAINT_MAX_PER_DAY", default=20, cast=int)
     otp_send_in_background: bool = config("OTP_SEND_IN_BACKGROUND", default=True, cast=bool)
 
     access_token_minutes: int = config("ACCESS_TOKEN_MINUTES", default=15, cast=int)

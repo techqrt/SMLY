@@ -60,11 +60,19 @@ class Complaint(SocietyScopedModel):
     completed_at = models.DateTimeField(null=True, blank=True)
     rating = models.PositiveSmallIntegerField(null=True, blank=True)
     feedback = models.CharField(max_length=500, blank=True, default="")
+    is_hidden = models.BooleanField(default=False)
+    """Its text is kept from the neighbours."""
+    idempotency_key = models.CharField(max_length=80, blank=True, default="")
+    request_hash = models.CharField(max_length=64, blank=True, default="")
 
     class Meta:
         db_table = "complaints"
         constraints = [
             models.UniqueConstraint(fields=["society", "number"], name="complaints_number_unique"),
+            models.UniqueConstraint(
+                fields=["society", "raised_by", "idempotency_key"], condition=~Q(idempotency_key=""),
+                name="complaints_key_unique",
+            ),
             models.CheckConstraint(
                 condition=Q(rating__isnull=True) | Q(rating__gte=1, rating__lte=5), name="complaints_rating"
             ),
@@ -78,6 +86,9 @@ class ComplaintFile(SocietyScopedModel):
     content_type = models.CharField(max_length=40)
     size = models.PositiveIntegerField()
     uploaded_by = _user()
+    digest = models.CharField(max_length=64, blank=True, default="")
+    removed_at = models.DateTimeField(null=True, blank=True)
+    removed_by = _user(null=True, blank=True)
 
     class Meta:
         db_table = "complaint_files"
