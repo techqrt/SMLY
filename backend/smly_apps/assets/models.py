@@ -59,3 +59,47 @@ class AssetMaintenance(SocietyScopedModel):
                 condition=Q(done_on__isnull=True, cancelled_at__isnull=True),
             )
         ]
+
+
+def _stock(**kwargs) -> models.DecimalField:
+    """Stock may be counted in litres or metres, so not only whole numbers."""
+    return models.DecimalField(max_digits=12, decimal_places=2, **kwargs)
+
+
+class InventoryItem(SocietyScopedModel):
+    name = models.CharField(max_length=150)
+    unit = models.CharField(max_length=20)
+    quantity = _stock(default=0)
+    """Changed only by a stock transaction."""
+    minimum_quantity = _stock(null=True, blank=True)
+    place = models.CharField(max_length=150, blank=True, default="")
+    is_active = models.BooleanField(default=True)
+    low_told_at = models.DateTimeField(null=True, blank=True)
+    """Set while the admins have been told it is low."""
+
+    class Meta:
+        db_table = "inventory_items"
+        constraints = [
+            models.UniqueConstraint("society", Lower("name"), name="inventory_items_name"),
+            models.CheckConstraint(condition=Q(quantity__gte=0), name="inventory_items_not_negative"),
+        ]
+
+
+class InventoryTransaction(SocietyScopedModel):
+    """Added to, never changed: a mistake is put right by another one."""
+
+    class Direction(models.TextChoices):
+        IN = "in"
+        OUT = "out"
+
+    item = models.ForeignKey(InventoryItem, on_delete=models.PROTECT, related_name="+")
+    direction = models.CharField(max_length=3, choices=Direction.choices)
+    quantity = _stock()
+    balance_after = _stock()
+    note = models.CharField(max_length=300, blank=True, default="")
+    asset = models.ForeignKey(Asset, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+
+    class Meta:
+        db_table = "inventory_transactions"
+        indexes = [models.Index(fields=["item", "-created_at"], name="inventory_history")]

@@ -8,6 +8,7 @@ from smly_apps.assets.serializers.request import assets as request_of
 from smly_apps.assets.serializers.response import schema
 from smly_apps.assets.views.assets import AssetView
 from smly_apps.assets.views.categories import CategoryView
+from smly_apps.assets.views.inventory import InventoryView
 from smly_apps.assets.views.maintenance import MaintenanceView
 from smly_apps.common.pagination import get_all_serializer
 from smly_apps.common.permissions import by_method, has_permission
@@ -163,3 +164,79 @@ class MaintenanceController:
     @permission_classes([CanManage])
     def cancel(request: Request, asset_id: int, maintenance_id: int) -> Response:
         return MaintenanceView().cancel_extract(request.scope, request.user, asset_id, maintenance_id)
+
+
+ITEM_SORT = {"name": "name", "quantity": "quantity"}
+ITEM_FILTERS = {"societyId": "society_id__exact", "isActive": "is_active__exact"}
+ItemList = get_all_serializer("InventoryItemListSerializer", ITEM_SORT, ITEM_FILTERS)
+TRANSACTION_FILTERS = {
+    "societyId": "society_id__exact", "itemId": "item_id__exact", "assetId": "asset_id__exact",
+    "direction": "direction__iexact",
+}
+TransactionList = get_all_serializer("InventoryTransactionListSerializer", {}, TRANSACTION_FILTERS)
+
+ItemResponse = envelope("InventoryItem", schema.InventoryItemData())
+ItemListResponse = envelope("InventoryItemList", page_of("InventoryItem", schema.InventoryItemData))
+TransactionListResponse = envelope(
+    "InventoryTransactionList", page_of("InventoryTransaction", schema.InventoryTransactionData)
+)
+
+
+@SerializerValidations(serializer=ItemList).validate
+def _items(request: Request) -> Response:
+    return InventoryView().get_all_extract(request.params, request.scope)
+
+
+@SerializerValidations(serializer=request_of.CreateInventoryItemSerializer).validate
+def _create_item(request: Request) -> Response:
+    return InventoryView().create_extract(request.params, request.scope, request.user)
+
+
+@SerializerValidations(serializer=request_of.UpdateInventoryItemSerializer).validate
+def _update_item(request: Request, item_id: int) -> Response:
+    return InventoryView().update_extract(request.params.changes, request.scope, request.user, item_id)
+
+
+@SerializerValidations(serializer=TransactionList).validate
+def _transactions(request: Request) -> Response:
+    return InventoryView().transactions_extract(request.params, request.scope)
+
+
+def _stock(direction: str, permission: type):
+    @SerializerValidations(serializer=request_of.StockSerializer).validate
+    def call(request: Request, item_id: int) -> Response:
+        return InventoryView().move_extract(request.params, request.scope, request.user, item_id, direction)
+
+    @api_view(["POST"])
+    @permission_classes([permission])
+    def view(request: Request, item_id: int) -> Response:
+        return call(request, item_id=item_id)
+
+    return _write(request_of.StockSerializer, ItemResponse, 201)(view)
+
+
+class InventoryController:
+    @_list_schema("inventory_items_list", ITEM_SORT, ITEM_FILTERS, ItemListResponse)
+    @_write(request_of.CreateInventoryItemSerializer, ItemResponse, 201)
+    @api_view(["GET", "POST"])
+    @permission_classes([by_method(GET=CanRead, POST=CanManage)])
+    def collection(request: Request) -> Response:
+        return _create_item(request) if request.method == "POST" else _items(request)
+
+    @extend_schema(methods=["GET"], responses=ItemResponse, tags=TAGS)
+    @_write(request_of.UpdateInventoryItemSerializer, ItemResponse, method="PATCH")
+    @api_view(["GET", "PATCH"])
+    @permission_classes([by_method(GET=CanRead, PATCH=CanManage)])
+    def detail(request: Request, item_id: int) -> Response:
+        if request.method == "PATCH":
+            return _update_item(request, item_id=item_id)
+        return InventoryView().get_extract(request.scope, item_id)
+
+    @_list_schema("inventory_transactions_list", {}, TRANSACTION_FILTERS, TransactionListResponse)
+    @api_view(["GET"])
+    @permission_classes([has_permission(Perm.asset_view, Perm.asset_manage)])
+    def transactions(request: Request) -> Response:
+        return _transactions(request)
+
+    stock_in = _stock("in", CanManage)
+    stock_out = _stock("out", CanRecord)

@@ -5,8 +5,10 @@ from rest_framework import serializers
 from smly_apps.assets.dataclasses.request import (
     CreateAssetRequest,
     CreateCategoryRequest,
+    CreateItemRequest,
     DoneRequest,
     ScheduleRequest,
+    StockRequest,
 )
 from smly_apps.finance.serializers.request.finance import MoneyField
 from smly_apps.organizations.serializers.request.organization import ChangesSerializer
@@ -95,3 +97,38 @@ class MaintenanceDoneSerializer(serializers.Serializer):
 
     def create(self, validated_data: dict) -> DoneRequest:
         return DoneRequest(**validated_data)
+
+
+def _quantity(minimum: str = "0", **kwargs) -> serializers.DecimalField:
+    return serializers.DecimalField(
+        max_digits=12, decimal_places=2, min_value=Decimal(minimum), max_value=Decimal("999999999"), **kwargs
+    )
+
+
+class CreateInventoryItemSerializer(serializers.Serializer):
+    society_id = _id()
+    name = _text(150)
+    unit = _text(20)
+    minimum_quantity = _quantity(required=False, allow_null=True, default=None)
+    place = _optional(150)
+
+    def create(self, validated_data: dict) -> CreateItemRequest:
+        society_id = validated_data.pop("society_id")
+        return CreateItemRequest(society_id, validated_data)
+
+
+class UpdateInventoryItemSerializer(ChangesSerializer):
+    name = _text(150, required=False)
+    unit = _text(20, required=False)
+    minimum_quantity = _quantity(required=False, allow_null=True)
+    place = _text(150, required=False, allow_blank=True)
+    is_active = serializers.BooleanField(required=False)
+
+
+class StockSerializer(serializers.Serializer):
+    quantity = _quantity("0.01")
+    note = _optional(300)
+    asset_id = _id(required=False, allow_null=True, default=None)
+
+    def create(self, validated_data: dict) -> StockRequest:
+        return StockRequest(**validated_data)

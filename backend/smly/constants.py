@@ -116,6 +116,8 @@ class Constants:
     asset_inactive = "This asset is no longer in use"
     asset_maintenance_closed = "This maintenance is already done or cancelled"
     asset_admin_only = "Only an admin can record a cost or a work order"
+    inventory_inactive = "This item is no longer in use"
+    inventory_not_enough = "There is not that much in stock"
     amenity_full = "That time is already taken"
     amenity_inactive = "This amenity is not open for booking"
     amenity_booking_state = "This cannot be done in the booking's present state"

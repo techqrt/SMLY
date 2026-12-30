@@ -1,6 +1,6 @@
 # M18 Assets and Inventory: Plan (2026-12-30)
 
-Status: part A approved and built 2026-12-30 (474 tests). Part B not started. A
+Status: parts A and B approved and built 2026-12-30 (479 tests). A
 `{id}/maintenance/{entry}/cancel/` route was added for a job scheduled by mistake.
 
 ## 1. Requirement

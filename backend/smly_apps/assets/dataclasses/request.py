@@ -31,3 +31,16 @@ class DoneRequest:
     note: str
     cost: Decimal | None
     work_order_id: int | None
+
+
+@dataclass
+class CreateItemRequest:
+    society_id: int
+    values: dict
+
+
+@dataclass
+class StockRequest:
+    quantity: Decimal
+    note: str
+    asset_id: int | None

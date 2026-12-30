@@ -1,8 +1,15 @@
 # Implementation Status
 
-**Active module:** M18 · part A built · **Next:** M18 part B (inventory) after approval; M08 test-mode run still open
+**Active module:** M18 · parts A and B built · **Next:** the M19 plan; M08 test-mode run still open
 
 ## Log
+### 2026-12-30 — M18 part B Inventory committed on `Rayyan`
+- `assets/inventory/`: items, `stock-in/`, `stock-out/`, `inventory/transactions/`.
+  `assets.0002`. Stock changes only by a transaction with the item locked and never goes below
+  zero; a low item is told to admins once until topped up. Staff read items and issue stock.
+- Stock requests have no idempotency key: a request sent twice is recorded twice.
+- Results: 479 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not tried: a live-server run.
 ### 2026-12-30 — M18 part A Assets and maintenance committed on `Rayyan`
 - `smly_apps/assets` under `api/v1/assets/`: `categories/`, assets, `{id}/maintenance/` (schedule,
   `done/`, `cancel/`), `{id}/maintenance-history/`. `access.0025` seeds `asset.view` /

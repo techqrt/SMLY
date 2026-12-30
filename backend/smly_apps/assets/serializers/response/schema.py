@@ -49,3 +49,30 @@ class AssetMaintenanceData(serializers.Serializer):
     workOrderId = _int(required=False, allow_null=True)
     cancelledAt = serializers.DateTimeField(required=False, allow_null=True)
     markedBy = _text(required=False, allow_null=True)
+
+
+class InventoryItemData(serializers.Serializer):
+    itemId = _int()
+    societyId = _int()
+    name = _text()
+    unit = _text()
+    quantity = _text()
+    minimumQuantity = _text(allow_null=True)
+    place = _text()
+    isActive = serializers.BooleanField()
+    isLow = serializers.BooleanField()
+
+
+class InventoryTransactionData(serializers.Serializer):
+    transactionId = _int()
+    societyId = _int()
+    itemId = _int()
+    itemName = _text()
+    unit = _text()
+    direction = _text()
+    quantity = _text()
+    balanceAfter = _text()
+    note = _text()
+    assetId = _int(allow_null=True)
+    recordedBy = _text()
+    createdAt = serializers.DateTimeField()

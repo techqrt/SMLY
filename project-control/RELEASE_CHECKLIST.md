@@ -166,6 +166,12 @@ Passed: one next entry per completed repeat, done twice, staff limits and no cos
 guard refused, society isolation, future done date, inactive asset, reminder once and retried if
 it cannot be stored, schema, 474 tests. Open: no live-server or beat run.
 
+## M18 part B record (2026-12-30)
+Passed: balances and history, never below zero including two at once, low stock told once and
+again after topping up, alert fault keeps the stock record, staff limits, resident and guard
+refused, society isolation, inactive item, schema, 479 tests. Open: no live-server run; a
+repeated stock request is recorded twice.
+
 ## Before production
 - [ ] SMS provider chosen, its sender class written, `SMS_SENDER` and `OTP_SENDER` set
 - [ ] `DEBUG` off; hosts and CORS restricted; secrets from environment
