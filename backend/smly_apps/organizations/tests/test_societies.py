@@ -8,7 +8,7 @@ NEW = {"name": "Palm Heights", "code": "PALM", "city": "Pune"}
 class SocietyTests(OrganizationTestCase):
     def test_create_on_both_paths(self):
         for url, code in ((f"{SUPER}societies/", "PALM"), (SOCIETIES, "PALM2")):
-            data = self.data(self.call(self.rwp, "post", url, {**NEW, "code": code}), 201)
+            data = self.data(self.call(self.rwp, "post", url, {**NEW, "code": code, "name": code}), 201)
             society = Society.objects.get(pk=data["societyId"])
             self.assertEqual((society.organization, society.city), (self.organization, "Pune"))
         self.assertEqual(AuditLog.objects.filter(action="society_created").count(), 2)
@@ -74,12 +74,17 @@ SWITCHES = {"staff_attendance": True, "domestic_workers": False, "common_chat": 
 
 
 class SettingsTests(OrganizationTestCase):
+    def settings_at(self, url: str) -> dict:
+        data = self.data(self.call(self.admin, "get", url))
+        del data["updatedAt"]
+        return data
+
     def test_defaults_then_organization_then_society(self):
         url = f"{SOCIETIES}{self.green.pk}/settings/"
-        self.assertEqual(self.data(self.call(self.admin, "get", url)), {"timezone": "Asia/Kolkata", "currency": "INR", "work_approval_limit": None, **REMINDERS, **SWITCHES})
+        self.assertEqual(self.settings_at(url), {"timezone": "Asia/Kolkata", "currency": "INR", "work_approval_limit": None, **REMINDERS, **SWITCHES})
         self.data(self.call(self.rwp, "patch", f"{SUPER}settings/", {"currency": "AED", "timezone": "Asia/Dubai"}))
         self.data(self.call(self.admin, "patch", url, {"currency": "USD"}))
-        self.assertEqual(self.data(self.call(self.admin, "get", url)), {"timezone": "Asia/Dubai", "currency": "USD", "work_approval_limit": None, **REMINDERS, **SWITCHES})
+        self.assertEqual(self.settings_at(url), {"timezone": "Asia/Dubai", "currency": "USD", "work_approval_limit": None, **REMINDERS, **SWITCHES})
         self.assertEqual(AuditLog.objects.filter(action="society_settings_updated").count(), 1)
 
     def test_unknown_key_or_bad_value(self):

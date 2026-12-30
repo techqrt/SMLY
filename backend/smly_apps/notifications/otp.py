@@ -40,7 +40,8 @@ class AccountOtpSender:
         if account is None:
             logger.error("No %s account can send sign-in codes", channel)
         elif channel == "email":
-            send_mail(account, identifier, "Your SMLY sign-in code", message)
+            subject = "Your SMLY sign-in code" if message.startswith("Your SMLY code") else "A message from SMLY"
+            send_mail(account, identifier, subject, message)
         elif (sender := provider("sms")) is None:
             logger.error("No SMS provider is connected")
         else:

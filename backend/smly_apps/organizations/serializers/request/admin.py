@@ -15,6 +15,7 @@ class CreateAdminSerializer(IdentifierSerializer):
 
 class AdminStatusSerializer(serializers.Serializer):
     is_active = serializers.BooleanField()
+    confirm = serializers.BooleanField(required=False, default=False)
 
     def create(self, validated_data: dict) -> AdminStatusRequest:
         return AdminStatusRequest(**validated_data)

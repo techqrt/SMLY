@@ -1,8 +1,22 @@
 # Implementation Status
 
-**Active module:** `TEST.md` break tests, M01 done · **Next:** M02; M08 test-mode run still open
+**Active module:** `TEST.md` break tests, M02 done · **Next:** M03 break tests; open items in `STILL_OPEN.md`; M08 test-mode run still open
 
 ## Log
+### 2026-12-30 — Open items listed
+- `STILL_OPEN.md` added, with the per-society integration requirement. No code changed.
+
+### 2026-12-30 — M02 fixes
+- Admin notice, confirmations for deactivation and last admin, ISO currencies, setting `reset`,
+  unique name per city, `updated_at` check (ADR 106). No migration.
+- 588 tests and schema validation pass; M02 scenarios retested live.
+
+### 2026-12-30 — M02 break tests
+- Organization, society and admin APIs tried live against their scenarios (`TEST.md`). No code changed.
+- Gaps: a mistyped admin number gets access with no notice; deactivation ignores open money and
+  blocks RWP's own records; settings cannot return to inherited; any currency code; duplicate names;
+  last admin removable; stale forms overwrite.
+
 ### 2026-12-30 — M01 fixes
 - Sign-in limits per address and in total, registration cap, codes sent after the reply, 413 for
   oversized requests, `+91 0…` refused, passwords NFC normalised (ADR 105). Migration

@@ -230,3 +230,15 @@ archive, with access limited and audited.
 - Codes are sent from a thread pool after the reply, not through Celery, so no code is written to the
   broker. A restart drops unsent codes; the user asks again. A real sender needs its own timeout.
 - Passwords are NFC normalised. `+91 0…` is refused.
+
+## ADR 106 — Safety checks on societies, settings and admins (2026-12-30)
+- A new or reactivated society admin is messaged through the OTP sender, after the reply.
+- Deactivating a society with unpaid or part-paid bills, online payments started in the last day,
+  payments to refund or pending refunds, and removing its last society admin, need `confirm=true`.
+- Currencies are ISO 4217 codes with a minor unit, fund codes left out (`currencies.py`).
+- `reset` in a settings save stops storing those keys. `null` was not used: for
+  `work_approval_limit` it already means "every work order".
+- A society name is unique per city within the organization, checked under the organization lock;
+  no database constraint, so older duplicates stay.
+- Society, organization and settings saves may send the `updatedAt` they loaded as `updated_at`;
+  a mismatch is 409. Optional, so a client that does not send it can still overwrite.

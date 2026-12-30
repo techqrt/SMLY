@@ -1,4 +1,4 @@
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -9,6 +9,7 @@ from smly_apps.common.permissions import has_permission
 from smly_apps.common.serializer_validations import SerializerValidations
 from smly_apps.common.swagger import SwaggerPage, envelope, page_of
 from smly_apps.organizations.serializers.request.admin import AdminStatusSerializer, CreateAdminSerializer
+from smly_apps.organizations.serializers.request.society import ConfirmSerializer
 from smly_apps.organizations.serializers.response.schema import AdminData
 from smly_apps.organizations.views.admin import AdminView
 
@@ -32,7 +33,13 @@ def _create(request: Request) -> Response:
 
 @SerializerValidations(serializer=AdminStatusSerializer).validate
 def _set_status(request: Request, admin_id: int) -> Response:
-    return AdminView().status_extract(request.params.is_active, request.scope, request.user, admin_id)
+    params = request.params
+    return AdminView().status_extract(params.is_active, params.confirm, request.scope, request.user, admin_id)
+
+
+@SerializerValidations(serializer=ConfirmSerializer).validate
+def _remove(request: Request, admin_id: int) -> Response:
+    return AdminView().status_extract(False, request.params.confirm, request.scope, request.user, admin_id)
 
 
 class AdminController:
@@ -54,12 +61,13 @@ class AdminController:
 
     @extend_schema(methods=["GET"], responses=AdminResponse, tags=TAGS)
     @extend_schema(methods=["PATCH"], request=AdminStatusSerializer, responses=AdminResponse, tags=TAGS)
-    @extend_schema(methods=["DELETE"], responses=envelope("AdminMessage"), tags=TAGS)
+    @extend_schema(methods=["DELETE"], parameters=[OpenApiParameter("confirm", bool)],
+                   responses=envelope("AdminMessage"), tags=TAGS)
     @api_view(["GET", "PATCH", "DELETE"])
     @permission_classes([CanManageAdmins])
     def detail(request: Request, admin_id: int) -> Response:
         if request.method == "PATCH":
             return _set_status(request, admin_id=admin_id)
         if request.method == "DELETE":
-            return AdminView().status_extract(False, request.scope, request.user, admin_id)
+            return _remove(request, admin_id=admin_id)
         return AdminView().get_extract(request.scope, admin_id)

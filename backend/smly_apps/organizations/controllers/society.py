@@ -1,4 +1,4 @@
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -9,11 +9,16 @@ from smly_apps.common.permissions import IsMember, by_method, has_permission
 from smly_apps.common.serializer_validations import SerializerValidations
 from smly_apps.common.swagger import SwaggerPage, envelope, page_of
 from smly_apps.organizations.serializers.request.organization import UpdateSettingsSerializer
-from smly_apps.organizations.serializers.request.society import CreateSocietySerializer, UpdateSocietySerializer
+from smly_apps.organizations.serializers.request.society import (
+    ConfirmSerializer,
+    CreateSocietySerializer,
+    UpdateSocietySerializer,
+)
 from smly_apps.organizations.serializers.response.schema import SettingsData, SocietyData
 from smly_apps.organizations.views.society import SocietyView
 
 TAGS = ["societies"]
+CONFIRM = OpenApiParameter("confirm", bool)
 CanCreate = has_permission(Perm.society_create)
 CanManage = has_permission(Perm.society_manage)
 CanDeactivate = has_permission(Perm.society_deactivate)
@@ -64,6 +69,11 @@ def _update_settings(request: Request, society_id: int) -> Response:
     return SocietyView().update_settings_extract(request.params.changes, request.scope, request.user, society_id)
 
 
+@SerializerValidations(serializer=ConfirmSerializer).validate
+def _delete(request: Request, society_id: int) -> Response:
+    return SocietyView().delete_extract(request.params.confirm, request.scope, request.user, society_id)
+
+
 def _collection(request: Request) -> Response:
     return _create(request) if request.method == "POST" else _get_all(request)
 
@@ -72,14 +82,16 @@ def _detail(request: Request, society_id: int) -> Response:
     if request.method == "PATCH":
         return _update(request, society_id=society_id)
     if request.method == "DELETE":
-        return SocietyView().delete_extract(request.scope, request.user, society_id)
+        return _delete(request, society_id=society_id)
     return SocietyView().get_extract(request.scope, society_id)
 
 
 def _detail_schema(func):
     func = extend_schema(methods=["GET"], responses=SocietyResponse, tags=TAGS)(func)
     func = extend_schema(methods=["PATCH"], request=UpdateSocietySerializer, responses=SocietyResponse, tags=TAGS)(func)
-    return extend_schema(methods=["DELETE"], responses=MessageResponse, tags=TAGS)(func)
+    return extend_schema(
+        methods=["DELETE"], parameters=[CONFIRM], responses=MessageResponse, tags=TAGS
+    )(func)
 
 
 class SocietyController:

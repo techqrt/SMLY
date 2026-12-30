@@ -258,11 +258,19 @@ Not tried: a real SMS provider, a real Redis server, a real proxy.
 | GET `system/settings/` | yes | yes | **no** |
 | PATCH `system/settings/` | yes | **no** | **no** |
 
-1. [ ] Timezone changed mid-month shifts due dates and reports
-2. [ ] Currency changed after bills exist
-3. [ ] Unknown or null setting sent by an old app
-4. [ ] Two admins save settings and one overwrites the other
-5. [ ] Reminder days set to values that send daily spam
+1. [x] Timezone changed mid-month shifts due dates and reports
+2. [x] Currency changed after bills exist
+3. [x] Unknown or null setting sent by an old app
+4. [x] Two admins save settings and one overwrites the other
+5. [x] Reminder days set to values that send daily spam
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Holds.** A bill's stored due date does not move; the change is audited. Odd names such as `Factory` are accepted |
+| 2 | **Holds.** 409 for a society or the organization once money is recorded. **Fixed:** only ISO 4217 currencies are accepted; `ZZZ` gets 400 |
+| 3 | **Holds.** Unknown, null and empty settings get 400. **Fixed:** `{"reset": ["timezone"]}` follows the organization again |
+| 4 | **Fixed for apps that send `updated_at`.** Different settings saved at once are all kept. A save with an old `updated_at` gets 409 (5 with the same value: one 200). Without it, the last save wins as before |
+| 5 | **Holds within limits.** Out of range values get 400 and a second run the same day sends nothing. A repeat of 1 day reminds daily with no end (tried at 40 days late) |
 
 ### Societies
 
@@ -281,11 +289,19 @@ Not tried: a real SMS provider, a real Redis server, a real proxy.
 | PATCH `super-admin/societies/{society_id}/` | **no** | yes | **no** |
 | DELETE `super-admin/societies/{society_id}/` | **no** | yes | **no** |
 
-1. [ ] Same society created twice with a slightly different code
-2. [ ] Deactivating a society with unpaid bills and open payments
-3. [ ] Society admin PATCHes a field only RWP may change
-4. [ ] Residents keep using a deactivated society from an open app
-5. [ ] Guessing another society id in the URL or X-Society-Id
+1. [x] Same society created twice with a slightly different code
+2. [x] Deactivating a society with unpaid bills and open payments
+3. [x] Society admin PATCHes a field only RWP may change
+4. [x] Residents keep using a deactivated society from an open app
+5. [x] Guessing another society id in the URL or X-Society-Id
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Holds for codes** (any case, spaces, 10 at once: one is created). **Fixed:** the same name in the same city gets 409 (10 at once: one created); another city is allowed |
+| 2 | **Fixed:** 409 with the counts unless `confirm=true`. **Still so after confirming:** the payer's `verify` gets 403, the webhook still marks the bill paid, and RWP cannot read bills or record cash (404) until reactivating |
+| 3 | **Holds.** Name and status get 403, code 400; unknown fields are ignored; delete, create and the super-admin path get 403 |
+| 4 | **Holds.** The next request gets 403 and memberships are empty; reactivating restores them. Open sockets not tried |
+| 5 | **Holds.** Another society's id and `X-Society-Id` get 403 or 404 for its admin and owner |
 
 ### Society admins
 
@@ -297,11 +313,26 @@ Not tried: a real SMS provider, a real Redis server, a real proxy.
 | PATCH `super-admin/admins/{admin_id}/` | yes | yes | yes |
 | DELETE `super-admin/admins/{admin_id}/` | yes | yes | **no** |
 
-1. [ ] Wrong phone typed, a stranger becomes admin
-2. [ ] Last admin of a society is removed
-3. [ ] Admin removes own access
-4. [ ] Same person added twice from two tabs
-5. [ ] Removed admin's token still used before it expires
+1. [x] Wrong phone typed, a stranger becomes admin
+2. [x] Last admin of a society is removed
+3. [x] Admin removes own access
+4. [x] Same person added twice from two tabs
+5. [x] Removed admin's token still used before it expires
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Partly fixed.** A new or reactivated admin is now messaged. The admin is still active at once, so whoever holds a mistyped number can sign in and read the residents until removed |
+| 2 | **Fixed:** 409 unless `confirm=true`. Removing the last two at once: one 200, one 409 (5 of 5). Deactivating the person's account is not covered |
+| 3 | **Holds.** A society admin gets 403; the RWP membership is not reachable here (404) |
+| 4 | **Holds.** 10 at once: one 201, nine 409, one user (3 of 3) |
+| 5 | **Holds.** The same token gets 403 on the society at once |
+
+**How M02 was tested:** Daphne with `DEBUG=False`, PostgreSQL, `fakeredis`, a fake payment gateway.
+After the fixes: 588 tests pass and no 500 in 584 live requests (ADR 106). Every API refuses no token (401); super-admin APIs refuse an owner
+(403). Bad bodies, bad list parameters and huge ids: no 500. A contact phone of only
+symbols (`++++++`) is accepted. Lists filter with `filter_key` and `filter_value`; an unknown query
+parameter is ignored and returns everything the caller may see.
+
 
 ## M03
 

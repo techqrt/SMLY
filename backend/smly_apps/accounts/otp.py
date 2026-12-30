@@ -1,31 +1,15 @@
-import logging
 import secrets
-from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 from django.conf import settings
-from django.db import connection, connections, transaction
+from django.db import connection, transaction
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 
 from smly.constants import Constants
 from smly_apps.accounts.exceptions import OtpLimit
 from smly_apps.accounts.models import OtpChallenge, User
-from smly_apps.accounts.sender import get_sender
-
-logger = logging.getLogger(__name__)
-_senders = ThreadPoolExecutor(max_workers=8, thread_name_prefix="otp")
-
-
-def _send_in_background(identifier: str, message: str) -> None:
-    try:
-        get_sender().send(identifier, message)
-    except Exception as error:
-        # The type only: a provider's error text can hold the number or the code.
-        logger.error("A sign-in code could not be sent: %s", type(error).__name__)
-    finally:
-        connections.close_all()
-
+from smly_apps.accounts.sender import deliver
 
 class OtpService:
     @staticmethod
@@ -104,10 +88,7 @@ class OtpService:
             message = f"Your SMLY code is {code}"
         else:
             return
-        if settings.OTP_SEND_IN_BACKGROUND:
-            _senders.submit(_send_in_background, challenge.identifier, message)
-        else:
-            get_sender().send(challenge.identifier, message)
+        deliver(challenge.identifier, message)
 
     @staticmethod
     def _hash(challenge_id, code: str) -> str:

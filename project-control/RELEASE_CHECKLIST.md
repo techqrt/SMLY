@@ -185,6 +185,8 @@ repeated stock request is recorded twice.
 - [ ] The proxy overwrites `X-Forwarded-For`, and Daphne's port is not reachable directly
 - [x] M01 findings in `TEST.md` fixed or accepted
 - [ ] The real SMS sender has a request timeout; registration cap fits the onboarding plan
+- [x] M02 gaps in `TEST.md` fixed or accepted
+- [ ] Apps send `updated_at` and `confirm`; the SMS provider approves the admin notice wording if it must
 - [ ] The worker and beat are monitored separately: `/health/` does not check them
 - [ ] Razorpay live keys and webhook secret configured and tested
 
