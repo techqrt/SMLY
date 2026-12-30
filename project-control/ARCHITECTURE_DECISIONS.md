@@ -277,3 +277,13 @@ archive, with access limited and audited.
 - An opening balance comes before any other live entry. A fund that already took money cannot get
   one; reverse the entries first where the type allows it.
 - Fund names use `LabelField`.
+
+## ADR 111 — Billing safeguards (2026-12-30, user approved)
+- Dates are bounded: due 2000 to one year ahead, month from 2000, payment from 31 days before the
+  earlier of the bill's month and issue date.
+- One-off bills from the API carry an `Idempotency-Key`; bills raised by other modules do not.
+- A payment matching a live one (amount, date, method, reference) needs `confirm=true`.
+- Reversals notify (`payment_reversed`) and check `require_held`; a reversed payment's key is 409.
+- `bills/cancel-month/` needs `maintenance.adjust` and never cancels a bill holding money.
+- Generation re-creates cancelled bills only when asked. This replaces the M07 rule that manual
+  generation always did.

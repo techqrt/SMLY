@@ -26,7 +26,7 @@ def generate_due_bills(society_id: int) -> int:
                 fund__is_active=True, issue_day__lte=now.day,
             ).order_by("pk")
         )
-        result = generate(society, plans, month_start(now), rebill_cancelled=False)
+        result = generate(society, plans, month_start(now))
         tell_skipped(society, month_start(now), result["skipped"])
         return result["created"]
 

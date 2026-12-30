@@ -14,6 +14,7 @@ from smly_apps.maintenance.access import CanViewOwnBills, resident_bills
 from smly_apps.maintenance.models import Bill
 from smly_apps.maintenance.serializers.request.maintenance import (
     AdjustmentSerializer,
+    CancelMonthSerializer,
     CreateBillSerializer,
     CreateCategorySerializer,
     CreatePlanSerializer,
@@ -139,7 +140,13 @@ def _my_bills(request: Request) -> Response:
 
 @SerializerValidations(serializer=CreateBillSerializer).validate
 def _create_bill(request: Request) -> Response:
-    return BillView().create_extract(request.params, request.scope, request.user)
+    key = request.headers.get("Idempotency-Key", "")
+    return BillView().create_extract(request.params, key, request.scope, request.user)
+
+
+@SerializerValidations(serializer=CancelMonthSerializer).validate
+def _cancel_month(request: Request) -> Response:
+    return BillView().cancel_month_extract(request.params, request.scope, request.user)
 
 
 @SerializerValidations(serializer=UpdateBillSerializer).validate
@@ -275,6 +282,12 @@ class BillController:
     @permission_classes([CanAdjust])
     def cancel(request: Request, bill_id: int) -> Response:
         return _cancel(request, bill_id=bill_id)
+
+    @_write_schema("POST", CancelMonthSerializer, envelope("CancelMonth", schema.CancelMonthData()))
+    @api_view(["POST"])
+    @permission_classes([CanAdjust])
+    def cancel_month(request: Request) -> Response:
+        return _cancel_month(request)
 
     @extend_schema(responses=PDF, tags=TAGS)
     @api_view(["GET"])

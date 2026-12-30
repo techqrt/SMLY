@@ -1,3 +1,5 @@
+import uuid
+
 from smly.constants import Roles
 from smly_apps.complaints.tests.test_complaints import ComplaintTestCase
 from smly_apps.finance.models import Fund
@@ -32,7 +34,7 @@ class DashboardTestCase(VisitorTestCase):
                 "flat_id": flat.pk, "fund_id": fund.pk,
                 "lines": [{"category_id": category["categoryId"], "amount": amount}],
             },
-            admin,
+            admin, HTTP_IDEMPOTENCY_KEY=uuid.uuid4().hex,
         )
         if paid:
             self.send(
@@ -154,6 +156,7 @@ class MyDashboardTests(DashboardTestCase):
                 "flat_id": self.second.pk, "fund_id": self.fund.pk,
                 "lines": [{"category_id": category["categoryId"], "amount": "90.00"}],
             },
+            HTTP_IDEMPOTENCY_KEY=uuid.uuid4().hex,
         )
 
     def test_each_role_gets_its_own_part(self):

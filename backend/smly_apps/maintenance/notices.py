@@ -59,6 +59,11 @@ def payment_received(bill, amount) -> None:
     tell_payers("payment_received", bill, "{money} received for bill {number}, flat {flat}", amount)
 
 
+def payment_reversed(bill, amount) -> None:
+    text = "The {money} payment for bill {number}, flat {flat}, was reversed"
+    tell_payers("payment_reversed", bill, text, amount)
+
+
 def tell_skipped(society, period, skipped: list) -> None:
     """The daily job has no screen, so say which flats it could not bill. Once a month."""
     ids = {row["flatId"] for row in skipped if row["reason"] == "No area recorded"}

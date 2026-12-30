@@ -15,6 +15,7 @@ urlpatterns = [
     path("plans/<int:plan_id>/", PlanController.detail),
     path("bills/", BillController.collection),
     path("bills/generate-monthly/", BillController.generate_monthly),
+    path("bills/cancel-month/", BillController.cancel_month),
     path("bills/<int:bill_id>/", BillController.detail),
     path("bills/<int:bill_id>/receipt/", BillController.receipt),
     path("bills/<int:bill_id>/cancel/", BillController.cancel),

@@ -32,6 +32,7 @@ class GenerateRequest:
     month: dt.date
     plan_id: int | None = None
     dry_run: bool = False
+    rebill_cancelled: bool = False
 
 
 @dataclass
@@ -58,6 +59,7 @@ class PaymentRequest:
     method: str
     paid_on: dt.date | None = None
     reference: str = ""
+    confirm: bool = False
 
 
 @dataclass
@@ -71,3 +73,10 @@ class SummaryRequest:
     society_id: int | None = None
     from_date: dt.date | None = None
     to_date: dt.date | None = None
+
+
+@dataclass
+class CancelMonthRequest:
+    plan_id: int
+    month: dt.date
+    reason: str

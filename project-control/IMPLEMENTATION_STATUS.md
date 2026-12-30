@@ -1,8 +1,18 @@
 # Implementation Status
 
-**Active module:** `TEST.md` break tests, M06 tested and fixed (ADR 110), committed on `Rayyan` · **Next:** M07 when asked; open items in `STILL_OPEN.md`; M08 test-mode run still open
+**Active module:** `TEST.md` break tests, M07 tested and fixed (ADR 111), committed on `Rayyan` · **Next:** M08 when asked; open items in `STILL_OPEN.md`; M08 test-mode run still open
 
 ## Log
+### 2026-12-30 — M07 fixes (ADR 111)
+- Fixed the six approved gaps; 621 tests pass; live retest, no 500. Committed on `Rayyan`.
+- Migration `maintenance/0003`: run `migrate` before using an existing database.
+- App screens need: `Idempotency-Key` on one-off bills; `confirm=true` for a repeated payment;
+  `rebill_cancelled` on generation; the new cancel-month action.
+
+### 2026-12-30 — M07 break tests
+- Tested categories, plans, bills, payments, late fees and summaries live. No code changed.
+- Gaps are listed in `TEST.md` M07; one is a 500.
+
 ### 2026-12-30 — M06 fixes (ADR 110)
 - Fixed the three approved gaps; 615 tests pass; live retest, no 500. Committed on `Rayyan`.
 - New 409 messages for the app: fund still in use, money not held on that date, opening balance

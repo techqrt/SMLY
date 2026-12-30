@@ -465,7 +465,7 @@ class PaymentConcurrencyTests(TransactionTestCase):
         bill = self.send(self.rwp, BASE + "bills/", {
             "flat_id": flat.pk, "fund_id": fund.pk,
             "lines": [{"category_id": category["categoryId"], "amount": "100.00"}],
-        })[1]
+        }, HTTP_IDEMPOTENCY_KEY="race-bill")[1]
         client = self.client_for(self.rwp)
         client.put(PAY + "account/", {
             "society_id": self.society.pk, "key_id": "rzp_test_abc", "key_secret": KEY_SECRET,

@@ -673,11 +673,19 @@ dated before the opening balance; names stored before this change are not rewrit
 | PATCH `maintenance/plans/{plan_id}/` | yes | **no** | yes |
 | DELETE `maintenance/plans/{plan_id}/` | yes | **no** | **no** |
 
-1. [ ] Plan edited after this month's bills went out
-2. [ ] Two plans bill the same flats
-3. [ ] Issue day 29 to 31 in February
-4. [ ] Zero or huge rate saved by typo
-5. [ ] Plan deactivated but auto-generation expected to continue
+1. [x] Plan edited after this month's bills went out
+2. [x] Two plans bill the same flats
+3. [x] Issue day 29 to 31 in February
+4. [x] Zero or huge rate saved by typo
+5. [x] Plan deactivated but auto-generation expected to continue
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Holds.** Bills keep the rate they were made with; generating again adds nothing |
+| 2 | **As planned:** two plans bill the same flat, with no warning |
+| 3 | **Holds.** Days 29, 31 and 0 get 400; 28 is the latest |
+| 4 | **Gap.** Zero and over 9999999 get 400, but a 5000000 rate billed and notified at once; bills can only be cancelled one by one |
+| 5 | **As planned:** a deactivated plan stops; the daily job says nothing about it |
 
 ### Bills and generation
 
@@ -690,11 +698,19 @@ dated before the opening balance; names stored before this change are not rewrit
 | POST `maintenance/bills/{bill_id}/cancel/` | yes | yes | yes |
 | POST `maintenance/bills/generate-monthly/` | yes | yes | yes |
 
-1. [ ] Admin presses Generate twice
-2. [ ] One-off bill submitted twice (no idempotency key)
-3. [ ] Cancelled bill expected to stay cancelled but manual generation re-creates it
-4. [ ] Flat added after generation is never billed
-5. [ ] Edit or cancel while a resident is paying
+1. [x] Admin presses Generate twice
+2. [x] One-off bill submitted twice (no idempotency key)
+3. [x] Cancelled bill expected to stay cancelled but manual generation re-creates it
+4. [x] Flat added after generation is never billed
+5. [x] Edit or cancel while a resident is paying
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Holds.** 10 at once: one run, no duplicate |
+| 2 | **Gap.** 10 identical one-off bills at once make 10 bills |
+| 3 | **Gap.** The daily job leaves it cancelled; manual generation re-creates it and the preview does not say so |
+| 4 | **Holds.** The daily job bills a flat added later, for the current month only |
+| 5 | **Holds.** Pay against cancel at once: exactly one wins, never a cancelled bill with money |
 
 ### Cash payments, receipts
 
@@ -707,11 +723,19 @@ dated before the opening balance; names stored before this change are not rewrit
 | GET `maintenance/payments/{payment_id}/receipt/` | yes | yes | **no** |
 | POST `maintenance/payments/{payment_id}/reverse/` | yes | yes | yes |
 
-1. [ ] Guard or admin records cash that was never received
-2. [ ] Same cash entered by two admins with different keys
-3. [ ] Reversal after the money was already spent
-4. [ ] Wrong flat credited
-5. [ ] Receipt screenshot shown after reversal
+1. [x] Guard or admin records cash that was never received
+2. [x] Same cash entered by two admins with different keys
+3. [x] Reversal after the money was already spent
+4. [x] Wrong flat credited
+5. [x] Receipt screenshot shown after reversal
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Gap.** The payer is told of a payment but not of its reversal. A payment dated year 1, or before the bill existed, is accepted and removes the late fee |
+| 2 | **Gap.** Full amount: the second entry gets 409. A part amount entered twice is recorded twice |
+| 3 | **Holds with a catch.** 409 while the money is gone. A reversal dated back to before it left is accepted: the fund shows -100.00 on a past date. A reused key after reversal answers "already recorded" |
+| 4 | **Holds.** Reverse and record again; 10 reversals at once give one |
+| 5 | **Holds within limits.** The receipt then says REVERSED; an earlier screenshot stays |
 
 ### Penalties and adjustments
 
@@ -722,11 +746,19 @@ dated before the opening balance; names stored before this change are not rewrit
 | GET `maintenance/penalties/` | yes | yes | **no** |
 | POST `maintenance/penalties/calculate/` | yes | yes | **no** |
 
-1. [ ] Penalty calculated after the resident paid offline but not yet entered
-2. [ ] Late fee run twice the same day
-3. [ ] Adjustment larger than the due
-4. [ ] Waiver by the same person who benefits
-5. [ ] Grace days changed retroactively
+1. [x] Penalty calculated after the resident paid offline but not yet entered
+2. [x] Late fee run twice the same day
+3. [x] Adjustment larger than the due
+4. [x] Waiver by the same person who benefits
+5. [x] Grace days changed retroactively
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Holds.** Entering the earlier cash removes the fee; reversing it brings it back |
+| 2 | **Holds.** 10 runs at once add one fee |
+| 3 | **Holds.** 409 for more than the due or the late fees; 10 full discounts at once give one. A charge of 9999999999.99 is accepted |
+| 4 | **As planned:** an admin can waive their own flat's bill, alone; the audit log records it |
+| 5 | **Holds.** Bills keep their grace days |
 
 ### Dues and summaries
 
@@ -738,11 +770,45 @@ dated before the opening balance; names stored before this change are not rewrit
 | GET `maintenance/my-dues/` | yes | yes | **no** |
 | GET `maintenance/pending-summary/` | yes | yes | **no** |
 
-1. [ ] Ex-tenant still sees old dues
-2. [ ] Owner and tenant both pay the same bill
-3. [ ] Totals differ from the dashboard around midnight
-4. [ ] Family member without bill rights calls the URL directly
-5. [ ] Very long history slows the screen
+1. [x] Ex-tenant still sees old dues
+2. [x] Owner and tenant both pay the same bill
+3. [x] Totals differ from the dashboard around midnight
+4. [x] Family member without bill rights calls the URL directly
+5. [x] Very long history slows the screen
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Holds.** 403 everywhere |
+| 2 | **Holds.** The second payment gets 409 |
+| 3 | **Holds.** Summaries equal the bills and payments |
+| 4 | **Holds.** 403 or 404 |
+| 5 | **Holds.** 5000 unpaid bills: `my-dues/` takes 0.16s but returns 1.9 MB, unpaged |
+
+**Server error:** PATCH `bills/{id}/` with a `due_date` near 9999-12-31 on a bill with a late fee
+gives 500. A one-off bill accepts a due date of 1900 and a month of 0001-01.
+
+**Names:** charge categories and plans accept look-alikes (invisible characters, full-width).
+
+M07 totals: about 700 live requests. Owners of other flats, guards, staff, another society's admin
+and no token are refused on all 30 APIs, apart from the two resident lists for a resident and the
+admin's own society's lists. Module tests pass.
+
+**Fixed 2026-12-30 (ADR 111), retested live:**
+
+- Due dates run from 2000 to one year ahead, bill months from 2000, and a payment is dated at
+  most 31 days before its bill's month or issue date. The 500 is gone.
+- `POST bills/` needs an `Idempotency-Key`. A second identical payment needs `confirm=true`.
+- A reversal tells the payers, follows the M06 date rule, and spends its key.
+- `POST bills/cancel-month/` cancels a plan's bills for a month, keeping those with money.
+- Category and plan names are cleaned like flat numbers.
+- Generation leaves cancelled bills cancelled, counts them (`cancelledEarlier`), and re-creates
+  them only with `rebill_cancelled=true`.
+
+Full suite: 621 tests pass. Live retest: no 500.
+
+**Left as is:** two plans may bill one flat; an admin may waive their own flat's bill; a
+deactivated plan stops silently; a payment back-dated within the allowed month still removes the
+late fee.
 
 ## M08
 
