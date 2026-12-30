@@ -70,7 +70,7 @@ def _current(societies: dict):
     return Occupancy.objects.filter(society_id__in=societies, end_date__isnull=True, resident__is_active=True)
 
 
-def _flats(societies: dict) -> dict:
+def flat_counts(societies: dict) -> dict:
     """A flat is rented with a current tenant, else owner occupied with an owner living in it, else vacant."""
     active = Flat.objects.filter(society_id__in=societies, is_active=True)
     total = _counts(active)
@@ -90,7 +90,7 @@ def _flats(societies: dict) -> dict:
 
 
 def operational(societies: dict) -> dict:
-    flats = _flats(societies)
+    flats = flat_counts(societies)
     residents = _by_society(_current(societies), count=Count("resident_id", distinct=True))
     open_complaints = _counts(Complaint.objects.filter(society_id__in=societies, status__in=OPEN_COMPLAINTS))
     open_work = _counts(WorkOrder.objects.filter(society_id__in=societies).exclude(status__in=CLOSED_WORK))
@@ -216,7 +216,7 @@ def currency_totals(money: dict) -> list:
 
 def statistics(societies: dict) -> dict:
     recent = _since(societies, RECENT_DAYS)
-    flats = _flats(societies)
+    flats = flat_counts(societies)
     complaints = _split(
         Complaint.objects.filter(society_id__in=societies), "status", Complaint.Status.values
     )

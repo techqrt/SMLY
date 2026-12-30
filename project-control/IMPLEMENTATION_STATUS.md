@@ -1,8 +1,19 @@
 # Implementation Status
 
-**Active module:** M19 · part A built · **Next:** M19 part B (reports and exports) when asked; M08 test-mode run still open
+**Active module:** M19 · built · **Next:** M20 plan when asked; M08 test-mode run still open
 
 ## Log
+### 2026-12-30 — M19 part B Reports and exports committed on `Rayyan`
+- `reports/{financial,maintenance,expenses,income,occupancy,visitors,complaints,
+  service-providers,security,staff-attendance,amenities}/`, `super-admin/reports/`, and
+  `reports/export/{pdf,excel,csv}/?report=&society_id=&from_date=&to_date=`. No new tables.
+- Default period is this month; at most one year; exports at most 10,000 rows, audited.
+  Names and flats only. Text that could run as a formula gets a leading quote.
+- PDFs, including bills and receipts, use Noto Sans Devanagari (`common/fonts/`, OFL) with
+  `uharfbuzz==0.57.0`. **Install requirements again before running.** Headings are English.
+- Results: 500 tests and schema validation pass; Hindi checked by eye in a report PDF.
+  10,000 rows of 8 columns: PDF 1-3 s, Excel 0.4 s. No migration.
+- Not tried: a live-server run, opening the files in Excel itself.
 ### 2026-12-30 — M19 part A Dashboards committed on `Rayyan`
 - `smly_apps/reports`, no tables. `reports/dashboard/` (a part per hat in each society:
   `management`, `home`, `gate`, `work`); `societies/{id}/dashboard/` and `statistics/`;

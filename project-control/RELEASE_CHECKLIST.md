@@ -187,3 +187,9 @@ repeated stock request is recorded twice.
 - [x] Another society gives 404; resident and guard refused society and RWP dashboards.
 - [x] RWP money totals kept per currency; society money matches the finance dashboard.
 - [ ] Live-server run; response time with many societies.
+
+## M19 part B record (2026-12-30)
+- [x] 500 tests and schema validation pass; Hindi, Hinglish and the rupee sign checked in a PDF.
+- [x] No phone numbers or emails in any report export; formula injection neutralised.
+- [x] Another society 404; resident and guard refused; row and period limits; exports audited.
+- [ ] Deploy installs `uharfbuzz`; live-server run; open the CSV and xlsx in Excel.

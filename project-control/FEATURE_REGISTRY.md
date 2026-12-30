@@ -22,7 +22,7 @@ Status: Not started · Planned · In progress · Verified
 | M16 | P1 | `documents/` | Categories, upload, authorized download (`docs/M16_PLAN.md`) | M05 | Built 2026-12-30 (454 tests total) |
 | M17 | P2 | `amenities/`, `parking/` | Booking, slots, allocations, resident vehicles (`docs/M17_PLAN.md`) | M08 | Built 2026-12-30 (469 tests total) |
 | M18 | P2 | `assets/` | Assets, maintenance history, inventory (`docs/M18_PLAN.md`) | M05 | Built 2026-12-30 (479 tests total) |
-| M19 | P2 | `reports/` | Dashboards, analytics, PDF/Excel/CSV (`docs/M19_PLAN.md`) | all above | Part A (dashboards) built 2026-12-30 (489 tests total); part B planned |
+| M19 | P2 | `reports/` | Dashboards, analytics, PDF/Excel/CSV (`docs/M19_PLAN.md`) | all above | Built 2026-12-30 (500 tests total) |
 | M20 | P2 | `system/` | Audit-log APIs, settings, backup status, backup/restore drill | M00 | Not started |
 
 WebSockets (`ws/notifications|visitors|visitor-approvals|guard-activity|dashboard|complaints/`)

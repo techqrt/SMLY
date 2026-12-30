@@ -1,6 +1,6 @@
 # M19 Reports and Analytics: Plan (2026-12-30)
 
-Status: part A approved and built 2026-12-30; part B waits for approval.
+Status: parts A and B approved and built 2026-12-30.
 
 ## 1. Requirement
 Dashboards for RWP, society admins and residents; reports on money, occupancy, visitors,

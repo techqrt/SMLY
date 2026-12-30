@@ -196,3 +196,30 @@ class MySociety(serializers.Serializer):
 
 class MyDashboard(serializers.Serializer):
     societies = MySociety(many=True)
+
+
+class ReportColumn(serializers.Serializer):
+    key = serializers.CharField()
+    heading = serializers.CharField()
+
+
+class ReportFigure(serializers.Serializer):
+    key = serializers.CharField()
+    label = serializers.CharField()
+    value = serializers.JSONField(help_text="Text, or a whole number for counts")
+
+
+class ReportPage(serializers.Serializer):
+    title = serializers.CharField()
+    societyId = serializers.IntegerField(required=False)
+    currency = serializers.CharField(required=False)
+    fromDate = serializers.DateField(allow_null=True)
+    toDate = serializers.DateField(allow_null=True)
+    columns = ReportColumn(many=True)
+    summary = ReportFigure(many=True)
+    data = serializers.ListField(child=serializers.DictField(), help_text="One object per row, keyed by column")
+    presentPage = serializers.IntegerField()
+    totalPage = serializers.IntegerField()
+    totalCount = serializers.IntegerField()
+    nextPageUrl = serializers.URLField(required=False)
+    previousPageUrl = serializers.URLField(required=False)
