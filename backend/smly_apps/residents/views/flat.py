@@ -11,7 +11,12 @@ from smly_apps.common.tenancy import TenantScope
 from smly_apps.residents.access import allows, current_occupancies
 from smly_apps.residents.dataclasses.request import SummaryRequest
 from smly_apps.residents.models import Occupancy
-from smly_apps.residents.views.common import BASIC_COLUMNS, OCCUPANCY_COLUMNS, occupancy_rows
+from smly_apps.residents.views.common import (
+    BASIC_COLUMNS,
+    OCCUPANCY_COLUMNS,
+    occupancy_rows,
+    phone_and_email,
+)
 from smly_apps.residents.views.resident import find_flat
 from smly_apps.units.models import Flat
 
@@ -35,9 +40,10 @@ class FlatOccupancyView:
         queryset = apply_list_params(
             Occupancy.objects.filter(flat=flat).order_by("-start_date", "-pk"),
             params,
-            search_fields=("resident__user__name",),
+            search_fields=("entered_name",),
             date_field="start_date",
         )
+        queryset = queryset.annotate(**phone_and_email("entered_contact"))
         rows, meta = paginate(queryset.values(*OCCUPANCY_COLUMNS), params)
         data = map_rows(rows, OCCUPANCY_COLUMNS, params.values)
         return success_response(self.data_get, {"data": data, **meta})

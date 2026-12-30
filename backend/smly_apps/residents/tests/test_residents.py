@@ -182,10 +182,13 @@ class TypedDetailTests(ResidentTestCase):
         self.assertIn("Relative", [row["name"] for row in flat])
         self.assertNotIn("Real Name", [row["name"] for row in flat])
 
-    def test_staff_see_the_account(self):
+    def test_staff_see_what_this_society_typed(self):
         self.family(self.resident, "9200000009", self.me)
         row = self.data(self.call(self.admin, "get", f"{USERS}residents/{self.resident}/family-members/"))[0]
-        self.assertEqual((row["name"], row["email"]), ("Real Name", "real@example.com"))
+        self.assertEqual((row["name"], row["phone"], row["email"]), ("Relative", "+919200000009", None))
+        person = self.user_of("9200000009").pk
+        for user, name in ((self.admin, "Relative"), (self.rwp, "Real Name")):
+            self.assertEqual(self.data(self.call(user, "get", f"{USERS}{person}/"))["name"], name)
 
     def test_typed_details_follow_to_another_flat(self):
         url = f"{USERS}residents/{self.resident}/assign-flat/"

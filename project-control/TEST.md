@@ -446,11 +446,20 @@ society held on every unit API; 600 tests pass. Fixes are recorded in ADR 108.
 | PATCH `users/{user_id}/` | yes | yes | yes |
 | DELETE `users/{user_id}/` | yes | yes | yes |
 
-1. [ ] Admin adds a number that already belongs to someone in another society
-2. [ ] Deactivating a user who is also a provider or guard
-3. [ ] Typo in phone cannot be corrected later
-4. [ ] Listing used to harvest phone numbers
-5. [ ] Deactivated user still holds an open session
+1. [x] Admin adds a number that already belongs to someone in another society
+2. [x] Deactivating a user who is also a provider or guard
+3. [x] Typo in phone cannot be corrected later
+4. [x] Listing used to harvest phone numbers
+5. [x] Deactivated user still holds an open session
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Gap.** The admin gets the other person's real name, and their email, by adding the number. Renaming is refused (403). The person is not told |
+| 2 | **Gap.** Tokens stop at once, but the guard stays on the staff and guard lists, the provider stays active, and RWP can deactivate a society's only admin without `confirm` |
+| 3 | **Holds with a catch.** A sign-in phone cannot be changed; remove and add again works. Until then the stranger sees the flat and nobody is told. A deactivated number cannot be used again |
+| 4 | **Holds.** A society admin sees only their own society's accounts, others get 404 or 403. 150 fast list calls were not slowed |
+| 5 | **Holds.** Access, refresh and OTP tokens get 401 at once, also after reactivation |
+
 
 ### Residents and flats
 
@@ -467,11 +476,20 @@ society held on every unit API; 600 tests pass. Fixes are recorded in ADR 108.
 | POST `users/residents/{resident_id}/leave-flat/` | yes | yes | yes |
 | POST `users/residents/{resident_id}/transfer-flat/` | yes | **no** | yes |
 
-1. [ ] Tenant added before the owner left, both see bills
-2. [ ] Transfer or leave dated wrongly changes which bills are visible
-3. [ ] Move-out with dues unpaid
-4. [ ] Family member keeps access after the sponsor leaves
-5. [ ] Double tap assigns the same flat twice
+1. [x] Tenant added before the owner left, both see bills
+2. [x] Transfer or leave dated wrongly changes which bills are visible
+3. [x] Move-out with dues unpaid
+4. [x] Family member keeps access after the sponsor leaves
+5. [x] Double tap assigns the same flat twice
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Gap.** Both see bills, as planned. The owner cannot then be marked as living elsewhere, so still sees the tenant's visitors and complaints |
+| 2 | **Gap.** Future dates and dates before move-in are refused. A start date of 1900 is accepted, shows the earlier tenant's bills and cannot be corrected |
+| 3 | **Gap.** Leaving with 5000 unpaid gets 200 with no warning; the former resident can no longer see the bill |
+| 4 | **Holds.** Family access ends with the sponsor's, and their pending family invitation gets 409 |
+| 5 | **Holds.** 10 at once: one success, nine 409. One new number added by two societies at once: one 201, one 409 |
+
 
 ### Family and invitations
 
@@ -486,11 +504,20 @@ society held on every unit API; 600 tests pass. Fixes are recorded in ADR 108.
 | POST `users/invitations/{invitation_id}/revoke/` | yes | yes | **no** |
 | GET `users/my-invitations/` | yes | **no** | **no** |
 
-1. [ ] Invitation forwarded to someone else
-2. [ ] Accepting an expired or revoked invitation
-3. [ ] Resend pressed repeatedly to spam a number
-4. [ ] Child given bill payment or visitor approval by mistake
-5. [ ] Invite to a number that changed owner
+1. [x] Invitation forwarded to someone else
+2. [x] Accepting an expired or revoked invitation
+3. [x] Resend pressed repeatedly to spam a number
+4. [x] Child given bill payment or visitor approval by mistake
+5. [x] Invite to a number that changed owner
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Holds.** The message has no link or code; another account sees nothing and gets 404 |
+| 2 | **Holds.** 404. Eight accepts at once: one succeeds |
+| 3 | **Gap.** 5 messages per number holds, but a resident who invites, revokes and changes number sent 60 of 60. An SMS provider fault gives 500 and leaves the invitation saved |
+| 4 | **Holds.** Both flags start off, only the sponsor or admin changes them, and it takes effect at once |
+| 5 | **Holds within limits.** Whoever holds the number gets the old account and its flats; this is how phone sign-in works. RWP can deactivate it |
+
 
 ### Flat history and occupancy
 
@@ -500,11 +527,20 @@ society held on every unit API; 600 tests pass. Fixes are recorded in ADR 108.
 | GET `units/flats/{flat_id}/residents/` | yes | yes | **no** |
 | GET `units/occupancy-summary/` | yes | yes | **no** |
 
-1. [ ] New tenant sees previous tenant's details
-2. [ ] Owner living elsewhere counted wrongly as vacant
-3. [ ] Back-dated moves rewrite history
-4. [ ] Resident queries another flat's id
-5. [ ] Summary disagrees with the dashboard after a same-day move
+1. [x] New tenant sees previous tenant's details
+2. [x] Owner living elsewhere counted wrongly as vacant
+3. [x] Back-dated moves rewrite history
+4. [x] Resident queries another flat's id
+5. [x] Summary disagrees with the dashboard after a same-day move
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Gap.** A tenant moving in the same day sees the previous tenant's complaint and guest pass (name and phone); any day that month, the month's bill and payments |
+| 2 | **As planned:** an owner living elsewhere with no tenant counts as vacant |
+| 3 | **Gap.** Overlapping back-dated tenants are accepted |
+| 4 | **Holds.** 404 or 403; flatmates see names only |
+| 5 | **Holds.** Summary, dashboard and statistics agreed |
+
 
 ### Staff
 
@@ -518,11 +554,41 @@ society held on every unit API; 600 tests pass. Fixes are recorded in ADR 108.
 | PATCH `users/staff/{staff_id}/` | yes | **no** | yes |
 | DELETE `users/staff/{staff_id}/` | yes | **no** | **no** |
 
-1. [ ] Guard re-hired with the same phone
-2. [ ] Staff removed mid-shift
-3. [ ] Removed staff's work orders and complaints left unassigned
-4. [ ] Shared phone between two staff
-5. [ ] Salary or personal notes typed into free-text fields
+1. [x] Guard re-hired with the same phone
+2. [x] Staff removed mid-shift
+3. [x] Removed staff's work orders and complaints left unassigned
+4. [x] Shared phone between two staff
+5. [x] Salary or personal notes typed into free-text fields
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Holds.** New record, same account, access back; the old record is kept |
+| 2 | **Gap.** Access and future shifts end, but the current shift stays checked in and nobody can close it |
+| 3 | **Holds.** Complaints go back to pending and work orders to approved. Nobody is notified |
+| 4 | **Holds.** 409 for the same phone in one society, also 8 at once. Staff without a phone can repeat |
+| 5 | **Holds.** There is no salary or notes field and unknown fields are ignored; the name takes any text up to 150 characters |
+
+M05 totals: about 900 live requests; the only 500s are the two from the simulated SMS fault. Module
+tests pass.
+
+**Fixed 2026-12-30 (ADR 109), retested live:**
+
+- A resident causes at most 10 messages a day (invitations and family added directly), then 429.
+  Invitations are sent after the reply, so an SMS fault no longer gives 500.
+- The admin can PATCH a resident with `flat_id` and `lives_here` or `start_date`. An owner living
+  elsewhere loses family access to that flat.
+- Society staff see the name and contact their own society typed, never another's or the email.
+- Deactivating staff, a provider or an only admin needs `confirm=true`, then ends those records.
+- A person added today no longer sees records made earlier that day.
+- Leaving, transfer or removal with unpaid bills needs `confirm=true`.
+- Removing staff closes their open shift and tells the admin what was released.
+- A number added directly gets a short notice.
+
+Full suite: 610 tests pass. Live retest: no 500.
+
+**Left as is:** overlapping back-dated tenants are accepted; a wrong start date is corrected by the
+admin, not refused. A tenant sees the whole move-in month's bill. A recycled number gets the old
+account. An owner elsewhere with no tenant counts as vacant.
 
 ## M06
 

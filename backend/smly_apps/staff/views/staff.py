@@ -4,6 +4,7 @@ from rest_framework import status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
+from smly_apps.accounts.notices import tell_added
 from smly_apps.accounts.provisioning import find_or_create_user
 from smly_apps.common.mapper import map_rows
 from smly_apps.common.pagination import GetAll, apply_list_params, paginate
@@ -16,6 +17,7 @@ from smly_apps.staff.employment import hire, leave, sync_staff_role
 from smly_apps.staff.models import Staff
 from smly_apps.units.views.common import lock_society
 
+ROLE_NAMES = {Staff.Type.GUARD: "a guard"}
 STAFF_COLUMNS = {
     "id": "staffId",
     "user_id": "userId",
@@ -63,6 +65,8 @@ class StaffView:
                 user=user, name=params.name, phone=params.phone, staff_type=params.staff_type,
                 joined_on=past_date(society, params.joined_on, "joined_on"),
             )
+        if params.phone:
+            tell_added(params.phone, society, ROLE_NAMES.get(params.staff_type, "a member of staff"))
         return success_response(self.data_create, self._data(staff), status.HTTP_201_CREATED)
 
     def update_extract(self, changes: dict, scope: TenantScope, actor, staff_id: int) -> Response:
@@ -73,10 +77,13 @@ class StaffView:
                 staff, changes, actor, "staff_updated",
                 organization_id=staff.organization_id, society_id=staff.society_id,
             )
-            if staff.user_id is None and staff.phone and staff.left_on is None:
+            added = staff.user_id is None and bool(staff.phone) and staff.left_on is None
+            if added:
                 staff.user = find_or_create_user(staff.phone, staff.name)
                 staff.save(update_fields=["user", "updated_at"])
                 sync_staff_role(staff)
+        if added:
+            tell_added(staff.phone, staff.society, ROLE_NAMES.get(staff.staff_type, "a member of staff"))
         return success_response(self.data_update, self._data(staff))
 
     def delete_extract(self, scope: TenantScope, actor, staff_id: int) -> Response:

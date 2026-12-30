@@ -109,3 +109,14 @@ class ProviderView:
         data = map_rows(list(ServiceProvider.objects.filter(pk=provider_id).values(*COLUMNS)), COLUMNS)
         self._add_ratings(data)
         return data[0]
+
+
+def end_provider(row: ServiceProvider, actor) -> None:
+    """Deactivates a provider. Call inside a transaction that holds the society lock."""
+    apply_changes(
+        row, {"is_active": False}, actor, "provider_updated",
+        organization_id=row.organization_id, society_id=row.society_id,
+    )
+    release_orders(actor, assigned_provider=row)
+    release(actor, assigned_provider=row)
+    sync_provider_role(row)

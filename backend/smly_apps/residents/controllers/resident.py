@@ -1,4 +1,4 @@
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -7,6 +7,7 @@ from smly_apps.access.permission_registry import Perm
 from smly_apps.common.pagination import get_all_serializer
 from smly_apps.common.permissions import by_method, has_permission
 from smly_apps.common.serializer_validations import SerializerValidations
+from smly_apps.organizations.serializers.request.society import ConfirmSerializer
 from smly_apps.common.swagger import SwaggerPage, envelope, page_of
 from smly_apps.residents.serializers.request.resident import (
     AssignFlatSerializer,
@@ -21,7 +22,7 @@ from smly_apps.residents.views.resident import ResidentView
 TAGS = ["residents"]
 CanView = has_permission(Perm.resident_view)
 CanManage = has_permission(Perm.resident_manage)
-SORT_FIELDS = {"name": "user__name", "createdAt": "created_at"}
+SORT_FIELDS = {"name": "shown_name", "createdAt": "created_at"}
 FILTER_FIELDS = {"societyId": "society_id__exact", "isActive": "is_active__exact"}
 ListSerializer = get_all_serializer("ResidentListSerializer", SORT_FIELDS, FILTER_FIELDS)
 ResidentResponse = envelope("Resident", ResidentData())
@@ -40,6 +41,11 @@ def _create(request: Request) -> Response:
 @SerializerValidations(serializer=UpdateResidentSerializer).validate
 def _update(request: Request, resident_id: int) -> Response:
     return ResidentView().update_extract(request.params.changes, request.scope, request.user, resident_id)
+
+
+@SerializerValidations(serializer=ConfirmSerializer).validate
+def _delete(request: Request, resident_id: int) -> Response:
+    return ResidentView().delete_extract(request.params.confirm, request.scope, request.user, resident_id)
 
 
 @SerializerValidations(serializer=AssignFlatSerializer).validate
@@ -76,14 +82,17 @@ class ResidentController:
 
     @extend_schema(methods=["GET"], responses=ResidentResponse, tags=TAGS)
     @extend_schema(methods=["PATCH"], request=UpdateResidentSerializer, responses=ResidentResponse, tags=TAGS)
-    @extend_schema(methods=["DELETE"], responses=envelope("ResidentMessage"), tags=TAGS)
+    @extend_schema(
+        methods=["DELETE"], parameters=[OpenApiParameter("confirm", bool)],
+        responses=envelope("ResidentMessage"), tags=TAGS,
+    )
     @api_view(["GET", "PATCH", "DELETE"])
     @permission_classes([by_method(GET=CanView, PATCH=CanManage, DELETE=CanManage)])
     def detail(request: Request, resident_id: int) -> Response:
         if request.method == "PATCH":
             return _update(request, resident_id=resident_id)
         if request.method == "DELETE":
-            return ResidentView().delete_extract(request.scope, request.user, resident_id)
+            return _delete(request, resident_id=resident_id)
         return ResidentView().get_extract(request.scope, resident_id)
 
     @extend_schema(request=AssignFlatSerializer, responses=ResidentResponse, tags=TAGS)

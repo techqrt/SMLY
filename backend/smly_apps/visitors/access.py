@@ -51,10 +51,13 @@ def staff_societies(scope: TenantScope) -> frozenset:
 
 
 def resident_visits(occupancies: QuerySet) -> Q:
-    """Each flat from the day the person moved in."""
+    """Each flat from the day the person moved in; added that same day, from when they were added."""
     query = Q(pk__in=[])
     for row in occupancies.select_related("society__organization"):
-        since = dt.datetime.combine(row.start_date, dt.time.min, zone_of(row.society))
+        zone = zone_of(row.society)
+        since = dt.datetime.combine(row.start_date, dt.time.min, zone)
+        if row.created_at.astimezone(zone).date() == row.start_date:
+            since = row.created_at  # earlier that day the flat may still have been someone else's
         query |= Q(flat_id=row.flat_id, created_at__gte=since)
     return query
 

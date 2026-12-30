@@ -258,3 +258,12 @@ archive, with access limited and audited.
   characters; Hindi joiners stay. Look-alikes across alphabets and spacing stay distinct.
 - A flat with a parking allocation cannot be deactivated; with unpaid bills it needs `confirm=true`.
 - The daily job tells holders of `maintenance.manage` which flats had no area, once a month.
+
+## ADR 109 — Resident, account and staff safeguards (2026-12-30, user approved)
+- A resident may cause 10 messages a day (counted from the audit log), sent after the reply.
+- Society staff see names and contacts as their society typed them; RWP sees the account.
+- Deactivating staff, a provider or a society's only admin needs `confirm=true` and ends those
+  records; so does leaving a flat with unpaid bills (warn, not block).
+- A person added the same day they move in sees only records made after they were added.
+- The admin corrects `lives_here` and `start_date` per flat; no one else.
+- Removal closes an open shift and notifies holders of the complaint or work permissions.

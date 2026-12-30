@@ -1,6 +1,7 @@
 import uuid
 
 from django.db import transaction
+from django.db.models import OuterRef, Subquery
 from django.http import FileResponse, Http404
 from django.utils import timezone
 from rest_framework import status
@@ -245,8 +246,9 @@ class MeetingView:
         # Residents are not shown who else was asked.
         data["invitees"] = [
             {"residentId": pk, "name": name}
-            for pk, name in meeting.invitees.order_by("resident__user__name", "pk")
-            .values_list("resident_id", "resident__user__name")
+            for pk, name in meeting.invitees.annotate(name=Subquery(
+                Occupancy.objects.filter(resident=OuterRef("resident")).order_by("-pk").values("entered_name")[:1]
+            )).order_by("name", "pk").values_list("resident_id", "name")
         ] if runs else []
         return data
 

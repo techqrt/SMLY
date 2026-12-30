@@ -1,10 +1,19 @@
 # Implementation Status
 
-**Active module:** `TEST.md` break tests, M04 done · **Next:** M05 break tests; open items in `STILL_OPEN.md`; M08 test-mode run still open
+**Active module:** `TEST.md` break tests, M05 tested and fixed (ADR 109), committed on `Rayyan` · **Next:** M06 when asked; open items in `STILL_OPEN.md`; M08 test-mode run still open
 
 ## Log
 ### 2026-12-30 — Open items listed
 - `STILL_OPEN.md` added, with the per-society integration requirement. No code changed.
+
+### 2026-12-30 — M05 fixes (ADR 109)
+- Fixed the eight approved gaps; 610 tests pass; live retest, no 500. Committed on `Rayyan`.
+- App screens need: `confirm=true` on leave, transfer, remove and account deactivation; PATCH
+  resident takes `flat_id` with `lives_here` or `start_date`.
+
+### 2026-12-30 — M05 break tests
+- Tested users, residents, family, invitations, flat history and staff live. No code changed.
+- Gaps are listed in `TEST.md` M05.
 
 ### 2026-12-30 — M04 fixes
 - ADR 108: safer unit import, normalised names and flat numbers, guarded flat deactivation,

@@ -8,12 +8,14 @@ UNFINISHED = (
 )
 
 
-def release(actor, **assignee) -> None:
+def release(actor, **assignee) -> int:
     held = WorkOrder.objects.filter(status__in=UNFINISHED, **assignee)
-    for row in held.select_for_update(of=("self",), no_key=True).select_related("society"):
+    rows = list(held.select_for_update(of=("self",), no_key=True).select_related("society"))
+    for row in rows:
         if row.status in (Status.ASSIGNED, Status.IN_PROGRESS):
             row.status = Status.APPROVED
         row.assigned_staff = row.assigned_provider = None
         row.started_at = None
         row.save()
         record(row, "unassigned", actor)
+    return len(rows)

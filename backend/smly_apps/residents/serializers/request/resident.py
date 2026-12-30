@@ -48,13 +48,24 @@ class CreateResidentSerializer(AssignFlatSerializer, IdentifierSerializer, Emerg
 
 
 class UpdateResidentSerializer(ChangesSerializer, EmergencyFields):
-    pass
+    flat_id = _id(required=False)
+    lives_here = serializers.BooleanField(required=False)
+    start_date = serializers.DateField(required=False)
+
+    def validate(self, attrs: dict) -> dict:
+        stay = {"lives_here", "start_date"} & set(attrs)
+        if stay and "flat_id" not in attrs:
+            raise serializers.ValidationError({"flat_id": "Say which flat"})
+        if not set(attrs) - {"flat_id"}:
+            raise serializers.ValidationError("Nothing to update")
+        return attrs
 
 
 class TransferFlatSerializer(serializers.Serializer):
     from_flat_id = _id()
     flat_id = _id()
     date = serializers.DateField(required=False, default=None)
+    confirm = serializers.BooleanField(required=False, default=False)
 
     def validate(self, attrs: dict) -> dict:
         if attrs["from_flat_id"] == attrs["flat_id"]:
@@ -68,6 +79,7 @@ class TransferFlatSerializer(serializers.Serializer):
 class LeaveFlatSerializer(serializers.Serializer):
     flat_id = _id()
     date = serializers.DateField(required=False, default=None)
+    confirm = serializers.BooleanField(required=False, default=False)
 
     def create(self, validated_data: dict) -> LeaveFlatRequest:
         return LeaveFlatRequest(**validated_data)

@@ -5,9 +5,10 @@ from smly_apps.complaints.models import Complaint, ComplaintEvent
 Status = Complaint.Status
 
 
-def release(actor, **assignee) -> None:
+def release(actor, **assignee) -> int:
     held = Complaint.objects.filter(status__in=(Status.ASSIGNED, Status.IN_PROGRESS), **assignee)
-    for row in held.select_for_update(no_key=True).select_related("society"):
+    rows = list(held.select_for_update(no_key=True).select_related("society"))
+    for row in rows:
         row.status = Status.PENDING
         row.assigned_staff = row.assigned_provider = row.assigned_user = None
         row.save()
@@ -16,3 +17,4 @@ def release(actor, **assignee) -> None:
             action="complaint_unassigned", entity=row, actor=actor, new_values={"status": row.status},
             organization_id=row.organization_id, society_id=row.society_id,
         )
+    return len(rows)
