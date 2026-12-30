@@ -1,8 +1,20 @@
 # Implementation Status
 
-**Active module:** M14 · parts A and B built · **Next:** the M15 plan; M08 test-mode run still open
+**Active module:** M15 · part A built · **Next:** M15 part B (polls) after approval; M08 test-mode run still open
 
 ## Log
+### 2026-12-30 — M15 part A Announcements, notices and events committed on `Rayyan`
+- `smly_apps/community` under `api/v1/community/`: `announcements/`, `notices/`, `events/` with
+  files and short-lived links; `events/{id}/reply/` (one per flat) and `replies/` for admins.
+  `access.0020` seeds `community.view` / `community.manage` (society admin). `community.0001`.
+- A flat's owner and tenant see the same posts, wherever the owner lives. Replies come from
+  whoever lives in the flat.
+- Results: 444 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not tried: a live-server run, real push.
+### 2026-12-29 — M15 plan
+- Wrote `docs/M15_PLAN.md` (part A announcements, notices, events; part B polls). PMS has no such
+  feature. Questions answered (one vote per flat, secret with live results, event replies;
+  owner and tenant both see everything). No code. Next: approval to build part A.
 ### 2026-12-29 — M14 part B Broadcasts, templates, SMS and WhatsApp committed on `Rayyan`
 - `broadcast/` (society, wing or flats), `emergency/` (admins and guards), `templates/`,
   `platform-accounts/` (RWP), SMS and WhatsApp in `accounts/`. `access.0019` seeds

@@ -143,6 +143,11 @@ archive, with access limited and audited.
 | 085 | Built in M14 | Broadcasts and emergencies fail loudly if they cannot be stored, unlike other notifications | Their whole point is to reach people |
 | 086 | Built in M14 | OTP send failures are logged by type and not reported to the caller | An error would reveal which accounts exist |
 
+| ID | Status | Decision | Why |
+|---|---|---|---|
+| 087 | Accepted | Polls: one vote per flat, admin picks owners or residents; secret, results live. Events take one reply per flat. Owner and tenant both see every post and poll; no owners-only posts | User, 2026-12-29 |
+| 088 | Built in M15 | One `community_posts` table for announcements, notices and events; the kind comes from the path. Reading uses any current occupancy, not `viewer_occupancies`; replying needs living in the flat | A landlord elsewhere must see posts (user, 2026-12-29) |
+
 ## Open questions (with the module that needs the answer)
 1. Answered 2026-12-29: see 039.
 2. M01/M14: SMS, WhatsApp and email providers?

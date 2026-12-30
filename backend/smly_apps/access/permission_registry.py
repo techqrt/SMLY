@@ -37,6 +37,8 @@ class Perm:
     notification_manage = "notification.manage"
     notification_broadcast = "notification.broadcast"
     notification_emergency = "notification.emergency"
+    community_view = "community.view"
+    community_manage = "community.manage"
     user_view = "user.view"
     user_edit = "user.edit"
     user_manage = "user.manage"
@@ -89,6 +91,8 @@ PERMISSIONS = {
     Perm.notification_manage: ("Set up the society's senders", "notifications", SOCIETY),
     Perm.notification_broadcast: ("Send messages to residents", "notifications", SOCIETY),
     Perm.notification_emergency: ("Send emergency alerts", "notifications", SOCIETY),
+    Perm.community_view: ("View announcements, notices and events", "community", SOCIETY),
+    Perm.community_manage: ("Publish announcements, notices and events", "community", SOCIETY),
     Perm.user_view: ("View accounts of the society's people", "users", SOCIETY),
     Perm.user_edit: ("Correct names on accounts", "users", SOCIETY),
     Perm.user_manage: ("Create and deactivate accounts", "users", ORGANIZATION),

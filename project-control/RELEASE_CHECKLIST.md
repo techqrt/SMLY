@@ -131,6 +131,13 @@ with sender shown to admins only, preferences and opt-in, SMS only with an appro
 placeholders restricted, OTP account choice, OTP absent from storage and logs, schema, 434
 tests. Open: no SMS or WhatsApp provider; no limit on how often a guard can raise an emergency.
 
+## M15 part A record (2026-12-30)
+Passed: owner and tenant see the same, wing audience, guard and resident cannot publish, other
+society and moved-out resident excluded, expiry and pinning, notice numbers, removal hides, a
+notification fault does not fail the post, one reply per flat, no reply after start or
+cancellation, society-time entry, file type, links re-checked, schema, 444 tests. Open: no
+live-server run; no real push; files not virus-scanned.
+
 ## Before production
 - [ ] SMS provider chosen, its sender class written, `SMS_SENDER` and `OTP_SENDER` set
 - [ ] `DEBUG` off; hosts and CORS restricted; secrets from environment

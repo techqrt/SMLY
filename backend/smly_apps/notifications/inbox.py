@@ -16,6 +16,9 @@ CATEGORIES = {
     "booking": Category.BOOKINGS,
     "broadcast": Category.SOCIETY,
     "emergency": Category.EMERGENCY,
+    "announcement": Category.SOCIETY,
+    "notice": Category.SOCIETY,
+    "event": Category.SOCIETY,
 }
 
 
