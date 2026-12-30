@@ -41,3 +41,7 @@ class AdminData(serializers.Serializer):
 class SettingsData(serializers.Serializer):
     timezone = serializers.CharField()
     currency = serializers.CharField()
+    work_approval_limit = serializers.CharField(allow_null=True)
+    due_reminders = serializers.BooleanField()
+    reminder_days_before = serializers.IntegerField()
+    reminder_repeat_days = serializers.IntegerField()

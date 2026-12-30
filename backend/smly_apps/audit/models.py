@@ -39,6 +39,9 @@ class AuditLog(models.Model):
         indexes = [
             models.Index(fields=["society", "created_at"], name="audit_society_time"),
             models.Index(fields=["entity_type", "entity_id"], name="audit_entity"),
+            models.Index(fields=["organization", "created_at"], name="audit_organization_time"),
+            models.Index(fields=["actor", "created_at"], name="audit_actor_time"),
+            models.Index(fields=["action", "created_at"], name="audit_action_time"),
         ]
 
     def save(self, *args, **kwargs) -> None:

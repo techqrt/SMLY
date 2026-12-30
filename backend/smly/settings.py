@@ -43,6 +43,16 @@ INSTALLED_APPS = [
     "smly_apps.security",
     "smly_apps.notifications",
     "smly_apps.visitors",
+    "smly_apps.service_providers",
+    "smly_apps.complaints",
+    "smly_apps.work_orders",
+    "smly_apps.community",
+    "smly_apps.documents",
+    "smly_apps.amenities",
+    "smly_apps.parking",
+    "smly_apps.assets",
+    "smly_apps.reports",
+    "smly_apps.system",
     "smly_apps.gate_operations",
     "smly_apps.archive",
 ]
@@ -122,6 +132,11 @@ STORAGES = {
     "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
 }
 
+BACKUP_DIR = Configurations.backup_dir
+BACKUP_KEYS = Configurations.backup_keys
+BACKUP_KEEP = max(Configurations.backup_keep, 1)
+PG_BIN_DIR = Configurations.pg_bin_dir
+
 CORS_ALLOWED_ORIGINS = Configurations.cors_allowed_origins
 
 REST_FRAMEWORK = {
@@ -153,6 +168,9 @@ SPECTACULAR_SETTINGS = {
         "IncidentKindEnum": ["suspicious", "accident", "security", "other"],
         "DeliveryKindEnum": ["food", "courier", "parcel"],
         "ArchiveKindEnum": ["visit", "delivery", "vehicle"],
+        "DeliveryChannelEnum": ["push", "email", "sms", "whatsapp"],
+        "SenderChannelEnum": ["email", "sms", "whatsapp"],
+        "PlatformChannelEnum": ["email", "sms"],
     },
 }
 
@@ -164,6 +182,9 @@ SIMPLE_JWT = {
 
 DEFAULT_COUNTRY_CODE = Configurations.default_country_code
 OTP_SENDER = Configurations.otp_sender
+# No SMS or WhatsApp provider is chosen yet; empty means those channels record "skipped".
+SMS_SENDER = Configurations.sms_sender
+WHATSAPP_SENDER = Configurations.whatsapp_sender
 OTP_LENGTH = Configurations.otp_length
 OTP_EXPIRY_SECONDS = Configurations.otp_expiry_seconds
 OTP_MAX_ATTEMPTS = Configurations.otp_max_attempts
@@ -199,7 +220,17 @@ CELERY_BEAT_SCHEDULE = {
         "task": "smly_apps.archive.tasks.archive_old_records",
         "schedule": crontab(hour=20, minute=30),  # UTC: 02:00 the next night in India
     },
+    "daily-backup": {  # UTC: 02:30 the next night in India, after the archive job
+        "task": "smly_apps.system.tasks.daily_backup", "schedule": crontab(hour=21, minute=0),
+    },
     "daily-billing": {"task": "smly_apps.maintenance.tasks.run_daily_billing", "schedule": crontab(hour=1, minute=0)},
+    "deliver-notifications": {"task": "smly_apps.notifications.tasks.sweep", "schedule": crontab(minute="*/5")},
+    "due-reminders": {  # UTC: 10:00 in India
+        "task": "smly_apps.maintenance.tasks.send_due_reminders", "schedule": crontab(hour=4, minute=30),
+    },
+    "asset-reminders": {  # UTC: 09:00 in India
+        "task": "smly_apps.assets.tasks.remind_due_maintenance", "schedule": crontab(hour=3, minute=30),
+    },
     "recheck-payments": {"task": "smly_apps.payments.tasks.recheck_open_payments", "schedule": crontab(minute="*/15")},
     "reconcile-settlements": {"task": "smly_apps.payments.tasks.reconcile_daily", "schedule": crontab(hour=2, minute=0)},
 }

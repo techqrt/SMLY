@@ -6,11 +6,14 @@ from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.db import transaction
 
-from smly_apps.notifications.tasks import send_push
+from smly_apps.notifications.inbox import store
+from smly_apps.notifications.tasks import deliver
 
 logger = logging.getLogger(__name__)
 
 VISITORS, APPROVALS, GUARD = "visitors", "approvals", "guard"
+# Common-area complaints go to every resident, so they need a group of their own.
+COMPLAINTS, COMMON_COMPLAINTS = "complaints", "complaints-common"
 
 
 def society_group(society_id: int, topic: str) -> str:
@@ -21,26 +24,48 @@ def flat_group(flat_id: int, topic: str) -> str:
     return f"flat.{flat_id}.{topic}"
 
 
-def publish(event: str, data: dict, groups: list, users: list = (), title: str = "", body: str = "") -> None:
-    """Call inside the transaction: nothing leaves unless it commits."""
-    message = {"type": "smly.event", "id": uuid.uuid4().hex, "event": event, "data": data}
-    users = sorted(set(users))
-    push = {name: str(value) for name, value in {"event": event, **data}.items()}
+def user_group(user_id: int) -> str:
+    return f"user.{user_id}.notifications"
 
-    def deliver() -> None:
+
+def publish(
+    event: str, data: dict, groups: list, users: list = (), title: str = "", body: str = "",
+    required: bool = False, dedupe: str | None = None, queue: bool = True,
+    broadcast=None, strict: bool = False,
+) -> None:
+    """Call inside the transaction: nothing leaves unless it commits.
+
+    `users` get an inbox entry and what they chose to be sent. With `queue=False` the sending
+    waits for the next sweep, so a bulk run does not call the broker once per person. With
+    `strict=True` a fault is raised: for messages whose whole point is to reach people.
+    """
+    message = {"type": "smly.event", "id": uuid.uuid4().hex, "event": event, "data": data}
+    deliveries, told = [], []
+    if users:
+        try:
+            # A savepoint: a fault here must not undo or fail what is being announced.
+            with transaction.atomic():
+                deliveries, told = store(event, data, list(users), title, body, required, dedupe, broadcast)
+        except Exception:
+            if strict:
+                raise
+            logger.exception("Could not store the notification for %s", event)
+
+    def send() -> None:
         layer = get_channel_layer()
-        for group in groups:
+        for group in [*groups, *(user_group(pk) for pk in told)]:
             try:
                 async_to_sync(layer.group_send)(group, {**message, "group": group})
             except Exception:
                 logger.exception("Could not publish %s to %s", event, group)
-        if users:
+        if deliveries and queue:
             try:
-                send_push.apply_async(args=(users, title, body, push), retry=False)
+                deliver.apply_async(args=(deliveries,), retry=False)
             except Exception:
-                logger.exception("Could not queue the push for %s", event)
+                # Still queued in the database; the sweep sends it.
+                logger.exception("Could not queue the delivery for %s", event)
 
-    transaction.on_commit(deliver)
+    transaction.on_commit(send)
 
 
 def publish_guard(event: str, society_id: int, data: dict) -> None:

@@ -1,0 +1,19 @@
+"""Work held by someone who leaves goes back to the admin. Call inside a transaction."""
+from smly_apps.work_orders.models import WorkOrder
+from smly_apps.work_orders.views.common import record
+
+Status = WorkOrder.Status
+UNFINISHED = (
+    Status.PENDING_APPROVAL, Status.APPROVED, Status.ASSIGNED, Status.IN_PROGRESS, Status.REJECTED,
+)
+
+
+def release(actor, **assignee) -> None:
+    held = WorkOrder.objects.filter(status__in=UNFINISHED, **assignee)
+    for row in held.select_for_update(of=("self",), no_key=True).select_related("society"):
+        if row.status in (Status.ASSIGNED, Status.IN_PROGRESS):
+            row.status = Status.APPROVED
+        row.assigned_staff = row.assigned_provider = None
+        row.started_at = None
+        row.save()
+        record(row, "unassigned", actor)

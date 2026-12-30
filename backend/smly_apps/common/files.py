@@ -17,10 +17,10 @@ IMAGES = (PNG, JPEG)
 SIGNATURES = ((b"%PDF-", PDF, ".pdf"), (b"\x89PNG\r\n\x1a\n", PNG, ".png"), (b"\xff\xd8\xff", JPEG, ".jpg"))
 
 
-def check_upload(upload, allowed: tuple, field: str = "file") -> tuple:
+def check_upload(upload, allowed: tuple, field: str = "file", max_bytes: int = MAX_BYTES) -> tuple:
     """Returns (content type, suffix, original name without folders)."""
-    if upload.size > MAX_BYTES:
-        raise ValidationError({field: "At most 5 MB"})
+    if upload.size > max_bytes:
+        raise ValidationError({field: f"At most {max_bytes // (1024 * 1024)} MB"})
     head = upload.read(8)
     upload.seek(0)
     for start, kind, suffix in SIGNATURES:

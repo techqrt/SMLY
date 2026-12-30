@@ -15,15 +15,15 @@ Status: Not started · Planned · In progress · Verified
 | M09 | P0 | `finance/` rest | Income, expenses and approval, dashboard, statements (`docs/M09_PLAN.md`) | M08 | Verified 2026-12-29 (313 tests total) |
 | M10 | P0 | `security/` | Guards, gates, shifts, attendance, incidents, handover (`docs/M10_PLAN.md`) | M05 | Verified 2026-12-29 (330 tests total); `ws/guard-activity/` moves to M11 |
 | M11 | P0 | `visitors/`, `gate-operations/` | Visitors, approvals, pre-approval codes, OCR (optional), deliveries, vehicles, material; minimal push + WebSocket (`docs/M11_PLAN.md`) | M10 | Verified 2026-12-29 (367 tests total); real push and OCR provider missing |
-| M12 | P1 | `service-providers/` | Categories, providers, services, reviews, invoices, marketplace browse and book (no platform payment, ADR 018) | M09 | Not started |
-| M13 | P1 | `complaints/`, `work-orders/` | Lifecycle, assignment, approval, expenses, feedback | M12 | Not started |
-| M14 | P1 | `notifications/` | Preferences, templates, broadcast, SMS, WhatsApp, email | M11 | Not started |
-| M15 | P1 | `community/` | Announcements, notices, events, polls | M14 | Not started |
-| M16 | P1 | `documents/` | Categories, upload, authorized download | M05 | Not started |
-| M17 | P2 | `amenities/`, `parking/` | Booking, slots, allocations, resident vehicles | M08 | Not started |
-| M18 | P2 | `assets/` | Assets, maintenance history, inventory | M05 | Not started |
-| M19 | P2 | `reports/` | Dashboards, analytics, PDF/Excel/CSV | all above | Not started |
-| M20 | P2 | `system/` | Audit-log APIs, settings, backup status, backup/restore drill | M00 | Not started |
+| M12 | P1 | `service-providers/` | Categories, providers, services, reviews, invoices, marketplace browse and book (no platform payment, ADR 018) | M09 | Verified 2026-12-29 (387 tests total) |
+| M13 | P1 | `complaints/`, `work-orders/` | Lifecycle, assignment, approval, expenses, feedback | M12 | Built 2026-12-29 (parts A and B; 411 tests total) |
+| M14 | P1 | `notifications/` | Preferences, templates, broadcast, SMS, WhatsApp, email | M11 | Built 2026-12-29 (434 tests total); SMS and WhatsApp await a provider |
+| M15 | P1 | `community/` | Announcements, notices, events, polls (`docs/M15_PLAN.md`) | M14 | Built 2026-12-30 (449 tests total) |
+| M16 | P1 | `documents/` | Categories, upload, authorized download (`docs/M16_PLAN.md`) | M05 | Built 2026-12-30 (454 tests total) |
+| M17 | P2 | `amenities/`, `parking/` | Booking, slots, allocations, resident vehicles (`docs/M17_PLAN.md`) | M08 | Built 2026-12-30 (469 tests total) |
+| M18 | P2 | `assets/` | Assets, maintenance history, inventory (`docs/M18_PLAN.md`) | M05 | Built 2026-12-30 (479 tests total) |
+| M19 | P2 | `reports/` | Dashboards, analytics, PDF/Excel/CSV (`docs/M19_PLAN.md`) | all above | Built 2026-12-30 (500 tests total) |
+| M20 | P2 | `system/` | Audit-log APIs, settings, backup status, backup/restore drill (`docs/M20_PLAN.md`) | M00 | Built 2026-12-30 (518 tests total) |
 
 WebSockets (`ws/notifications|visitors|visitor-approvals|guard-activity|dashboard|complaints/`)
 ship with the module that produces their events.

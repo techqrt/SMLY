@@ -62,10 +62,14 @@ class ResidentVehicleView(GateRecords):
             raise Conflict(Constants.vehicle_already_added) from None
         return success_response(self.data_create, self.data(actor, row.pk), status.HTTP_201_CREATED)
 
-    def remove_extract(self, scope: TenantScope, actor, pk: int):
+    def changeable(self, scope: TenantScope, actor) -> QuerySet:
+        """The registrations the caller may change or remove."""
         flats = approver_occupancies(actor, scope.society_ids).values("flat_id")
+        return valid_passes().filter(flat_id__in=flats)
+
+    def remove_extract(self, scope: TenantScope, actor, pk: int):
         with transaction.atomic():
-            row = self.locked(valid_passes().filter(flat_id__in=flats), pk)
+            row = self.locked(self.changeable(scope, actor), pk)
             row.removed_by, row.removed_at = actor, timezone.now()
             row.save()
             audit("resident_vehicle_removed", row, actor, {"plate": row.plate})

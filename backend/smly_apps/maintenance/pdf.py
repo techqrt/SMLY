@@ -1,28 +1,36 @@
-"""PDF bills and receipts. Amounts carry the currency code: the built-in fonts have no rupee sign."""
+"""PDF bills and receipts. Amounts carry the currency code."""
 from io import BytesIO
 from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from smly_apps.common.pdf import BOLD, cell, style, table_font
 from smly_apps.maintenance.models import Bill, BillPayment
 from smly_apps.organizations.settings_registry import currency_of
 
 
 def _render(title: str, facts: list, rows: list | None = None) -> bytes:
-    styles = getSampleStyleSheet()
+    heading, normal = style("Title"), style("Normal", leading=15)
     out = BytesIO()
-    story = [Paragraph(escape(title), styles["Title"])]
-    story += [Paragraph(escape(fact), styles["Normal"]) for fact in facts]
+    story = [Paragraph(escape(title), heading)]
+    story += [Paragraph(escape(fact), normal) for fact in facts]
     if rows:
-        table = Table(rows, colWidths=[330, 150], repeatRows=1)
+        widths = (330, 150)
+        cells = [
+            [
+                cell(value, widths[column], bold=number in (0, len(rows) - 1), align=2 * column)
+                for column, value in enumerate(row)
+            ]
+            for number, row in enumerate(rows)
+        ]
+        table = Table(cells, colWidths=widths, repeatRows=1)
         table.setStyle(
             TableStyle(
                 [
-                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                    ("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"),
+                    *table_font(),
+                    ("FONTNAME", (0, -1), (-1, -1), BOLD),
                     ("ALIGN", (1, 0), (1, -1), "RIGHT"),
                     ("LINEBELOW", (0, 0), (-1, -1), 0.25, colors.grey),
                 ]

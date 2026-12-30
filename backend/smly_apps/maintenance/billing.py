@@ -16,6 +16,7 @@ from smly_apps.maintenance.models import (
     MaintenancePlan,
     PlanCharge,
 )
+from smly_apps.maintenance.notices import bill_issued
 from smly_apps.organizations.dates import today, zone_of
 from smly_apps.organizations.models import Society
 from smly_apps.payments.models import Refund
@@ -217,6 +218,8 @@ def generate(
             ],
             batch_size=1000,
         )
+        for bill in bills:
+            bill_issued(bill, queue=False)
         record_audit(
             action="bills_generated", entity=plan, actor=actor,
             organization_id=society.organization_id, society_id=society.pk,

@@ -69,13 +69,16 @@ class SocietyTests(OrganizationTestCase):
                 self.data(self.call(self.rwp, "get", f"{SOCIETIES}?{query}"), 400)
 
 
+REMINDERS = {"due_reminders": True, "reminder_days_before": 3, "reminder_repeat_days": 7}
+
+
 class SettingsTests(OrganizationTestCase):
     def test_defaults_then_organization_then_society(self):
         url = f"{SOCIETIES}{self.green.pk}/settings/"
-        self.assertEqual(self.data(self.call(self.admin, "get", url)), {"timezone": "Asia/Kolkata", "currency": "INR"})
+        self.assertEqual(self.data(self.call(self.admin, "get", url)), {"timezone": "Asia/Kolkata", "currency": "INR", "work_approval_limit": None, **REMINDERS})
         self.data(self.call(self.rwp, "patch", f"{SUPER}settings/", {"currency": "AED", "timezone": "Asia/Dubai"}))
         self.data(self.call(self.admin, "patch", url, {"currency": "USD"}))
-        self.assertEqual(self.data(self.call(self.admin, "get", url)), {"timezone": "Asia/Dubai", "currency": "USD"})
+        self.assertEqual(self.data(self.call(self.admin, "get", url)), {"timezone": "Asia/Dubai", "currency": "USD", "work_approval_limit": None, **REMINDERS})
         self.assertEqual(AuditLog.objects.filter(action="society_settings_updated").count(), 1)
 
     def test_unknown_key_or_bad_value(self):

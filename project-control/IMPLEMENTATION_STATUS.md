@@ -1,8 +1,192 @@
 # Implementation Status
 
-**Active module:** none · M00–M11 built · **Next:** M12 plan when the user asks; M08 test-mode run still open
+**Active module:** M20 · built (last module) · **Next:** release checklist when asked; M08 test-mode run still open
 
 ## Log
+### 2026-12-30 — M20 part B Backup and restore committed on `Rayyan`
+- Daily task and `manage.py backup`: both databases by `pg_dump` and `private_media/`, encrypted
+  as written (AES-256-GCM), 30 copies. `manage.py restore_backup` into empty targets only.
+  `system/backup-status/` (RWP). `system.0001` (`backup_runs`). Guide: `docs/BACKUP_AND_RESTORE.md`.
+- A failure is recorded and put in the RWP admins' inbox, filed under the first society.
+- Off until `BACKUP_DIR` and `BACKUP_KEY` are set. The server needs `pg_dump`.
+- Results: 518 tests and schema validation pass, including a real dump and restore with equal
+  row counts on PostgreSQL 16.2; a manual run on the dev database wrote all three files.
+- Not tried: a real beat run, a separate disk or cloud mount, large databases.
+### 2026-12-30 — M20 part A Audit logs, activity logs, system settings committed on `Rayyan`
+- `smly_apps/system`: `system/audit-logs/`, `{id}/`, `system/activity-logs/`, `system/settings/`
+  (the organization settings), `super-admin/audit-logs/`. `access.0027` seeds `audit.view`
+  (society admin), `audit.0003` adds indexes.
+- A society admin reads their society's entries and its current members' sign-ins, never an
+  RWP admin's. Stored values are redacted again when read.
+- Audit values hold some contact details (emergency contact, staff phone, provider email).
+  No passwords, OTPs or payment secrets were found.
+- Results: 510 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not tried: a live-server run, speed on a large audit table.
+### 2026-12-30 — M20 plan
+- Wrote `docs/M20_PLAN.md` (part A audit logs, activity logs, system settings; part B backup and
+  restore drill). Questions answered (ADR 098). No code. Next: approval to build part A.
+### 2026-12-30 — M19 part B Reports and exports committed on `Rayyan`
+- `reports/{financial,maintenance,expenses,income,occupancy,visitors,complaints,
+  service-providers,security,staff-attendance,amenities}/`, `super-admin/reports/`, and
+  `reports/export/{pdf,excel,csv}/?report=&society_id=&from_date=&to_date=`. No new tables.
+- Default period is this month; at most one year; exports at most 10,000 rows, audited.
+  Names and flats only. Text that could run as a formula gets a leading quote.
+- PDFs, including bills and receipts, use Noto Sans Devanagari (`common/fonts/`, OFL) with
+  `uharfbuzz==0.57.0`. **Install requirements again before running.** Headings are English.
+- Results: 500 tests and schema validation pass; Hindi checked by eye in a report PDF.
+  10,000 rows of 8 columns: PDF 1-3 s, Excel 0.4 s. No migration.
+- Not tried: a live-server run, opening the files in Excel itself.
+### 2026-12-30 — M19 part A Dashboards committed on `Rayyan`
+- `smly_apps/reports`, no tables. `reports/dashboard/` (a part per hat in each society:
+  `management`, `home`, `gate`, `work`); `societies/{id}/dashboard/` and `statistics/`;
+  `super-admin/dashboard/` with `financial-summary/`, `operational-summary/`, and
+  `super-admin/societies/{id}/dashboard/`, `financial-summary/`. `access.0026` seeds
+  `report.view` (society admin).
+- Money totals are per currency. A flat is rented with a current tenant, else owner occupied
+  with an owner living in it, else vacant. RWP's resident total counts a person once per society.
+- Results: 489 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not tried: a live-server run, speed with many societies.
+### 2026-12-30 — M19 plan
+- Wrote `docs/M19_PLAN.md` (part A dashboards, part B reports and exports). Names without phones, no live
+  updates, PDFs in English, Hindi and Hinglish. No code. Next: approval to build part A.
+### 2026-12-30 — M18 part B Inventory committed on `Rayyan`
+- `assets/inventory/`: items, `stock-in/`, `stock-out/`, `inventory/transactions/`.
+  `assets.0002`. Stock changes only by a transaction with the item locked and never goes below
+  zero; a low item is told to admins once until topped up. Staff read items and issue stock.
+- Stock requests have no idempotency key: a request sent twice is recorded twice.
+- Results: 479 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not tried: a live-server run.
+### 2026-12-30 — M18 part A Assets and maintenance committed on `Rayyan`
+- `smly_apps/assets` under `api/v1/assets/`: `categories/`, assets, `{id}/maintenance/` (schedule,
+  `done/`, `cancel/`), `{id}/maintenance-history/`. `access.0025` seeds `asset.view` /
+  `asset.manage` (society admin) and `asset.record` (staff). `assets.0001`.
+- A repeating job makes its next entry when marked done. Celery beat now also needs
+  `remind_due_maintenance` (daily, 09:00 India). Staff see no costs.
+- Results: 474 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not tried: a live-server run, a real beat run.
+### 2026-12-30 — M18 plan
+- Wrote `docs/M18_PLAN.md` (part A assets and maintenance, part B inventory). PMS has nothing
+  like it. Repeating schedule, admin and staff record, low-stock alert. No code. Next: approval
+  to build part A.
+### 2026-12-30 — M17 part B Parking committed on `Rayyan`
+- `smly_apps/parking` under `api/v1/parking/`: `slots/`, `allocations/`, `vehicles/` (the same
+  rows as `gate-operations/resident-vehicles/`). `access.0024` seeds `parking.view` (society
+  admin, guard) and `parking.manage` (society admin). `parking.0001`.
+- One holder per slot; ending keeps history. Admins may correct or remove a vehicle but not
+  register one, since a registration enters the gate without approval.
+- Results: 469 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not tried: a live-server run.
+### 2026-12-30 — M17 part A Amenities and bookings committed on `Rayyan`
+- `smly_apps/amenities` under `api/v1/amenities/`: amenities, `{id}/availability/`, `bookings/`
+  (book, move, approve, reject, cancel), `my-bookings/`. `access.0023` seeds `amenity.view` /
+  `amenity.manage` (society admin). `amenities.0001`.
+- A fee raises a one-off bill on the flat when confirmed; `BillView.add` and `BillView.cancel`
+  are now callable from other modules. An admin's own booking needs no approval.
+- Results: 465 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not tried: a live-server run, online payment of an amenity bill against Razorpay, real push.
+### 2026-12-30 — M17 plan
+- Wrote `docs/M17_PLAN.md` (part A amenities and bookings, part B parking). PMS has nothing like
+  it. Fee billed to the flat, approval
+  set per amenity, owner and tenant both book, parking free. No code. Next: approval to build
+  part A.
+### 2026-12-30 — M16 Documents committed on `Rayyan`
+- `smly_apps/documents` under `api/v1/documents/`: categories, upload, change, archive,
+  `{id}/download/` (short-lived link), `my-documents/`. `access.0022` seeds `document.view` /
+  `document.manage` (society admin). `documents.0001`. `check_upload` takes a size limit.
+- Society documents only, PDF/PNG/JPG up to 10 MB, admins upload. Owners and tenants see the
+  same.
+- Results: 454 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not tried: a live-server run, a real 10 MB upload behind a web server, real push.
+### 2026-12-30 — M16 plan
+- Wrote `docs/M16_PLAN.md` (documents, one part). PMS has nothing like it. Society documents only, PDF and
+  images up to 10 MB; resident uploads left open. No code. Next: approval to build.
+### 2026-12-30 — M15 part B Polls committed on `Rayyan`
+- `community/polls/`: list, publish, get, `vote/`, `results/`, `close/`. `community.0002`;
+  `access.0021` renames the two permissions to mention polls.
+- One vote per flat, by owners or by whoever lives there (chosen per poll). Counts are live. No
+  row ties a voter to a choice: the count is kept on the option (the plan had a votes table).
+- Results: 449 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not tried: a live-server run, real push.
+### 2026-12-30 — M15 part A Announcements, notices and events committed on `Rayyan`
+- `smly_apps/community` under `api/v1/community/`: `announcements/`, `notices/`, `events/` with
+  files and short-lived links; `events/{id}/reply/` (one per flat) and `replies/` for admins.
+  `access.0020` seeds `community.view` / `community.manage` (society admin). `community.0001`.
+- A flat's owner and tenant see the same posts, wherever the owner lives. Replies come from
+  whoever lives in the flat.
+- Results: 444 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not tried: a live-server run, real push.
+### 2026-12-29 — M15 plan
+- Wrote `docs/M15_PLAN.md` (part A announcements, notices, events; part B polls). PMS has no such
+  feature. Questions answered (one vote per flat, secret with live results, event replies;
+  owner and tenant both see everything). No code. Next: approval to build part A.
+### 2026-12-29 — M14 part B Broadcasts, templates, SMS and WhatsApp committed on `Rayyan`
+- `broadcast/` (society, wing or flats), `emergency/` (admins and guards), `templates/`,
+  `platform-accounts/` (RWP), SMS and WhatsApp in `accounts/`. `access.0019` seeds
+  `notification.broadcast` and `notification.emergency`.
+- `OTP_SENDER=smly_apps.notifications.otp.AccountOtpSender` sends codes through the person's
+  society account, else RWP's.
+- **No SMS or WhatsApp provider is connected**: those channels, SMS codes included, send nothing
+  until a sender class is written for the chosen provider.
+- Results: 434 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+### 2026-12-29 — M14 part A Inbox, preferences, push and email committed on `Rayyan`
+- `api/v1/notifications/`: inbox, unread count, read, remove, `preferences/`, `accounts/`
+  (society email); `ws/notifications/`. `access.0018` seeds `notification.manage`.
+- New messages: bill issued, payment received, due reminders (daily, 10:00 India). Society
+  settings `due_reminders`, `reminder_days_before`, `reminder_repeat_days`.
+- Celery beat now also needs `sweep` (every 5 minutes) and `send_due_reminders`.
+- Results: 424 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not tried: a real mail server, real push, a live socket, real beat.
+### 2026-12-29 — M14 plan
+- Wrote `docs/M14_PLAN.md` (part A inbox, preferences, push and email, bill reminders; part B
+  broadcasts, emergency alerts, templates, SMS and WhatsApp). Questions answered.
+- Found: production OTP sign-in does not work until an SMS provider is connected.
+### 2026-12-29 — M13 part B Work orders committed on `Rayyan`
+- `smly_apps/work_orders` under `api/v1/work-orders/`: create, change, cancel, approve, reject,
+  assign, start, complete, confirm, send back, history, linked draft expenses,
+  `my-assignments/`. `access.0017` seeds `work.view` / `work.manage` / `work.approve`.
+- New society setting `work_approval_limit` (text amount or null). It now appears in every
+  settings response.
+- A finished order puts its open complaint in review. A leaving staff member or deactivated
+  provider returns unfinished work to unassigned.
+- Results: 411 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not tried: a live-server run, real push.
+### 2026-12-29 — M13 part A Staff sign-in and complaints committed on `Rayyan`
+- Staff sign-in: every current staff member with a phone gets an account and the `staff` role
+  (guards keep `guard`); `staff.0002` does the same for staff already on record; `access.0016`
+  seeds the role and `complaint.view` / `complaint.manage`.
+- `smly_apps/complaints` under `api/v1/complaints/`: categories, raise, assign (`admin_id`,
+  `staff_id` or `provider_id`), start, complete, in review, confirm, send back, reject, cancel,
+  reopen, feedback, history, files, `my-complaints/`, `my-assignments/`, `ws/complaints/`.
+- A leaving staff member or deactivated provider returns unfinished work to pending.
+- Results: 399 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not tried: a live-server socket run, real push.
+- Next: M13 part B (work orders) after approval.
+### 2026-12-29 — M13 plan
+- Wrote `docs/M13_PLAN.md` (part A complaints, part B work orders). Questions answered; then
+  added staff sign-in and an in-review status. No code. Next: approval to build part A.
+### 2026-12-29 — M12 part B Bookings, reviews, invoices committed on `Rayyan`
+- `service-providers/`: `bookings/` (accept, decline, complete by the provider; cancel,
+  record-payment, review by whoever booked), `my-assignments/`, `{id}/assignments/`,
+  `{id}/reviews/`, `reviews/{id}/hide/`, `invoices/` (file, cancel, create-expense).
+- A provider may also decline an accepted booking, so they can back out.
+- An invoice makes a draft expense (needs `expense.create` too) with the invoice file attached;
+  a new one only after that expense is cancelled. Expense creation moved to `ExpenseView.add`.
+- Provider records now carry `averageRating` and `reviewCount`.
+- Results: 387 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not tried: a live-server run, real push to a provider's phone.
+- Next: the M13 plan when asked.
+### 2026-12-29 — M12 part A Provider directory built, committed on `Rayyan`
+- `smly_apps/service_providers`: categories, providers, services with optional price, under
+  `api/v1/service-providers/`. Permissions `provider.view`, `provider.manage` (society admin,
+  `access.0015`).
+- A provider signs in with their phone; the `service_provider` role follows the active record.
+  A provider-only member sees just their own record and no other society data.
+- Results: 375 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not tried: a live-server run, real OTP sign-in for a provider.
+- Next: M12 part B (bookings, reviews, invoices) after approval.
+### 2026-12-29 — M12 plan
+- Wrote `docs/M12_PLAN.md` (part A directory and provider sign-in, part B bookings, reviews,
+  invoices). Questions answered. No code. Next: approval to build part A.
 ### 2026-12-29 — Deliveries can be left at the gate
 - `deliveries/{id}/leave-at-gate/` (guard) from pending or approved, not rejected; no approval
   needed; everyone living in the flat (and flagged family) is notified; receipt can be confirmed afterwards. Uncollected items are

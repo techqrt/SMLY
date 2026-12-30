@@ -139,4 +139,5 @@ def announce(event: str, row, key: str, users: list = (), body: str = "", approv
     if approval:
         groups += [society_group(row.society_id, APPROVALS), flat_group(row.flat_id, APPROVALS)]
     data = {key: row.pk, "societyId": row.society_id, "flatId": row.flat_id}
-    publish(event, data, groups, users=users, title="Gate", body=body)
+    required = approval and event.endswith("_registered")
+    publish(event, data, groups, users=users, title="Gate", body=body, required=required)

@@ -92,11 +92,115 @@ resident-registered vehicles, left-at-gate deliveries, schema, 367 tests; worker
 fake Redis. Open: the archive database needs its own backup; a worker and exactly one beat must
 run in deployment; never run against a real Redis server.
 
+## M12 part A record (2026-12-29)
+Passed: plan approved, role matrix, society isolation, a provider of two societies, provider
+sees only themself, role removed on deactivation, deactivated items refused, schema, 375 tests.
+Open: provider sign-in never tried with a real OTP provider.
+
+## M12 part B record (2026-12-29)
+Passed: role matrix, society isolation, only the provider answers, moved-out resident loses
+access, state order, accept and cancel at once, review once after completion and hidden reviews
+excluded from rating, names hidden from residents, invoice file checks and signed link, one
+draft expense per invoice, schema, 387 tests. Open: an invoice file becomes visible to
+residents once its expense is approved; a flat booking cannot be cancelled by anyone after the
+resident who made it moves out (the provider can decline).
+
+## M13 part A record (2026-12-29)
+Passed: role matrix, society isolation, staff reach nothing else, resident flat and common-area
+visibility, names hidden from residents, state order, review and send-back, one rating per
+completion, assignee release on leaving, private files, socket audience, staff backfill, schema,
+399 tests. Open: no live socket run; no real push; files not virus-scanned.
+
+## M13 part B record (2026-12-29)
+Passed: role and society isolation, approval limit and unset limit, budget raised before and
+during work, reject needs a reason, state order, assignee sees no figures, review and send-back,
+complaint moved to review, expense permission and spent total, release on leaving and on
+provider removal, socket audience, schema, 411 tests. Open: no live-server run; no real push.
+The same expense cannot be linked twice (unique column; no endpoint links an existing one).
+
+## M14 part A record (2026-12-29)
+Passed: own inbox only, 30-day and lost-access hiding, preferences, approval push despite a
+preference, retry limit, broker down then swept, no double send, request succeeds when storing
+or building a message fails, internal mail hosts refused, password never returned or sent to a
+new server, reminders once per day and switchable, schema, 424 tests. Open: no real SMTP, push,
+socket or beat run; the mail host check does not pin the address it checked (DNS rebinding).
+
+## M14 part B record (2026-12-29)
+Passed: audience and once each, repeated request, role and society isolation, guard emergency
+with sender shown to admins only, preferences and opt-in, SMS only with an approved template,
+placeholders restricted, OTP account choice, OTP absent from storage and logs, schema, 434
+tests. Open: no SMS or WhatsApp provider; no limit on how often a guard can raise an emergency.
+
+## M15 part A record (2026-12-30)
+Passed: owner and tenant see the same, wing audience, guard and resident cannot publish, other
+society and moved-out resident excluded, expiry and pinning, notice numbers, removal hides, a
+notification fault does not fail the post, one reply per flat, no reply after start or
+cancellation, society-time entry, file type, links re-checked, schema, 444 tests. Open: no
+live-server run; no real push; files not virus-scanned.
+
+## M15 part B record (2026-12-30)
+Passed: one vote per flat including two at once, owner-only and resident voting, landlord and
+tenant both see, wing audience, option from another poll, closed early or by time, role and
+society isolation, results name no voter, schema, 449 tests. Open: no live-server run; a
+database operator could still infer the latest voter of an option from transaction ids.
+
+## M16 record (2026-12-30)
+Passed: owner and tenant download the same, wing and admins-only audiences, moved-out and
+archived lose access including old links, role and society isolation, file type and size,
+duplicate and inactive category, notification fault, schema, 454 tests. Open: no live-server
+run; files not virus-scanned; the web server's upload limit must allow 10 MB.
+
+## M17 part A record (2026-12-30)
+Passed: approval and one bill, owner and tenant both book, neighbour, guard and later occupant
+excluded, cancel with unpaid and paid bill, free amenity, hours, length and date limits, overlap
+and capacity, two at once, admin move, setup checks across societies, schema, 465 tests. Open:
+no live-server run; no online payment of an amenity bill against Razorpay.
+
+## M17 part B record (2026-12-30)
+Passed: one holder per slot, history, owner and tenant see the flat's slot, neighbour and guard
+limits, vehicle of another flat, moved-out vehicle hidden, admin cannot register, society
+isolation, schema, 469 tests. Open: no live-server run.
+
+## M18 part A record (2026-12-30)
+Passed: one next entry per completed repeat, done twice, staff limits and no costs, resident and
+guard refused, society isolation, future done date, inactive asset, reminder once and retried if
+it cannot be stored, schema, 474 tests. Open: no live-server or beat run.
+
+## M18 part B record (2026-12-30)
+Passed: balances and history, never below zero including two at once, low stock told once and
+again after topping up, alert fault keeps the stock record, staff limits, resident and guard
+refused, society isolation, inactive item, schema, 479 tests. Open: no live-server run; a
+repeated stock request is recorded twice.
+
 ## Before production
+- [ ] SMS provider chosen, its sender class written, `SMS_SENDER` and `OTP_SENDER` set
 - [ ] `DEBUG` off; hosts and CORS restricted; secrets from environment
 - [ ] HTTPS; rate limits on login, OTP and webhooks
 - [ ] WebSocket authentication and group isolation tested
 - [ ] Celery Beat schedules verified (billing, penalties, reminders)
-- [ ] Backup taken and restored successfully
+- [ ] Backup taken and restored successfully on the production server (`docs/BACKUP_AND_RESTORE.md`);
+      `BACKUP_KEY` stored away from it
 - [ ] Health check, error monitoring and logging in place
 - [ ] Razorpay live keys and webhook secret configured and tested
+
+## M19 part A record (2026-12-30)
+- [x] 489 tests and schema validation pass; `access.0026` applied to the dev database.
+- [x] Another society gives 404; resident and guard refused society and RWP dashboards.
+- [x] RWP money totals kept per currency; society money matches the finance dashboard.
+- [ ] Live-server run; response time with many societies.
+
+## M19 part B record (2026-12-30)
+- [x] 500 tests and schema validation pass; Hindi, Hinglish and the rupee sign checked in a PDF.
+- [x] No phone numbers or emails in any report export; formula injection neutralised.
+- [x] Another society 404; resident and guard refused; row and period limits; exports audited.
+- [ ] Deploy installs `uharfbuzz`; live-server run; open the CSV and xlsx in Excel.
+
+## M20 part A record (2026-12-30)
+- [x] 510 tests and schema validation pass; `access.0027`, `audit.0003` applied to the dev database.
+- [x] Another society 404; resident and guard refused; secrets redacted; entries not writable.
+- [ ] Live-server run; response time on a large audit table.
+
+## M20 part B record (2026-12-30)
+- [x] 518 tests and schema validation pass; `system.0001` applied to the dev database.
+- [x] Real dump and restore with equal row counts; damaged, cut or wrong-key files refused.
+- [ ] Real beat run; backup folder on a separate disk or cloud mount.

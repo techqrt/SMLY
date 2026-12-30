@@ -166,14 +166,19 @@ class ExpenseView:
     def create_extract(self, params: CreateExpenseRequest, scope: TenantScope, actor) -> Response:
         society_id = find_fund(scope, params.fund_id).society_id
         with transaction.atomic():
-            society = lock_society(scope, society_id)
-            self._check(society_id, params.category_id, params.fund_id)
-            number = (Expense.objects.filter(society=society).aggregate(last=Max("number"))["last"] or 0) + 1
-            values = vars(params).copy()
-            values["expense_date"] = past_date(society, params.expense_date, "expense_date")
-            expense = Expense.objects.create(society=society, number=number, created_by=actor, **values)
-            _audit("expense_created", expense, actor, {"amount": expense.amount, "number": number})
+            expense = self.add(scope, actor, society_id, vars(params).copy())
         return success_response(self.data_create, self._data(expense), status.HTTP_201_CREATED)
+
+    @classmethod
+    def add(cls, scope: TenantScope, actor, society_id: int, values: dict) -> Expense:
+        """A new draft. Call inside a transaction."""
+        society = lock_society(scope, society_id)
+        cls._check(society_id, values["category_id"], values["fund_id"])
+        number = (Expense.objects.filter(society=society).aggregate(last=Max("number"))["last"] or 0) + 1
+        values["expense_date"] = past_date(society, values["expense_date"], "expense_date")
+        expense = Expense.objects.create(society=society, number=number, created_by=actor, **values)
+        _audit("expense_created", expense, actor, {"amount": expense.amount, "number": number})
+        return expense
 
     def update_extract(self, changes: dict, scope: TenantScope, actor, expense_id: int) -> Response:
         with transaction.atomic():

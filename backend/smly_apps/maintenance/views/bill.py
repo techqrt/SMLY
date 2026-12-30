@@ -16,6 +16,7 @@ from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
 from smly_apps.finance.models import Fund
 from smly_apps.finance.views.common import money_rows
+from smly_apps.maintenance.notices import bill_issued
 from smly_apps.maintenance.access import resident_bills
 from smly_apps.maintenance.billing import (
     add_months,
@@ -106,38 +107,46 @@ class BillView:
         with transaction.atomic():
             society = lock_society(scope, flat.society_id)
             flat = find(Flat, scope, params.flat_id)
-            if not flat.is_active:
-                raise Conflict(Constants.flat_inactive)
-            fund = Fund.objects.filter(pk=params.fund_id, society=society).first()
-            if fund is None:
-                raise Http404
-            if not fund.is_active:
-                raise Conflict(Constants.fund_inactive)
-            category_ids = {line["category_id"] for line in params.lines}
-            categories = ChargeCategory.objects.filter(pk__in=category_ids, society=society).in_bulk()
-            if len(categories) != len(category_ids):
-                raise Http404
-            if not all(category.is_active for category in categories.values()):
-                raise Conflict(Constants.category_inactive)
-            now = today(society)
-            period = month_start(params.period or now)
-            if period > add_months(month_start(now), 1):
-                raise ValidationError({"period": "At most one month ahead"})
-            bill = Bill.objects.create(
-                society=society, number=next_number(society), flat=flat, fund=fund, period=period,
-                issue_date=now, due_date=params.due_date or now + dt.timedelta(days=15),
-                charges_total=sum(line["amount"] for line in params.lines), notes=params.notes,
-                created_by=actor,
+            bill = self.add(
+                society, flat, params.fund_id, params.lines, actor,
+                period=params.period, due_date=params.due_date, notes=params.notes,
             )
-            for line in params.lines:
-                category = categories[line["category_id"]]
-                BillLine.objects.create(
-                    society=society, bill=bill, category=category,
-                    description=line["description"] or category.name, basis=PlanCharge.Basis.PER_FLAT,
-                    rate=line["amount"], quantity=1, amount=line["amount"],
-                )
-            self._audit("bill_created", bill, actor, new={"number": bill.number, "total": bill.total})
         return success_response(self.data_create, bill_detail(bill), status.HTTP_201_CREATED)
+
+    def add(self, society, flat, fund_id: int, lines: list, actor, period=None, due_date=None, notes="") -> Bill:
+        """One bill for one flat. Call inside a transaction that holds the society lock."""
+        if not flat.is_active:
+            raise Conflict(Constants.flat_inactive)
+        fund = Fund.objects.filter(pk=fund_id, society=society).first()
+        if fund is None:
+            raise Http404
+        if not fund.is_active:
+            raise Conflict(Constants.fund_inactive)
+        category_ids = {line["category_id"] for line in lines}
+        categories = ChargeCategory.objects.filter(pk__in=category_ids, society=society).in_bulk()
+        if len(categories) != len(category_ids):
+            raise Http404
+        if not all(category.is_active for category in categories.values()):
+            raise Conflict(Constants.category_inactive)
+        now = today(society)
+        period = month_start(period or now)
+        if period > add_months(month_start(now), 1):
+            raise ValidationError({"period": "At most one month ahead"})
+        bill = Bill.objects.create(
+            society=society, number=next_number(society), flat=flat, fund=fund, period=period,
+            issue_date=now, due_date=due_date or now + dt.timedelta(days=15),
+            charges_total=sum(line["amount"] for line in lines), notes=notes, created_by=actor,
+        )
+        for line in lines:
+            category = categories[line["category_id"]]
+            BillLine.objects.create(
+                society=society, bill=bill, category=category,
+                description=line["description"] or category.name, basis=PlanCharge.Basis.PER_FLAT,
+                rate=line["amount"], quantity=1, amount=line["amount"],
+            )
+        self._audit("bill_created", bill, actor, new={"number": bill.number, "total": bill.total})
+        bill_issued(bill)
+        return bill
 
     def update_extract(self, changes: dict, scope: TenantScope, actor, bill_id: int) -> Response:
         with transaction.atomic():
@@ -157,16 +166,24 @@ class BillView:
         with transaction.atomic():
             bill = lock_bill(scope, bill_id)
             self._open(bill)
-            if bill.payments.filter(reversed_at__isnull=True, refunded_amount__lt=F("amount")).exists():
+            if self.has_money(bill):
                 raise Conflict(Constants.bill_has_payments)
-            old = bill.status
-            bill.status = Bill.Status.CANCELLED
-            bill.save(update_fields=["status", "updated_at"])
-            self._audit(
-                "bill_cancelled", bill, actor,
-                old={"status": old}, new={"status": bill.status, "reason": params.reason},
-            )
+            self.cancel(bill, params.reason, actor)
         return success_response(self.data_cancel, bill_detail(bill))
+
+    @staticmethod
+    def has_money(bill: Bill) -> bool:
+        return bill.payments.filter(reversed_at__isnull=True, refunded_amount__lt=F("amount")).exists()
+
+    def cancel(self, bill: Bill, reason: str, actor) -> None:
+        """A locked, open bill on which no money has been taken."""
+        old = bill.status
+        bill.status = Bill.Status.CANCELLED
+        bill.save(update_fields=["status", "updated_at"])
+        self._audit(
+            "bill_cancelled", bill, actor,
+            old={"status": old}, new={"status": bill.status, "reason": reason},
+        )
 
     def generate_extract(self, params: GenerateRequest, scope: TenantScope, actor) -> Response:
         with transaction.atomic():

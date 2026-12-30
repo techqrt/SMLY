@@ -23,6 +23,12 @@ class Configurations:
     redis_url: str = config("REDIS_URL", default="redis://localhost:6379/0")
     celery_eager: bool = config("CELERY_TASK_ALWAYS_EAGER", default=False, cast=bool)
     private_media_root: str = config("PRIVATE_MEDIA_ROOT", default="private_media")
+    # Backups are off until both are set. Newest key first, comma separated.
+    backup_dir: str = config("BACKUP_DIR", default="")
+    backup_keys: list = config("BACKUP_KEY", default="", cast=Csv())
+    backup_keep: int = config("BACKUP_KEEP", default=30, cast=int)
+    # Where `pg_dump` and `pg_restore` are, if not on the PATH.
+    pg_bin_dir: str = config("PG_BIN_DIR", default="")
 
     # Empty means "use Redis". `locmem` keeps rate limit counters in the process.
     cache_url: str = config("CACHE_URL", default="")
@@ -30,6 +36,8 @@ class Configurations:
 
     default_country_code: str = config("DEFAULT_COUNTRY_CODE", default="+91")
     otp_sender: str = config("OTP_SENDER", default="smly_apps.accounts.sender.ConsoleOtpSender")
+    sms_sender: str = config("SMS_SENDER", default="")
+    whatsapp_sender: str = config("WHATSAPP_SENDER", default="")
     otp_length: int = config("OTP_LENGTH", default=6, cast=int)
     otp_expiry_seconds: int = config("OTP_EXPIRY_SECONDS", default=300, cast=int)
     otp_max_attempts: int = config("OTP_MAX_ATTEMPTS", default=5, cast=int)

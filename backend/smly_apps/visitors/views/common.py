@@ -74,7 +74,9 @@ def announce(event: str, visit: Visit, users: list = (), body: str = "") -> None
     if event in ("visit_checked_in", "visit_checked_out"):
         groups.append(society_group(visit.society_id, GUARD))
     data = {"visitId": visit.pk, "societyId": visit.society_id, "flatId": visit.flat_id}
-    publish(event, data, groups, users=users, title="Visitor", body=body)
+    # A visit waiting for an answer is pushed whatever the person chose.
+    required = event == "visit_registered" and visit.status == Visit.Status.PENDING
+    publish(event, data, groups, users=users, title="Visitor", body=body, required=required)
 
 
 def residents(visit: Visit) -> list:

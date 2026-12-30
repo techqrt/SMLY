@@ -1,4 +1,4 @@
-"""The three sockets. The server only pushes; answers go through the REST endpoints.
+"""The sockets. The server only pushes; answers go through the REST endpoints.
 
 A client connects and sends `{"token": "<access token>"}` first, so that no token is ever in
 an address. It gets `{"type": "ready"}`, then events.
@@ -15,16 +15,27 @@ from smly_apps.access.permission_registry import Perm
 from smly_apps.accounts.models import User, UserSession
 from smly_apps.accounts.sessions import SESSION_CLAIM
 from smly_apps.common.tenancy import build_scope
-from smly_apps.notifications.events import APPROVALS, GUARD, VISITORS, flat_group, society_group
+from smly_apps.notifications.events import (
+    APPROVALS,
+    COMMON_COMPLAINTS,
+    COMPLAINTS,
+    GUARD,
+    VISITORS,
+    flat_group,
+    society_group,
+    user_group,
+)
 from smly_apps.visitors.access import approver_occupancies, viewer_occupancies
 
 AUTH_SECONDS = 10
+NOTIFICATIONS = "notifications"
 UNAUTHORIZED, FORBIDDEN = 4401, 4403
 # Who may listen to a topic: the permission for staff, and which residents.
 TOPICS = {
     VISITORS: (Perm.visitor_view, viewer_occupancies),
     APPROVALS: (Perm.visitor_view, approver_occupancies),
     GUARD: (Perm.security_manage, None),
+    COMPLAINTS: (Perm.complaint_view, viewer_occupancies),
 }
 
 
@@ -33,13 +44,18 @@ def allowed_groups(topic: str, user_id: int, session_id: str) -> set | None:
     user = User.objects.filter(pk=user_id, is_active=True).first()
     if user is None or not UserSession.active_for(user).filter(pk=session_id).exists():
         return None
+    if topic == NOTIFICATIONS:
+        # One's own inbox, whatever the role.
+        return {user_group(user.pk)}
     permission, residents = TOPICS[topic]
     scope = build_scope(user)
     staff = scope.restrict_to_permissions((permission,)).society_ids
     groups = {society_group(pk, topic) for pk in staff}
     if residents:
-        flats = residents(user, scope.society_ids).values_list("flat_id", flat=True)
-        groups |= {flat_group(pk, topic) for pk in flats}
+        homes = list(residents(user, scope.society_ids).values_list("flat_id", "society_id"))
+        groups |= {flat_group(flat_id, topic) for flat_id, _ in homes}
+        if topic == COMPLAINTS:
+            groups |= {society_group(society_id, COMMON_COMPLAINTS) for _, society_id in homes}
     return groups
 
 
@@ -97,6 +113,14 @@ class VisitorConsumer(EventConsumer):
 
 class ApprovalConsumer(EventConsumer):
     topic = APPROVALS
+
+
+class ComplaintConsumer(EventConsumer):
+    topic = COMPLAINTS
+
+
+class NotificationConsumer(EventConsumer):
+    topic = NOTIFICATIONS
 
 
 class GuardConsumer(EventConsumer):

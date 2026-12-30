@@ -116,6 +116,56 @@ archive, with access limited and audited.
 | 067 | Built in M11 | One `archived_records` table in a second database, moved after 30 days; residents lose sight of records then; only `visitor.manage` searches | ADR 040 |
 | 068 | Replaced by 069 | Deliveries and vehicles without a linked visit need no approval; material movement needs a resident's | The approved plan; change if the user wants |
 | 069 | Built in M11 | Deliveries and vehicles need a resident's approval; a resident's registered vehicle is approved on arrival while they still answer for the flat; the archive runs at 02:00 India time; a guard may hold a delivery at the gate without approval | User, 2026-12-29 |
+| 070 | Built in M12 | Each society keeps its own provider list; a provider's phone is their sign-in and the role follows the active record | User, 2026-12-29 |
+| 071 | Accepted | Bookings go straight to the provider; a provider invoice creates a draft expense | User, 2026-12-29 |
+| 072 | Built in M12 | A provider may decline an accepted booking; an invoice gets a new expense only after the old one is cancelled | So a provider can back out, and a rejected expense (still editable) cannot be duplicated |
+| 073 | Built in M13 | All staff with a phone sign in; the `staff` role reaches only assigned work | User, 2026-12-29 |
+| 074 | Built in M13 | An assignee's "finished" goes to in review for an admin; an admin's own completes; reopen at any time; all residents see common-area complaints without names | User, 2026-12-29 |
+
+| ID | Status | Decision | Why |
+|---|---|---|---|
+| 075 | Built in M13 | A work order above the society's `work_approval_limit`, or any order when no limit is set, needs `work.approve`; the creator may approve; raising above the approved amount asks again | User, 2026-12-29 |
+| 076 | Built in M13 | A work order moves no money: its expenses are drafts that follow the M09 approval, and "spent" counts approved ones | One money path |
+| 077 | Built in M13 | Whoever does the work sees the job, not the budget, expenses or account of who approved | The society's figures are not the worker's business |
+| 078 | Built in M13 | Work order changes are sent on `ws/complaints/` to the society's admin group | The plan gave M13 one socket; residents are not in that group |
+
+| ID | Status | Decision | Why |
+|---|---|---|---|
+| 079 | Accepted | Each society sends from its own accounts; OTP uses the person's society account, else RWP's. Emergency and visitor approval messages cannot be turned off; admins and guards raise emergencies; each society sets its reminder days | User, 2026-12-29 |
+| 080 | Built in M14 | `publish` stores the inbox entry and a delivery per channel; a delivery is claimed (`sending`) before it is sent, swept every 5 minutes, tried 4 times in all, and dropped after a day | No lost or double sends |
+| 081 | Built in M14 | A society's mail server must resolve to public addresses and use port 25, 465, 587 or 2525; a saved password is not reused for a changed server | A typed host must not reach our network or leak the password |
+| 082 | Built in M14 | Bulk bill and reminder messages wait for the sweep | One broker call per bill would stall a large run when the broker is down |
+
+| ID | Status | Decision | Why |
+|---|---|---|---|
+| 083 | Built in M14 | SMS and WhatsApp providers are a class named by `SMS_SENDER` / `WHATSAPP_SENDER`; none is chosen, so both record "skipped" | Provider not decided |
+| 084 | Built in M14 | An emergency goes by every channel, except WhatsApp to people who never opted in | WhatsApp requires opt-in |
+| 085 | Built in M14 | Broadcasts and emergencies fail loudly if they cannot be stored, unlike other notifications | Their whole point is to reach people |
+| 086 | Built in M14 | OTP send failures are logged by type and not reported to the caller | An error would reveal which accounts exist |
+
+| ID | Status | Decision | Why |
+|---|---|---|---|
+| 087 | Accepted | Polls: one vote per flat, admin picks owners or residents; secret, results live. Events take one reply per flat. Owner and tenant both see every post and poll; no owners-only posts | User, 2026-12-29 |
+| 088 | Built in M15 | One `community_posts` table for announcements, notices and events; the kind comes from the path. Reading uses any current occupancy, not `viewer_occupancies`; replying needs living in the flat | A landlord elsewhere must see posts (user, 2026-12-29) |
+| 089 | Built in M15 | A vote adds to a count on the option; the ballot holds only poll, flat and person | A votes table written with the ballot shares its transaction id, which would link voter and choice |
+| ID | Status | Decision | Why |
+|---|---|---|---|
+| 090 | Accepted | Documents are society documents only, PDF/PNG/JPG up to 10 MB; admins upload (resident uploads undecided) | User, 2026-12-30 |
+| ID | Status | Decision | Why |
+|---|---|---|---|
+| 091 | Accepted | Amenity fees are one-off bills to the flat; approval is set per amenity; owner and tenant may both book; parking is not charged | User, 2026-12-30 |
+| 092 | Built in M17 | Booking writes lock the society, then the booking, then the bill; a resident sees a flat's bookings from the day they moved in; an admin's booking is approved at once | No double booking; a new occupant does not see earlier ones |
+| 093 | Built in M17 | `parking/vehicles/` uses the gate's resident vehicles; an admin may change or remove one, never add one | Only a resident lets a vehicle in unasked (ADR 069) |
+| ID | Status | Decision | Why |
+|---|---|---|---|
+| 094 | Accepted | Asset maintenance is a repeating schedule with reminders; staff may mark it done and record stock issued; items have a minimum with a low-stock alert | User, 2026-12-30 |
+| 095 | Built in M18 | The `staff` role holds `asset.record`: assets without costs, open jobs, marking them done | User, 2026-12-30; the one thing staff open beyond assigned work |
+| ID | Status | Decision | Why |
+|---|---|---|---|
+| 096 | Accepted | Reports show names, not phones; dashboards are not live; PDFs must render English, Hindi and Hinglish | User, 2026-12-30 |
+| 097 | Accepted | PDFs use Noto Sans Devanagari with uharfbuzz; non-English table cells are paragraphs, because ReportLab misplaces Hindi vowel signs in plain cells | Checked by rendering, 2026-12-30 |
+| 098 | Accepted | Society admins read their society's audit logs and their members' sign-ins; the app makes daily encrypted backups and keeps 30 | User, 2026-12-30 |
+| 099 | Accepted | Backups are encrypted as they are written and include the uploads; restore is a command into empty targets, never an API | M20 plan, 2026-12-30 |
 
 ## Open questions (with the module that needs the answer)
 1. Answered 2026-12-29: see 039.

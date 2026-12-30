@@ -14,6 +14,7 @@ from smly_apps.audit.writer import record_audit
 from smly_apps.finance.fees import book_pending_fees
 from smly_apps.finance.ledger import post
 from smly_apps.finance.models import Fund, LedgerEntry
+from smly_apps.maintenance.notices import payment_received
 from smly_apps.maintenance.billing import apply_late_fees
 from smly_apps.maintenance.models import Bill, BillPayment
 from smly_apps.organizations.dates import today, zone_of
@@ -124,6 +125,7 @@ def _record(bill: Bill, row: GatewayTransaction, payment: dict) -> None:
     bill.paid_total += amount
     _audit("online_payment_recorded", row, row.payer, {"bill_id": bill.pk, "amount": amount})
     apply_late_fees(bill, now, row.payer)
+    payment_received(bill, amount)
 
 
 def refunded_total(row: GatewayTransaction) -> Decimal:

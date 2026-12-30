@@ -12,7 +12,7 @@ from smly_apps.common.tenancy import TenantScope
 from smly_apps.organizations.views.common import apply_changes
 from smly_apps.organizations.dates import past_date
 from smly_apps.staff.dataclasses.request import CreateStaffRequest
-from smly_apps.staff.employment import hire, leave
+from smly_apps.staff.employment import hire, leave, sync_staff_role
 from smly_apps.staff.models import Staff
 from smly_apps.units.views.common import lock_society
 
@@ -56,9 +56,8 @@ class StaffView:
     ) -> Response:
         with transaction.atomic():
             society = lock_society(scope, society_id or params.society_id)
-            user = None
-            if params.staff_type == Staff.Type.GUARD:
-                user = find_or_create_user(params.phone, params.name)
+            # The phone is their sign-in. Without one the admin records their work.
+            user = find_or_create_user(params.phone, params.name) if params.phone else None
             staff = hire(
                 society, actor,
                 user=user, name=params.name, phone=params.phone, staff_type=params.staff_type,
@@ -74,6 +73,10 @@ class StaffView:
                 staff, changes, actor, "staff_updated",
                 organization_id=staff.organization_id, society_id=staff.society_id,
             )
+            if staff.user_id is None and staff.phone and staff.left_on is None:
+                staff.user = find_or_create_user(staff.phone, staff.name)
+                staff.save(update_fields=["user", "updated_at"])
+                sync_staff_role(staff)
         return success_response(self.data_update, self._data(staff))
 
     def delete_extract(self, scope: TenantScope, actor, staff_id: int) -> Response:
@@ -85,13 +88,13 @@ class StaffView:
 
     @staticmethod
     def _check_changes(staff: Staff, changes: dict) -> None:
-        """A guard's phone is their sign-in, so becoming or ceasing to be a guard is a new record."""
+        """Guards and other staff sign in differently, so changing between them is a new record."""
         is_guard = staff.staff_type == Staff.Type.GUARD
         new_type = changes.get("staff_type", staff.staff_type)
         if (new_type == Staff.Type.GUARD) != is_guard:
             raise ValidationError({"staff_type": "Remove this person and add them again"})
-        if is_guard and changes.get("phone", staff.phone) != staff.phone:
-            raise ValidationError({"phone": "A guard's phone cannot be changed; remove and add them again"})
+        if (is_guard or staff.user_id) and changes.get("phone", staff.phone) != staff.phone:
+            raise ValidationError({"phone": "A sign-in phone cannot be changed; remove and add them again"})
         if "joined_on" in changes:
             past_date(staff.society, changes["joined_on"], "joined_on")
             if staff.left_on and changes["joined_on"] > staff.left_on:
