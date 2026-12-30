@@ -23,6 +23,12 @@ class Configurations:
     redis_url: str = config("REDIS_URL", default="redis://localhost:6379/0")
     celery_eager: bool = config("CELERY_TASK_ALWAYS_EAGER", default=False, cast=bool)
     private_media_root: str = config("PRIVATE_MEDIA_ROOT", default="private_media")
+    # Backups are off until both are set. Newest key first, comma separated.
+    backup_dir: str = config("BACKUP_DIR", default="")
+    backup_keys: list = config("BACKUP_KEY", default="", cast=Csv())
+    backup_keep: int = config("BACKUP_KEEP", default=30, cast=int)
+    # Where `pg_dump` and `pg_restore` are, if not on the PATH.
+    pg_bin_dir: str = config("PG_BIN_DIR", default="")
 
     # Empty means "use Redis". `locmem` keeps rate limit counters in the process.
     cache_url: str = config("CACHE_URL", default="")

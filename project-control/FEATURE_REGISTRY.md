@@ -23,7 +23,7 @@ Status: Not started · Planned · In progress · Verified
 | M17 | P2 | `amenities/`, `parking/` | Booking, slots, allocations, resident vehicles (`docs/M17_PLAN.md`) | M08 | Built 2026-12-30 (469 tests total) |
 | M18 | P2 | `assets/` | Assets, maintenance history, inventory (`docs/M18_PLAN.md`) | M05 | Built 2026-12-30 (479 tests total) |
 | M19 | P2 | `reports/` | Dashboards, analytics, PDF/Excel/CSV (`docs/M19_PLAN.md`) | all above | Built 2026-12-30 (500 tests total) |
-| M20 | P2 | `system/` | Audit-log APIs, settings, backup status, backup/restore drill (`docs/M20_PLAN.md`) | M00 | Part A built 2026-12-30 (510 tests total); part B planned |
+| M20 | P2 | `system/` | Audit-log APIs, settings, backup status, backup/restore drill (`docs/M20_PLAN.md`) | M00 | Built 2026-12-30 (518 tests total) |
 
 WebSockets (`ws/notifications|visitors|visitor-approvals|guard-activity|dashboard|complaints/`)
 ship with the module that produces their events.

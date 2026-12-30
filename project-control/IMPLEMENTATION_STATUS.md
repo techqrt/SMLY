@@ -1,8 +1,17 @@
 # Implementation Status
 
-**Active module:** M20 · part A built · **Next:** M20 part B (backup) when asked; M08 test-mode run still open
+**Active module:** M20 · built (last module) · **Next:** release checklist when asked; M08 test-mode run still open
 
 ## Log
+### 2026-12-30 — M20 part B Backup and restore committed on `Rayyan`
+- Daily task and `manage.py backup`: both databases by `pg_dump` and `private_media/`, encrypted
+  as written (AES-256-GCM), 30 copies. `manage.py restore_backup` into empty targets only.
+  `system/backup-status/` (RWP). `system.0001` (`backup_runs`). Guide: `docs/BACKUP_AND_RESTORE.md`.
+- A failure is recorded and put in the RWP admins' inbox, filed under the first society.
+- Off until `BACKUP_DIR` and `BACKUP_KEY` are set. The server needs `pg_dump`.
+- Results: 518 tests and schema validation pass, including a real dump and restore with equal
+  row counts on PostgreSQL 16.2; a manual run on the dev database wrote all three files.
+- Not tried: a real beat run, a separate disk or cloud mount, large databases.
 ### 2026-12-30 — M20 part A Audit logs, activity logs, system settings committed on `Rayyan`
 - `smly_apps/system`: `system/audit-logs/`, `{id}/`, `system/activity-logs/`, `system/settings/`
   (the organization settings), `super-admin/audit-logs/`. `access.0027` seeds `audit.view`

@@ -25,6 +25,7 @@ def environment(data_dir: Path, settings: str) -> dict:
     env["SECURE_HTTPS"] = "False"
     env["CACHE_URL"] = "locmem"
     env["ARCHIVE_DB_NAME"] = "smly_archive"
+    env.setdefault("PG_BIN_DIR", str(Path(pgserver.__file__).parent / "pginstall" / "bin"))
     return env
 
 

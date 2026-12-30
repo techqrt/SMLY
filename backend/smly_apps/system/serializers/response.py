@@ -30,3 +30,20 @@ class ActivityEntry(serializers.Serializer):
     ipAddress = serializers.CharField(allow_null=True)
     userAgent = serializers.CharField()
     createdAt = serializers.DateTimeField()
+
+
+class BackupEntry(serializers.Serializer):
+    startedAt = serializers.DateTimeField()
+    finishedAt = serializers.DateTimeField(allow_null=True)
+    status = serializers.CharField(help_text="running, completed or failed")
+    sizeBytes = serializers.IntegerField()
+    errorType = serializers.CharField(allow_null=True)
+
+
+class BackupStatus(serializers.Serializer):
+    configured = serializers.BooleanField()
+    overdue = serializers.BooleanField(help_text="No successful backup in the last 26 hours")
+    copiesKept = serializers.IntegerField()
+    keepLimit = serializers.IntegerField()
+    lastSuccess = BackupEntry(allow_null=True)
+    runs = BackupEntry(many=True)

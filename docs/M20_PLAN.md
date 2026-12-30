@@ -1,6 +1,6 @@
 # M20 Audit Logs, Settings and Backup: Plan (2026-12-30)
 
-Status: part A approved and built 2026-12-30; part B waits for approval.
+Status: parts A and B approved and built 2026-12-30.
 
 ## 1. Requirement
 Track financial changes, user actions, approvals and admin changes, and let them be read.

@@ -178,7 +178,8 @@ repeated stock request is recorded twice.
 - [ ] HTTPS; rate limits on login, OTP and webhooks
 - [ ] WebSocket authentication and group isolation tested
 - [ ] Celery Beat schedules verified (billing, penalties, reminders)
-- [ ] Backup taken and restored successfully
+- [ ] Backup taken and restored successfully on the production server (`docs/BACKUP_AND_RESTORE.md`);
+      `BACKUP_KEY` stored away from it
 - [ ] Health check, error monitoring and logging in place
 - [ ] Razorpay live keys and webhook secret configured and tested
 
@@ -198,3 +199,8 @@ repeated stock request is recorded twice.
 - [x] 510 tests and schema validation pass; `access.0027`, `audit.0003` applied to the dev database.
 - [x] Another society 404; resident and guard refused; secrets redacted; entries not writable.
 - [ ] Live-server run; response time on a large audit table.
+
+## M20 part B record (2026-12-30)
+- [x] 518 tests and schema validation pass; `system.0001` applied to the dev database.
+- [x] Real dump and restore with equal row counts; damaged, cut or wrong-key files refused.
+- [ ] Real beat run; backup folder on a separate disk or cloud mount.

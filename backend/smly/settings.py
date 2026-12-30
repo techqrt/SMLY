@@ -132,6 +132,11 @@ STORAGES = {
     "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
 }
 
+BACKUP_DIR = Configurations.backup_dir
+BACKUP_KEYS = Configurations.backup_keys
+BACKUP_KEEP = max(Configurations.backup_keep, 1)
+PG_BIN_DIR = Configurations.pg_bin_dir
+
 CORS_ALLOWED_ORIGINS = Configurations.cors_allowed_origins
 
 REST_FRAMEWORK = {
@@ -214,6 +219,9 @@ CELERY_BEAT_SCHEDULE = {
     "archive-gate-records": {
         "task": "smly_apps.archive.tasks.archive_old_records",
         "schedule": crontab(hour=20, minute=30),  # UTC: 02:00 the next night in India
+    },
+    "daily-backup": {  # UTC: 02:30 the next night in India, after the archive job
+        "task": "smly_apps.system.tasks.daily_backup", "schedule": crontab(hour=21, minute=0),
     },
     "daily-billing": {"task": "smly_apps.maintenance.tasks.run_daily_billing", "schedule": crontab(hour=1, minute=0)},
     "deliver-notifications": {"task": "smly_apps.notifications.tasks.sweep", "schedule": crontab(minute="*/5")},
