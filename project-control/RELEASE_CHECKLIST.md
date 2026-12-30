@@ -204,3 +204,8 @@ repeated stock request is recorded twice.
 - [x] 518 tests and schema validation pass; `system.0001` applied to the dev database.
 - [x] Real dump and restore with equal row counts; damaged, cut or wrong-key files refused.
 - [ ] Real beat run; backup folder on a separate disk or cloud mount.
+
+## M21 part A record (2026-12-30)
+- [x] 530 tests and schema validation pass; `access.0028` and `directory.0001` applied to the dev database.
+- [ ] SOS tried on a live server with a guard's open socket and a real phone push.
+- [ ] Each society has entered its emergency numbers.

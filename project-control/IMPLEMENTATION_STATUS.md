@@ -1,8 +1,24 @@
 # Implementation Status
 
-**Active module:** M20 · built (last module) · **Next:** release checklist when asked; M08 test-mode run still open
+**Active module:** M21 · part A committed on `Rayyan` · **Next:** M21 part B when asked; live smoke test; M08 test-mode run still open
 
 ## Log
+### 2026-12-30 — M21 part A Directory, emergency contacts, resident SOS committed on `Rayyan`
+- New app `directory`: `directory/`, `directory/emergency-contacts/` (+ `{id}/`); table
+  `emergency_contacts`. `POST notifications/sos/`. Permission `directory.manage` (access.0028).
+- Full check: 530 tests and schema validation pass; dev database migrated.
+- Not tried: a live server, sockets for the SOS event, real push or SMS.
+- Next: part B (attendance and domestic workers).
+
+### 2026-12-30 — M21 plan
+- Wrote `docs/M21_PLAN.md` (A directory and SOS, B attendance and domestic workers, C meetings).
+  No code. Next: approval to build part A; live smoke testing comes after.
+### 2026-12-30 — `TEST.md` written (not committed)
+- Test coverage per API and five break scenarios per feature. No full live-server smoke test yet.
+  Next: run the smoke flows in `TEST.md` when asked.
+### 2026-12-30 — `SMLY.IO.docx` marked with what is built
+- Struck through 88 features and 396 API/WebSocket rows. Left open: 12 missing or partly built
+  features, organization create and delete, `ws/dashboard/`. Document only, no code.
 ### 2026-12-30 — M20 part B Backup and restore committed on `Rayyan`
 - Daily task and `manage.py backup`: both databases by `pg_dump` and `private_media/`, encrypted
   as written (AES-256-GCM), 30 copies. `manage.py restore_backup` into empty targets only.

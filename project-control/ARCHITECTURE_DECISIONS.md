@@ -166,6 +166,7 @@ archive, with access limited and audited.
 | 097 | Accepted | PDFs use Noto Sans Devanagari with uharfbuzz; non-English table cells are paragraphs, because ReportLab misplaces Hindi vowel signs in plain cells | Checked by rendering, 2026-12-30 |
 | 098 | Accepted | Society admins read their society's audit logs and their members' sign-ins; the app makes daily encrypted backups and keeps 30 | User, 2026-12-30 |
 | 099 | Accepted | Backups are encrypted as they are written and include the uploads; restore is a command into empty targets, never an API | M20 plan, 2026-12-30 |
+| 100 | Accepted | M21: full meetings with chosen invitees; directory of emergency numbers, staff, providers; staff attendance on and domestic workers off by default, per society; resident SOS to guards and admins | User, 2026-12-30 |
 
 ## Open questions (with the module that needs the answer)
 1. Answered 2026-12-29: see 039.
@@ -173,3 +174,12 @@ archive, with access limited and audited.
 3. M00: cloud storage provider and hosting target?
 4. M11: OCR provider? Storage and retention answered 2026-12-29: see 040.
 6. Features with no endpoints: answered 2026-12-29, see 041.
+
+## ADR 101 — Directory and resident SOS (2026-12-30)
+- The directory lists emergency numbers, current staff and active providers; never residents.
+  Readers: current residents, guards, holders of `directory.manage`; anyone else gets 404.
+- Emergency numbers are text (3 to 20 characters), because 100 and 108 are valid numbers.
+- SOS needs a flat the caller lives in. It reaches holders of `notification.emergency` (guards and
+  admins) and the others living in the flat; a landlord living elsewhere is not told.
+- One SOS per flat per minute, counted from the audit log under a lock on the flat, so a cache
+  outage cannot block a call for help. The note goes in the message, not in the audit log.

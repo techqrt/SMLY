@@ -91,6 +91,19 @@ class EmergencySerializer(serializers.Serializer):
         return validated_data
 
 
+class SosSerializer(serializers.Serializer):
+    flat_id = serializers.IntegerField(min_value=1)
+    note = serializers.CharField(max_length=150, required=False, allow_blank=True, default="")
+
+    def create(self, validated_data: dict) -> dict:
+        return validated_data
+
+
+class SosData(serializers.Serializer):
+    flatId = serializers.IntegerField()
+    told = serializers.IntegerField()
+
+
 def _known_placeholders(value: str) -> str:
     if unknown(value):
         raise serializers.ValidationError(
