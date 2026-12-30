@@ -109,11 +109,31 @@ Columns: OK = a test got success, Refused = a test was refused, Invalid = a test
 |---|---|---|---|
 | GET `/health/` | yes | **no** | **no** |
 
-1. [ ] A load balancer polls it every second
-2. [ ] Database is down but the check still says healthy
-3. [ ] Redis or worker is down and nothing reports it
-4. [ ] Attacker reads version or config from the reply
-5. [ ] Host header not in ALLOWED_HOSTS makes probes fail
+1. [x] A load balancer polls it every second
+2. [x] Database is down but the check still says healthy
+3. [x] Redis or worker is down and nothing reports it
+4. [x] Attacker reads version or config from the reply
+5. [x] Host header not in ALLOWED_HOSTS makes probes fail
+
+**Tested 2026-12-30** (`[x]` means tried, not that it held): Daphne with `DEBUG=False`, PostgreSQL
+and `fakeredis` behind proxies that could refuse or hang. The 8 tests in `test_health.py` pass.
+
+| # | Result |
+|---|---|
+| 1 | **Holds.** 2,120 calls, up to 100 at once, all 200; p99 232 ms at 100; database connections did not grow. No rate limit |
+| 2 | **Holds when unreachable:** refused gives 503 at once, hanging gives 503 after 3 s, recovers by itself. A missing archive database gives 503 (fixed). **Gap:** says healthy with no tables or a read-only database |
+| 3 | **Holds for `REDIS_URL`:** refused or hanging (2 s) gives 503. **Gap:** says healthy with no worker or beat running, or with a separate `CACHE_URL` server down |
+| 4 | **Holds.** No versions, paths or errors in the reply; `Server: daphne` (no version). Schema 401, admin 404 |
+| 5 | **Confirmed:** an unlisted `Host`, including a bare IP, gets 400, so probes must send a listed name |
+
+Also found:
+- Fixed the same day: `HEAD /health/` returned 405; it now answers like `GET`. The archive database
+  is now checked and reported as `archive`; live, a missing one gave 503 and restoring it gave 200.
+- With both databases and Redis hanging, a probe takes 8 s: set the probe timeout above that.
+- With `SECURE_HTTPS` on (the default), a plain HTTP probe gets 301. Behind a proxy that handles
+  TLS, start Daphne with `--proxy-headers` and have the proxy send both `X-Forwarded-Proto` and
+  `X-Forwarded-For`, or every request redirects. Tried: 200 with both, 301 without.
+- Not tried: a real load balancer, a real Redis server, a long outage.
 
 ## M01
 

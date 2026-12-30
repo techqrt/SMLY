@@ -181,6 +181,8 @@ repeated stock request is recorded twice.
 - [ ] Backup taken and restored successfully on the production server (`docs/BACKUP_AND_RESTORE.md`);
       `BACKUP_KEY` stored away from it
 - [ ] Health check, error monitoring and logging in place
+- [ ] Probes use `GET` with a listed `Host`; behind a TLS proxy, Daphne runs with `--proxy-headers`
+- [ ] The worker and beat are monitored separately: `/health/` does not check them
 - [ ] Razorpay live keys and webhook secret configured and tested
 
 ## M19 part A record (2026-12-30)

@@ -1,8 +1,15 @@
 # Implementation Status
 
-**Active module:** idle socket fix · committed on `Rayyan` · **Next:** M08 test-mode run still open
+**Active module:** `TEST.md` break tests, M00 done · **Next:** M01 when asked; M08 test-mode run still open
 
 ## Log
+### 2026-12-30 — M00 break tests
+- `GET /health/` tried live against its five scenarios (results in `TEST.md`).
+- Fixed: the archive database is checked (`data.archive`, 503 when down); `HEAD` is answered.
+  574 tests and schema validation pass.
+- Gaps left: no check of migrations, worker, beat or `CACHE_URL`.
+- Deployment rule: behind a TLS proxy, `daphne --proxy-headers` plus both forwarded headers.
+
 ### 2026-12-30 — Idle socket fix
 - Channel layer Redis `socket_timeout` is 15 seconds; `redis==8.2.1` pinned; `lupa==2.9` added for
   the new test.
