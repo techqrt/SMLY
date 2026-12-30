@@ -1,4 +1,4 @@
-"""Who reads which post.
+"""Who reads which post and poll.
 
 Holders of a community permission see all of their society's. A current owner, tenant or family
 member sees what is addressed to their flat's wing or to everyone, wherever they live.
@@ -8,7 +8,7 @@ from django.db.models import Q, QuerySet
 from smly_apps.access.permission_registry import Perm
 from smly_apps.common.permissions import IsMember
 from smly_apps.common.tenancy import TenantScope
-from smly_apps.community.models import Post
+from smly_apps.community.models import Poll, Post
 from smly_apps.organizations.dates import today
 from smly_apps.residents.access import current_occupancies
 from smly_apps.residents.models import Occupancy
@@ -20,12 +20,8 @@ def full_societies(scope: TenantScope) -> frozenset:
 
 def visible_posts(scope: TenantScope, user, kind: str) -> QuerySet:
     query = Q(society_id__in=full_societies(scope))
-    own = current_occupancies(user, scope.society_ids).select_related("flat", "society__organization")
-    for row in own:
-        audience = Q(wing_ids=[])
-        if row.flat.wing_id:
-            audience |= Q(wing_ids__contains=[row.flat.wing_id])
-        seen = Q(society_id=row.society_id) & audience
+    for row in _homes(scope, user):
+        seen = _addressed(row)
         # A cancelled event stays in view, so that people learn it is off.
         if kind != Post.Kind.EVENT:
             seen &= Q(removed_at__isnull=True)
@@ -35,8 +31,27 @@ def visible_posts(scope: TenantScope, user, kind: str) -> QuerySet:
     return Post.objects.filter(query, kind=kind)
 
 
-def audience_of(post: Post) -> list:
-    """The accounts of the current residents the post is addressed to."""
+def visible_polls(scope: TenantScope, user) -> QuerySet:
+    query = Q(society_id__in=full_societies(scope))
+    for row in _homes(scope, user):
+        query |= _addressed(row)
+    return Poll.objects.filter(query)
+
+
+def _homes(scope: TenantScope, user) -> QuerySet:
+    return current_occupancies(user, scope.society_ids).select_related("flat", "society__organization")
+
+
+def _addressed(row: Occupancy) -> Q:
+    """What goes to the whole society or to the flat's wing."""
+    audience = Q(wing_ids=[])
+    if row.flat.wing_id:
+        audience |= Q(wing_ids__contains=[row.flat.wing_id])
+    return Q(society_id=row.society_id) & audience
+
+
+def audience_of(post: Post | Poll) -> list:
+    """The accounts of the current residents it is addressed to."""
     current = Occupancy.objects.filter(
         society_id=post.society_id, end_date__isnull=True, resident__is_active=True
     )

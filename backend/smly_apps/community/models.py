@@ -70,3 +70,50 @@ class EventReply(TimeStampedModel):
     class Meta:
         db_table = "community_event_replies"
         constraints = [models.UniqueConstraint(fields=["event", "flat"], name="community_replies_one_per_flat")]
+
+
+class Poll(SocietyScopedModel):
+    class Voters(models.TextChoices):
+        OWNERS = "owners"
+        RESIDENTS = "residents"
+
+    question = models.CharField(max_length=200)
+    details = models.TextField(max_length=2000, blank=True, default="")
+    wing_ids = models.JSONField(default=list, blank=True)
+    """Empty means the whole society."""
+    voters = models.CharField(max_length=10, choices=Voters.choices)
+    closes_at = models.DateTimeField()
+    closed_at = models.DateTimeField(null=True, blank=True)
+    """Set when closed by hand before its time."""
+    closed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    published_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+
+    class Meta:
+        db_table = "polls"
+        indexes = [models.Index(fields=["society", "-created_at"], name="polls_list")]
+
+
+class PollOption(models.Model):
+    """The count is kept here. No row ties a voter to a choice."""
+
+    poll = models.ForeignKey(Poll, on_delete=models.PROTECT, related_name="options")
+    text = models.CharField(max_length=150)
+    position = models.PositiveSmallIntegerField()
+    votes = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        db_table = "poll_options"
+
+
+class PollBallot(TimeStampedModel):
+    """That a flat has voted, not what it chose."""
+
+    poll = models.ForeignKey(Poll, on_delete=models.PROTECT, related_name="ballots")
+    flat = models.ForeignKey("units.Flat", on_delete=models.PROTECT, related_name="+")
+    voted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+
+    class Meta:
+        db_table = "poll_ballots"
+        constraints = [models.UniqueConstraint(fields=["poll", "flat"], name="poll_ballots_one_per_flat")]

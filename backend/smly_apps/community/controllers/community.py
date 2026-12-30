@@ -17,6 +17,7 @@ from smly_apps.community.models import Post
 from smly_apps.community.serializers.request import posts as request_of
 from smly_apps.community.serializers.response import schema
 from smly_apps.community.views.files import PostFileView
+from smly_apps.community.views.polls import PollView
 from smly_apps.community.views.posts import PostView
 from smly_apps.community.views.replies import ReplyView
 
@@ -165,6 +166,64 @@ class ReplyController:
     @permission_classes([CanManage])
     def replies(request: Request, post_id: int) -> Response:
         return _replies(request, post_id=post_id)
+
+
+PollList = get_all_serializer("PollListSerializer", {**SORT, "closesAt": "closes_at"}, FILTERS)
+PollResponse = envelope("CommunityPoll", schema.PollData())
+PollListResponse = envelope("CommunityPollList", page_of("CommunityPoll", schema.PollData))
+PollResultsResponse = envelope("CommunityPollResults", schema.PollResultsData())
+
+
+@SerializerValidations(serializer=PollList).validate
+def _polls(request: Request) -> Response:
+    return PollView().get_all_extract(request.params, request.scope, request.user)
+
+
+@SerializerValidations(serializer=request_of.CreatePollSerializer).validate
+def _create_poll(request: Request) -> Response:
+    return PollView().create_extract(request.params, request.scope, request.user)
+
+
+@SerializerValidations(serializer=request_of.PollVoteSerializer).validate
+def _vote(request: Request, poll_id: int) -> Response:
+    return PollView().vote_extract(request.params, request.scope, request.user, poll_id)
+
+
+class PollController:
+    @extend_schema(
+        methods=["GET"], operation_id="community_polls_list",
+        parameters=SwaggerPage.get_all_parameters(("createdAt", "closesAt"), tuple(FILTERS)),
+        responses=PollListResponse, tags=TAGS,
+    )
+    @_write(request_of.CreatePollSerializer, PollResponse, 201)
+    @api_view(["GET", "POST"])
+    @permission_classes([by_method(GET=CanRead, POST=CanManage)])
+    def collection(request: Request) -> Response:
+        return _create_poll(request) if request.method == "POST" else _polls(request)
+
+    @extend_schema(methods=["GET"], responses=PollResponse, tags=TAGS)
+    @api_view(["GET"])
+    @permission_classes([CanRead])
+    def detail(request: Request, poll_id: int) -> Response:
+        return PollView().get_extract(request.scope, request.user, poll_id)
+
+    @extend_schema(methods=["GET"], responses=PollResultsResponse, tags=TAGS)
+    @api_view(["GET"])
+    @permission_classes([CanRead])
+    def results(request: Request, poll_id: int) -> Response:
+        return PollView().results_extract(request.scope, request.user, poll_id)
+
+    @_write(request_of.PollVoteSerializer, PollResponse)
+    @api_view(["POST"])
+    @permission_classes([CanRead])
+    def vote(request: Request, poll_id: int) -> Response:
+        return _vote(request, poll_id=poll_id)
+
+    @extend_schema(methods=["POST"], request=None, responses=PollResponse, tags=TAGS)
+    @api_view(["POST"])
+    @permission_classes([CanManage])
+    def close(request: Request, poll_id: int) -> Response:
+        return PollView().close_extract(request.scope, request.user, poll_id)
 
 
 class FileController:

@@ -32,5 +32,23 @@ class ReplyRequest:
 
 
 @dataclass
+class CreatePollRequest:
+    society_id: int
+    question: str
+    details: str
+    options: list
+    wing_ids: list
+    voters: str
+    closes_at: datetime
+    notify: bool
+
+
+@dataclass
+class VoteRequest:
+    flat_id: int
+    option_id: int
+
+
+@dataclass
 class FileRequest:
     file: object

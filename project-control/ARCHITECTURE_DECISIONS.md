@@ -147,6 +147,7 @@ archive, with access limited and audited.
 |---|---|---|---|
 | 087 | Accepted | Polls: one vote per flat, admin picks owners or residents; secret, results live. Events take one reply per flat. Owner and tenant both see every post and poll; no owners-only posts | User, 2026-12-29 |
 | 088 | Built in M15 | One `community_posts` table for announcements, notices and events; the kind comes from the path. Reading uses any current occupancy, not `viewer_occupancies`; replying needs living in the flat | A landlord elsewhere must see posts (user, 2026-12-29) |
+| 089 | Built in M15 | A vote adds to a count on the option; the ballot holds only poll, flat and person | A votes table written with the ballot shares its transaction id, which would link voter and choice |
 
 ## Open questions (with the module that needs the answer)
 1. Answered 2026-12-29: see 039.

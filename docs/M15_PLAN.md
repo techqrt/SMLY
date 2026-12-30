@@ -1,6 +1,6 @@
 # M15 Community: Plan (2026-12-29)
 
-Status: part A approved and built 2026-12-30 (444 tests). Part B not started.
+Status: parts A and B approved and built 2026-12-30 (449 tests).
 
 ## 1. Requirement
 Society admins publish announcements, notices and events, and run polls. Residents read what is
@@ -29,9 +29,8 @@ reactions, guest lists, event reminders, paid events, scheduled publishing.
 | `community_post_files` | A | post, file, name, type |
 | `event_replies` | A | event, flat, coming or not, number of people, who replied, when (one per flat per event) |
 | `polls` | B | society, question, details, audience, who votes, closes at, closed at and by |
-| `poll_options` | B | poll, text, position |
+| `poll_options` | B | poll, text, position, vote count |
 | `poll_ballots` | B | poll, flat, who voted, when (one per flat per poll) |
-| `poll_votes` | B | poll, option (random id; no voter, flat or time) |
 
 One table serves the three post kinds, since they differ by a few fields.
 
@@ -71,8 +70,10 @@ with `DELETE` on its link route; the row is kept.
   anyone living in the flat (owner, tenant or family). Owners and tenants in the audience see
   every poll and its counts, including those they cannot vote in. Two people trying at the same moment give one vote.
 - **Secret, with live results.** Anyone who can see the poll sees the counts while it is open.
-  Admins also see how many flats have voted, not which. Votes are stored apart from ballots,
-  so the database does not record who chose what. In a small poll, someone watching the counts
+  Admins also see how many flats have voted, not which. A ballot records only that
+  the flat voted and the choice adds to the option's count, so no row ties a voter to a choice.
+  Someone with direct database access could still work out the latest voter of an option from
+  PostgreSQL's internal transaction ids. In a small poll, someone watching the counts
   as a neighbour votes could still work out that choice.
 - Publishing, changing, removing and closing are audited. Votes are not logged.
 

@@ -138,6 +138,12 @@ notification fault does not fail the post, one reply per flat, no reply after st
 cancellation, society-time entry, file type, links re-checked, schema, 444 tests. Open: no
 live-server run; no real push; files not virus-scanned.
 
+## M15 part B record (2026-12-30)
+Passed: one vote per flat including two at once, owner-only and resident voting, landlord and
+tenant both see, wing audience, option from another poll, closed early or by time, role and
+society isolation, results name no voter, schema, 449 tests. Open: no live-server run; a
+database operator could still infer the latest voter of an option from transaction ids.
+
 ## Before production
 - [ ] SMS provider chosen, its sender class written, `SMS_SENDER` and `OTP_SENDER` set
 - [ ] `DEBUG` off; hosts and CORS restricted; secrets from environment

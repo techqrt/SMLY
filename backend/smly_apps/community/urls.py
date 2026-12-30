@@ -3,6 +3,7 @@ from django.urls import path
 
 from smly_apps.community.controllers.community import (
     FileController,
+    PollController,
     ReplyController,
     announcements,
     events,
@@ -11,6 +12,11 @@ from smly_apps.community.controllers.community import (
 
 urlpatterns = [
     path("community-files/<str:token>/", FileController.download),
+    path("polls/", PollController.collection),
+    path("polls/<int:poll_id>/", PollController.detail),
+    path("polls/<int:poll_id>/vote/", PollController.vote),
+    path("polls/<int:poll_id>/results/", PollController.results),
+    path("polls/<int:poll_id>/close/", PollController.close),
     path("events/<int:post_id>/reply/", ReplyController.reply),
     path("events/<int:post_id>/replies/", ReplyController.replies),
 ]

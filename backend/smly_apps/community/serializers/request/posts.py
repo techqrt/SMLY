@@ -3,10 +3,13 @@ from rest_framework import serializers
 from smly_apps.community.dataclasses.request import (
     CreateAnnouncementRequest,
     CreateEventRequest,
+    CreatePollRequest,
     CreatePostRequest,
     FileRequest,
     ReplyRequest,
+    VoteRequest,
 )
+from smly_apps.community.models import Poll
 from smly_apps.organizations.serializers.request.organization import ChangesSerializer
 
 
@@ -89,6 +92,33 @@ class EventReplySerializer(serializers.Serializer):
 
     def create(self, validated_data: dict) -> ReplyRequest:
         return ReplyRequest(**validated_data)
+
+
+class CreatePollSerializer(serializers.Serializer):
+    society_id = _id()
+    question = serializers.CharField(max_length=200)
+    details = serializers.CharField(max_length=2000, required=False, allow_blank=True, default="")
+    options = serializers.ListField(child=serializers.CharField(max_length=150), min_length=2, max_length=10)
+    wing_ids = _wings(required=False, default=list)
+    voters = serializers.ChoiceField(choices=Poll.Voters.values)
+    closes_at = WallClockField()
+    notify = serializers.BooleanField(required=False, default=True)
+
+    def validate_options(self, value: list) -> list:
+        if len({text.casefold() for text in value}) != len(value):
+            raise serializers.ValidationError("Each option must be different")
+        return value
+
+    def create(self, validated_data: dict) -> CreatePollRequest:
+        return CreatePollRequest(**validated_data)
+
+
+class PollVoteSerializer(serializers.Serializer):
+    flat_id = _id()
+    option_id = _id()
+
+    def create(self, validated_data: dict) -> VoteRequest:
+        return VoteRequest(**validated_data)
 
 
 class CommunityFileSerializer(serializers.Serializer):

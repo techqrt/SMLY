@@ -19,6 +19,7 @@ CATEGORIES = {
     "announcement": Category.SOCIETY,
     "notice": Category.SOCIETY,
     "event": Category.SOCIETY,
+    "poll": Category.SOCIETY,
 }
 
 

@@ -1,8 +1,15 @@
 # Implementation Status
 
-**Active module:** M15 · part A built · **Next:** M15 part B (polls) after approval; M08 test-mode run still open
+**Active module:** M15 · parts A and B built · **Next:** the M16 plan; M08 test-mode run still open
 
 ## Log
+### 2026-12-30 — M15 part B Polls committed on `Rayyan`
+- `community/polls/`: list, publish, get, `vote/`, `results/`, `close/`. `community.0002`;
+  `access.0021` renames the two permissions to mention polls.
+- One vote per flat, by owners or by whoever lives there (chosen per poll). Counts are live. No
+  row ties a voter to a choice: the count is kept on the option (the plan had a votes table).
+- Results: 449 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not tried: a live-server run, real push.
 ### 2026-12-30 — M15 part A Announcements, notices and events committed on `Rayyan`
 - `smly_apps/community` under `api/v1/community/`: `announcements/`, `notices/`, `events/` with
   files and short-lived links; `events/{id}/reply/` (one per flat) and `replies/` for admins.

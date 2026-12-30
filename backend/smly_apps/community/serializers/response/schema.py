@@ -54,3 +54,43 @@ class EventReplyData(serializers.Serializer):
     people = _int()
     repliedBy = _text()
     repliedAt = _time()
+
+
+class PollOptionData(serializers.Serializer):
+    optionId = _int()
+    text = _text()
+
+
+class PollFlatData(serializers.Serializer):
+    flatId = _int()
+    canVote = serializers.BooleanField()
+    voted = serializers.BooleanField()
+
+
+class PollData(serializers.Serializer):
+    pollId = _int()
+    societyId = _int()
+    question = _text()
+    details = _text()
+    wingIds = serializers.ListField(child=_int())
+    voters = _text()
+    closesAt = _time()
+    closedAt = _time(allow_null=True)
+    createdAt = _time()
+    isOpen = serializers.BooleanField()
+    publishedBy = _text(required=False)
+    options = PollOptionData(many=True)
+    myFlats = PollFlatData(many=True)
+
+
+class PollResultData(serializers.Serializer):
+    optionId = _int()
+    text = _text()
+    votes = _int()
+
+
+class PollResultsData(serializers.Serializer):
+    pollId = _int()
+    isOpen = serializers.BooleanField()
+    totalVotes = _int()
+    options = PollResultData(many=True)

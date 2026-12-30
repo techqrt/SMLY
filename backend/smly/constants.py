@@ -107,6 +107,8 @@ class Constants:
     community_post_removed = "This post has been removed"
     community_event_closed = "This event no longer takes replies"
     community_file_limit = "A post can have at most 5 files"
+    poll_closed = "This poll is closed"
+    poll_voted = "This flat has already voted"
     work_wrong_state = "This cannot be done in the work order's present state"
     work_complaint_closed = "This complaint is already closed"
     ocr_not_configured = "Reading documents is not set up; type the details"
