@@ -155,6 +155,7 @@ archive, with access limited and audited.
 |---|---|---|---|
 | 091 | Accepted | Amenity fees are one-off bills to the flat; approval is set per amenity; owner and tenant may both book; parking is not charged | User, 2026-12-30 |
 | 092 | Built in M17 | Booking writes lock the society, then the booking, then the bill; a resident sees a flat's bookings from the day they moved in; an admin's booking is approved at once | No double booking; a new occupant does not see earlier ones |
+| 093 | Built in M17 | `parking/vehicles/` uses the gate's resident vehicles; an admin may change or remove one, never add one | Only a resident lets a vehicle in unasked (ADR 069) |
 
 ## Open questions (with the module that needs the answer)
 1. Answered 2026-12-29: see 039.

@@ -1,6 +1,6 @@
 # M17 Amenities and Parking: Plan (2026-12-30)
 
-Status: part A approved and built 2026-12-30 (465 tests). Part B not started.
+Status: parts A and B approved and built 2026-12-30 (469 tests).
 
 ## 1. Requirement
 Residents reserve the clubhouse, pool, gym or hall. Admins set when each is open, what it costs
@@ -43,7 +43,7 @@ Vehicles stay in the existing table; `parking/vehicles/` reads and writes the sa
 | `amenities/my-bookings/` | A | the signed-in resident |
 | `parking/slots/`, `parking/allocations/` read | B | `parking.view` (society admin, guard); residents their flats' allocations |
 | `parking/slots/`, `parking/allocations/` write | B | `parking.manage` (society admin) |
-| `parking/vehicles/` | B | as resident vehicles today, plus `parking.manage` |
+| `parking/vehicles/` | B | as resident vehicles today; `parking.manage` may change the type or remove, not register |
 
 ## 7. Rules
 - A flat's owner and tenant may both book for it, the owner even when living elsewhere, and so

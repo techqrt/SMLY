@@ -156,6 +156,11 @@ excluded, cancel with unpaid and paid bill, free amenity, hours, length and date
 and capacity, two at once, admin move, setup checks across societies, schema, 465 tests. Open:
 no live-server run; no online payment of an amenity bill against Razorpay.
 
+## M17 part B record (2026-12-30)
+Passed: one holder per slot, history, owner and tenant see the flat's slot, neighbour and guard
+limits, vehicle of another flat, moved-out vehicle hidden, admin cannot register, society
+isolation, schema, 469 tests. Open: no live-server run.
+
 ## Before production
 - [ ] SMS provider chosen, its sender class written, `SMS_SENDER` and `OTP_SENDER` set
 - [ ] `DEBUG` off; hosts and CORS restricted; secrets from environment

@@ -1,8 +1,16 @@
 # Implementation Status
 
-**Active module:** M17 · part A built · **Next:** M17 part B (parking) after approval; M08 test-mode run still open
+**Active module:** M17 · parts A and B built · **Next:** the M18 plan; M08 test-mode run still open
 
 ## Log
+### 2026-12-30 — M17 part B Parking committed on `Rayyan`
+- `smly_apps/parking` under `api/v1/parking/`: `slots/`, `allocations/`, `vehicles/` (the same
+  rows as `gate-operations/resident-vehicles/`). `access.0024` seeds `parking.view` (society
+  admin, guard) and `parking.manage` (society admin). `parking.0001`.
+- One holder per slot; ending keeps history. Admins may correct or remove a vehicle but not
+  register one, since a registration enters the gate without approval.
+- Results: 469 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not tried: a live-server run.
 ### 2026-12-30 — M17 part A Amenities and bookings committed on `Rayyan`
 - `smly_apps/amenities` under `api/v1/amenities/`: amenities, `{id}/availability/`, `bookings/`
   (book, move, approve, reject, cancel), `my-bookings/`. `access.0023` seeds `amenity.view` /
