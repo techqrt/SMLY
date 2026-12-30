@@ -819,11 +819,19 @@ late fee.
 | GET `payments/account/` | yes | yes | **no** |
 | PUT `payments/account/` | yes | yes | yes |
 
-1. [ ] Test keys saved in production
-2. [ ] Key of another society pasted
-3. [ ] Account changed, old payments become unrefundable
-4. [ ] Secret sent in a URL or logged by the client
-5. [ ] Disabled while payments are in flight
+1. [x] Test keys saved in production
+2. [x] Key of another society pasted
+3. [x] Account changed, old payments become unrefundable
+4. [x] Secret sent in a URL or logged by the client
+5. [x] Disabled while payments are in flight
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Gap.** A test key is saved with `DEBUG=False`; keys are never checked with Razorpay, so a wrong key and secret are accepted |
+| 2 | **Gap.** Another society saves Green's `key_id` with no warning |
+| 3 | **Gap.** Changing `key_id` needs no confirmation. Refunds of old payments are then refused, a payment captured on an open order is never recorded, and the manual reconciliation run returns 502 |
+| 4 | **Holds.** Secrets are not returned, stored plain, logged or audited. A secret a client puts in the URL itself reaches the server log |
+| 5 | **Holds** for payments in flight: initiate 503, verify still records. **Gap.** A save without `is_active` switches a disabled account back on |
 
 ### Online payment
 
@@ -833,11 +841,19 @@ late fee.
 | GET `payments/my-transactions/` | yes | **no** | **no** |
 | POST `payments/verify/` | yes | yes | yes |
 
-1. [ ] User closes the app after paying, before verify
-2. [ ] Pay tapped twice, two orders, two debits
-3. [ ] Cash recorded while the online payment is in progress
-4. [ ] Forged verify request with another order id
-5. [ ] Amount or bill changes between initiate and capture
+1. [x] User closes the app after paying, before verify
+2. [x] Pay tapped twice, two orders, two debits
+3. [x] Cash recorded while the online payment is in progress
+4. [x] Forged verify request with another order id
+5. [x] Amount or bill changes between initiate and capture
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Holds.** The 15-minute job records it. Until then the same payer gets the same order back |
+| 2 | **Gap.** 4 parallel taps give 4 orders; owner and tenant each get an order. Both debits are taken, the second is held as unapplied |
+| 3 | **Holds** for money (all of it held as unapplied). **Gap.** Neither the payer nor an admin is told |
+| 4 | **Holds.** Another order id or secret: 400. Another payment's id, signed: nothing recorded |
+| 5 | **Holds.** Cancelled bill, other amount or currency, already paid: held as unapplied; authorised only: nothing recorded |
 
 ### Webhook
 
@@ -845,11 +861,19 @@ late fee.
 |---|---|---|---|
 | POST `payments/webhook/razorpay/{webhook_ref}/` | yes | yes | yes |
 
-1. [ ] Razorpay retries deliver the same event many times
-2. [ ] Events arrive out of order
-3. [ ] Forged signature flood
-4. [ ] Server down during capture
-5. [ ] Secret rotated in Razorpay but not here
+1. [x] Razorpay retries deliver the same event many times
+2. [x] Events arrive out of order
+3. [x] Forged signature flood
+4. [x] Server down during capture
+5. [x] Secret rotated in Razorpay but not here
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Holds.** 10 parallel copies, new event ids and `order.paid`: one payment |
+| 2 | **Holds.** Failed after captured stays paid; captured after failed is recorded |
+| 3 | **Holds.** 400, then 429 after 600 a minute from one address. **Gap.** 12 oddly shaped bodies with a valid signature give 500 |
+| 4 | **Holds.** Past 6 days the 15-minute job stops asking; the manual run (35 days) records it |
+| 5 | **Gap.** Events are refused and nothing shows it to anyone. Re-saving the same new secret drops the old one before its 25 hours end |
 
 ### Refunds, transactions, reconciliation
 
@@ -865,11 +889,59 @@ late fee.
 | GET `payments/transactions/{transaction_id}/receipt/` | yes | yes | **no** |
 | POST `payments/transactions/{transaction_id}/reconcile/` | yes | yes | **no** |
 
-1. [ ] Refund clicked twice
-2. [ ] Refund when the fund no longer has the money
-3. [ ] Refund done in Razorpay's dashboard directly
-4. [ ] Reconcile run repeatedly while settlement is pending
-5. [ ] Unapplied money forgotten and never returned
+1. [x] Refund clicked twice
+2. [x] Refund when the fund no longer has the money
+3. [x] Refund done in Razorpay's dashboard directly
+4. [x] Reconcile run repeatedly while settlement is pending
+5. [x] Unapplied money forgotten and never returned
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Holds** with one key (5 parallel: one refund) and for the total. **Gap.** Two identical partial refunds with fresh keys both go |
+| 2 | **Holds.** 409, nothing changes |
+| 3 | **Gap.** The bill stays paid and the fund unchanged; only a note on the transaction. Refunding here is refused, so it cannot be recorded |
+| 4 | **Holds.** One fee expense. **Gap.** One order Razorpay rejects makes the whole run 502; a report row with a text amount gives 500 |
+| 5 | **Gap.** No notice or reminder to anyone; found only by filtering transactions on `unapplied` |
+
+M08 totals: about 1,200 live requests against a stand-in gateway. Owners of other flats, another
+society's admin and no token were refused; only RWP can set keys. The 42 payment tests pass.
+Not tried: the real Razorpay (test mode), and Celery beat (the tasks were run by hand).
+
+**Gaps found:**
+
+1. Two orders can be paid for one bill (double tap, or owner and tenant).
+2. Nobody is told about unapplied money or a refund.
+3. A refund made in Razorpay's dashboard cannot be recorded.
+4. Changing `key_id` needs no confirmation and strands old payments.
+5. One rejected order fails the whole reconciliation run.
+6. Saving without `is_active` re-enables a disabled account.
+7. Two societies can hold one `key_id` with no warning.
+8. Keys are not checked on save; test keys are accepted in production.
+9. Oddly shaped signed webhook bodies and report rows give 500.
+10. Re-saving the same webhook secret ends the old one early.
+11. A wrong webhook secret is invisible to staff.
+12. Two identical partial refunds need no confirmation.
+
+**Also seen:** a resident who moves out can no longer open their payment list or receipts; the
+"settled amount differs" note stays after a later report matches.
+
+**Fixed 2026-12-30 (ADR 112), retested live.** The tables above show what was found before this.
+
+1. `initiate/` first records money already taken on the bill's open orders. A second tap while an
+   order is being made is 409; a second resident needs `confirm=true` for 30 minutes.
+2. The payer and those with `payment.view` are told of unapplied money, refunds and failed refunds.
+3. `POST payments/refunds/` with `razorpay_refund_id` records a dashboard refund after asking
+   Razorpay. Admins are told when one arrives by webhook.
+4, 7, 8. A changed key with live payments, a key another society uses, and a test key outside
+   `DEBUG` need `confirm=true`. Keys are checked with Razorpay before saving.
+5. A rejected order or unreadable report row is listed in `differences`; the run goes on.
+6. Leaving out `is_active` keeps it.
+9. Wrong shapes are 400 and are not marked as seen.
+10. The old webhook secret is replaced only when the secret changes.
+11. The account shows `lastAcceptedAt` and `lastRejectedAt` (migration `payments/0002`).
+12. A repeated refund amount on one payment needs `confirm=true`.
+
+Full suite: 635 tests pass. Live retest: no 500 from the application.
 
 ## M09
 

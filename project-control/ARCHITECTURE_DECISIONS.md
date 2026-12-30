@@ -287,3 +287,15 @@ archive, with access limited and audited.
 - `bills/cancel-month/` needs `maintenance.adjust` and never cancels a bill holding money.
 - Generation re-creates cancelled bills only when asked. This replaces the M07 rule that manual
   generation always did.
+
+## ADR 112 — Online payment safeguards (2026-12-30, user approved)
+- Before a new order, money taken on the bill's open orders is recorded. Another resident's order
+  from the last 30 minutes needs `confirm=true`. Two orders can still both be paid after a
+  confirm or after 30 minutes; the second is held as unapplied.
+- A refund made in Razorpay's dashboard is recorded by its id, checked with Razorpay, and takes
+  money from the fund like any refund.
+- Saving keys asks Razorpay to accept them. Risky saves need one `confirm=true` that covers every
+  warning shown.
+- Held money and refunds notify the payer and `payment.view` holders (`payments/notices.py`).
+- The account records when a webhook was last accepted and last refused. Anyone who knows the
+  address can set the refused time, so it is a hint, not proof of a wrong secret.

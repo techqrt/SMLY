@@ -4,6 +4,7 @@ Locks are taken in one order: bill, then transaction, then fund.
 """
 import datetime as dt
 import hashlib
+import re
 from decimal import Decimal
 
 from django.db import transaction
@@ -21,9 +22,35 @@ from smly_apps.organizations.dates import today, zone_of
 from smly_apps.payments.errors import GatewayRejected, GatewayUnavailable
 from smly_apps.payments.gateway import gateway_for
 from smly_apps.payments.models import GatewayTransaction, Refund
+from smly_apps.payments.notices import tell
 
 Status = GatewayTransaction.Status
 RECORDED = (Status.PAID, Status.UNAPPLIED)
+GATEWAY_ID = re.compile(r"[A-Za-z0-9_]{1,60}")
+MAX_PAISE = 10**11
+
+
+def gateway_id(value) -> str:
+    """The id, or "" for anything Razorpay would not send."""
+    return value if isinstance(value, str) and GATEWAY_ID.fullmatch(value) else ""
+
+
+def whole(value, least: int = 0, most: int = MAX_PAISE) -> bool:
+    return type(value) is int and least <= value <= most
+
+
+def readable(payment: dict) -> bool:
+    """Whether a payment can be acted on. Checked because a wrong shape must not become a 500."""
+    if not gateway_id(payment.get("id")) or not isinstance(payment.get("status"), str):
+        return False
+    if payment["status"] != "captured":
+        return True
+    created = payment.get("created_at")
+    return (
+        whole(payment.get("amount"), 1)
+        and isinstance(payment.get("currency"), str)
+        and (created is None or whole(created, 10**9, 4_200_000_000))
+    )
 
 
 def rupees(paise: int) -> Decimal:
@@ -60,7 +87,7 @@ def _audit(action: str, row, actor, values: dict) -> None:
 def settle(transaction_id: int, payment: dict) -> GatewayTransaction:
     """Takes what Razorpay says about a payment of this order and records it at most once."""
     found = GatewayTransaction.objects.get(pk=transaction_id)
-    if payment.get("order_id") != found.order_id or not payment.get("id"):
+    if payment.get("order_id") != found.order_id or not readable(payment):
         return found
     with transaction.atomic():
         bill = _lock_bill(found.bill_id)
@@ -109,6 +136,8 @@ def _record(bill: Bill, row: GatewayTransaction, payment: dict) -> None:
         row.status, row.unapplied_amount, row.issue = Status.UNAPPLIED, amount, problem
         row.save()
         _audit("online_payment_unapplied", row, row.payer, {"amount": amount, "why": problem})
+        text = "{money} paid for bill {number}, flat {flat}, is not on the bill and waits to be refunded. " + problem
+        tell("payment_unapplied", row, text, amount, dedupe=f"payment-unapplied:{row.pk}")
         return
     now = today(bill.society)
     paid_on = now
@@ -159,6 +188,7 @@ def finish_refund(refund_id: int, status: str, gateway_refund_id: str = "") -> R
         _audit(f"refund_{status}", refund, None, {"amount": refund.amount})
         if status == "failed":
             _give_back(bill, row, refund)
+            tell("payment_refund_failed", row, "The {money} refund for bill {number}, flat {flat}, failed", refund.amount)
     return refund
 
 
@@ -220,24 +250,30 @@ def reconcile_settlements(account, year: int, month: int) -> dict:
     result = {"matched": 0, "differences": []}
     gateway = gateway_for(account)
     for item in gateway.settlements(year, month):
-        if item.get("type") != "payment":
+        if not isinstance(item, dict) or item.get("type") != "payment":
             continue
-        payment_id, order_id = item.get("entity_id"), item.get("order_id")
+        payment_id, order_id = gateway_id(item.get("entity_id")), gateway_id(item.get("order_id"))
+        if not payment_id or not all(whole(item.get(name) or 0) for name in ("amount", "fee", "tax")):
+            result["differences"].append({"paymentId": payment_id, "problem": "Unreadable report row"})
+            continue
         rows = GatewayTransaction.objects.filter(account=account)
         row = rows.filter(payment_id=payment_id).first()
         if row is None and order_id:
             ordered = rows.filter(order_id=order_id).first()
             if ordered:
                 # A payment both the browser and the webhook failed to report.
-                settle(ordered.pk, gateway.fetch_payment(payment_id))
+                try:
+                    settle(ordered.pk, gateway.fetch_payment(payment_id))
+                except GatewayRejected:
+                    pass
                 row = rows.filter(payment_id=payment_id).first()
         if row is None:
             result["differences"].append({"paymentId": payment_id, "problem": "Not known here"})
             continue
         with transaction.atomic():
             row = _lock_transaction(row.pk)
-            row.settlement_id = item.get("settlement_id") or ""
-            row.settlement_utr = item.get("settlement_utr") or ""
+            row.settlement_id = gateway_id(item.get("settlement_id"))
+            row.settlement_utr = str(item.get("settlement_utr") or "").replace("\x00", "")[:80]
             row.fee, row.tax = rupees(item.get("fee") or 0), rupees(item.get("tax") or 0)
             if rupees(item.get("amount") or 0) != row.amount:
                 row.issue = "The settled amount differs"

@@ -37,6 +37,9 @@ class FakeGateway:
         if kind == "unavailable":
             raise GatewayUnavailable
 
+    def check(self) -> None:
+        self._check("check")
+
     def create_order(self, amount: int, receipt: str, notes: dict) -> dict:
         self._check("create_order")
         order = {"id": f"order_{next(self.ids)}", "amount": amount, "receipt": receipt}
@@ -65,7 +68,10 @@ class FakeGateway:
 
     def fetch_refund(self, refund_id: str) -> dict:
         self._check("fetch_refund")
-        return next(r for r in self.refunds.values() if r["id"] == refund_id)
+        found = next((r for r in self.refunds.values() if r["id"] == refund_id), None)
+        if found is None:
+            raise GatewayRejected
+        return found
 
     def settlements(self, year: int, month: int) -> list:
         self._check("settlements")

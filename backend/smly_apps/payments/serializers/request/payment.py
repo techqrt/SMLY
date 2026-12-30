@@ -17,6 +17,10 @@ def _id() -> serializers.IntegerField:
     return serializers.IntegerField(min_value=1)
 
 
+def _confirm() -> serializers.BooleanField:
+    return serializers.BooleanField(required=False, default=False)
+
+
 def _secret() -> serializers.CharField:
     """Blank keeps the stored secret."""
     return serializers.CharField(
@@ -29,7 +33,9 @@ class AccountSerializer(serializers.Serializer):
     key_id = serializers.RegexField(GATEWAY_ID, max_length=60)
     key_secret = _secret()
     webhook_secret = _secret()
-    is_active = serializers.BooleanField(default=True)
+    # Left out, it stays as it is.
+    is_active = serializers.BooleanField(required=False, allow_null=True, default=None)
+    confirm = _confirm()
 
     def create(self, validated_data: dict) -> AccountRequest:
         return AccountRequest(**validated_data)
@@ -44,6 +50,7 @@ class SocietyQuerySerializer(serializers.Serializer):
 
 class InitiateSerializer(serializers.Serializer):
     bill_id = _id()
+    confirm = _confirm()
 
     def validate(self, attrs: dict) -> dict:
         if "amount" in self.initial_data:
@@ -67,6 +74,9 @@ class RefundSerializer(serializers.Serializer):
     transaction_id = _id()
     reason = serializers.CharField(max_length=300)
     amount = MoneyField(required=False, default=None)
+    # A refund already made in Razorpay's dashboard, to be written into the books.
+    razorpay_refund_id = serializers.RegexField(GATEWAY_ID, max_length=60, required=False, default="")
+    confirm = _confirm()
 
     def create(self, validated_data: dict) -> RefundRequest:
         return RefundRequest(**validated_data)

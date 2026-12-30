@@ -8,7 +8,8 @@ class AccountRequest:
     key_id: str
     key_secret: str = ""
     webhook_secret: str = ""
-    is_active: bool = True
+    is_active: bool | None = None
+    confirm: bool = False
 
 
 @dataclass
@@ -19,6 +20,7 @@ class SocietyQueryRequest:
 @dataclass
 class InitiateRequest:
     bill_id: int
+    confirm: bool = False
 
 
 @dataclass
@@ -33,6 +35,8 @@ class RefundRequest:
     transaction_id: int
     reason: str
     amount: Decimal | None = None
+    razorpay_refund_id: str = ""
+    confirm: bool = False
 
 
 @dataclass

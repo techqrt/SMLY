@@ -34,6 +34,10 @@ class RazorpayGateway:
         self.key_id = account.key_id
         self._secret = decrypt(account.key_secret)
 
+    def check(self) -> None:
+        """Raises unless Razorpay accepts the keys."""
+        self._call("orders?count=1")
+
     def create_order(self, amount: int, receipt: str, notes: dict) -> dict:
         capture = {
             "capture": "automatic",

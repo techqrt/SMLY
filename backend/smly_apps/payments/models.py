@@ -16,6 +16,9 @@ class GatewayAccount(SocietyScopedModel):
     webhook_ref = models.CharField(max_length=60, unique=True)
     """Names the society in the webhook address, so its secret is found without trusting the body."""
     is_active = models.BooleanField(default=True)
+    last_webhook_at = models.DateTimeField(null=True, blank=True)
+    last_rejected_webhook_at = models.DateTimeField(null=True, blank=True)
+    """A wrong webhook secret shows only here."""
 
     class Meta:
         db_table = "gateway_accounts"

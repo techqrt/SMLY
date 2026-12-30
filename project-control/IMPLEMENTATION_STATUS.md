@@ -1,8 +1,12 @@
 # Implementation Status
 
-**Active module:** `TEST.md` break tests, M07 tested and fixed (ADR 111), committed on `Rayyan` · **Next:** M08 when asked; open items in `STILL_OPEN.md`; M08 test-mode run still open
+**Active module:** `TEST.md` break tests, M07 tested and fixed (ADR 111), committed on `Rayyan` · **Next:** M08 tested and fixed (ADR 112), committed on `Rayyan`; M09 when asked; open items in `STILL_OPEN.md`; M08 test-mode run still open
 
 ## Log
+### 2026-12-30 — M08 fixes (ADR 112)
+- Fixed the 12 approved gaps; migration `payments/0002_webhook_times`; 635 tests pass; live retest. Committed on `Rayyan`.
+### 2026-12-30 — M08 break tests
+- About 1,200 live requests with a stand-in gateway; 42 payment tests pass. 12 gaps in `TEST.md`, none fixed, awaiting approval.
 ### 2026-12-30 — M07 fixes (ADR 111)
 - Fixed the six approved gaps; 621 tests pass; live retest, no 500. Committed on `Rayyan`.
 - Migration `maintenance/0003`: run `migrate` before using an existing database.

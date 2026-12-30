@@ -51,7 +51,7 @@ class PaymentTestCase(MaintenanceTestCase):
     def save_account(self, expected=200, user=None, **changes):
         body = {
             "society_id": self.green.pk, "key_id": "rzp_test_abc", "key_secret": KEY_SECRET,
-            "webhook_secret": HOOK_SECRET, **changes,
+            "webhook_secret": HOOK_SECRET, "confirm": True, **changes,
         }
         return self.api(user or self.rwp, "put", "account/", body, expected)
 
@@ -469,7 +469,7 @@ class PaymentConcurrencyTests(TransactionTestCase):
         client = self.client_for(self.rwp)
         client.put(PAY + "account/", {
             "society_id": self.society.pk, "key_id": "rzp_test_abc", "key_secret": KEY_SECRET,
-            "webhook_secret": HOOK_SECRET,
+            "webhook_secret": HOOK_SECRET, "confirm": True,
         }, format="json")
         self.order = self.send(self.resident, PAY + "initiate/", {"bill_id": bill["billId"]})[1]
 

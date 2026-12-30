@@ -17,6 +17,8 @@ class GatewayAccountData(serializers.Serializer):
     hasWebhookSecret = serializers.BooleanField()
     webhookPath = _text()
     isActive = serializers.BooleanField()
+    lastAcceptedAt = serializers.DateTimeField(allow_null=True)
+    lastRejectedAt = serializers.DateTimeField(allow_null=True)
 
 
 class OrderData(serializers.Serializer):
