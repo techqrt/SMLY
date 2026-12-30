@@ -19,7 +19,7 @@ Status: Not started · Planned · In progress · Verified
 | M13 | P1 | `complaints/`, `work-orders/` | Lifecycle, assignment, approval, expenses, feedback | M12 | Built 2026-12-29 (parts A and B; 411 tests total) |
 | M14 | P1 | `notifications/` | Preferences, templates, broadcast, SMS, WhatsApp, email | M11 | Built 2026-12-29 (434 tests total); SMS and WhatsApp await a provider |
 | M15 | P1 | `community/` | Announcements, notices, events, polls (`docs/M15_PLAN.md`) | M14 | Built 2026-12-30 (449 tests total) |
-| M16 | P1 | `documents/` | Categories, upload, authorized download | M05 | Not started |
+| M16 | P1 | `documents/` | Categories, upload, authorized download (`docs/M16_PLAN.md`) | M05 | Built 2026-12-30 (454 tests total) |
 | M17 | P2 | `amenities/`, `parking/` | Booking, slots, allocations, resident vehicles | M08 | Not started |
 | M18 | P2 | `assets/` | Assets, maintenance history, inventory | M05 | Not started |
 | M19 | P2 | `reports/` | Dashboards, analytics, PDF/Excel/CSV | all above | Not started |

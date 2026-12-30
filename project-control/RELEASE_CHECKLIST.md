@@ -144,6 +144,12 @@ tenant both see, wing audience, option from another poll, closed early or by tim
 society isolation, results name no voter, schema, 449 tests. Open: no live-server run; a
 database operator could still infer the latest voter of an option from transaction ids.
 
+## M16 record (2026-12-30)
+Passed: owner and tenant download the same, wing and admins-only audiences, moved-out and
+archived lose access including old links, role and society isolation, file type and size,
+duplicate and inactive category, notification fault, schema, 454 tests. Open: no live-server
+run; files not virus-scanned; the web server's upload limit must allow 10 MB.
+
 ## Before production
 - [ ] SMS provider chosen, its sender class written, `SMS_SENDER` and `OTP_SENDER` set
 - [ ] `DEBUG` off; hosts and CORS restricted; secrets from environment

@@ -109,6 +109,8 @@ class Constants:
     community_file_limit = "A post can have at most 5 files"
     poll_closed = "This poll is closed"
     poll_voted = "This flat has already voted"
+    document_archived = "This document has been archived"
+    document_category_inactive = "This category is no longer in use"
     work_wrong_state = "This cannot be done in the work order's present state"
     work_complaint_closed = "This complaint is already closed"
     ocr_not_configured = "Reading documents is not set up; type the details"

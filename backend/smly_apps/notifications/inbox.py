@@ -20,6 +20,7 @@ CATEGORIES = {
     "notice": Category.SOCIETY,
     "event": Category.SOCIETY,
     "poll": Category.SOCIETY,
+    "document": Category.SOCIETY,
 }
 
 

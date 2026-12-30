@@ -1,8 +1,19 @@
 # Implementation Status
 
-**Active module:** M15 · parts A and B built · **Next:** the M16 plan; M08 test-mode run still open
+**Active module:** M16 · built · **Next:** the M17 plan; M08 test-mode run still open
 
 ## Log
+### 2026-12-30 — M16 Documents committed on `Rayyan`
+- `smly_apps/documents` under `api/v1/documents/`: categories, upload, change, archive,
+  `{id}/download/` (short-lived link), `my-documents/`. `access.0022` seeds `document.view` /
+  `document.manage` (society admin). `documents.0001`. `check_upload` takes a size limit.
+- Society documents only, PDF/PNG/JPG up to 10 MB, admins upload. Owners and tenants see the
+  same.
+- Results: 454 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not tried: a live-server run, a real 10 MB upload behind a web server, real push.
+### 2026-12-30 — M16 plan
+- Wrote `docs/M16_PLAN.md` (documents, one part). PMS has nothing like it. Society documents only, PDF and
+  images up to 10 MB; resident uploads left open. No code. Next: approval to build.
 ### 2026-12-30 — M15 part B Polls committed on `Rayyan`
 - `community/polls/`: list, publish, get, `vote/`, `results/`, `close/`. `community.0002`;
   `access.0021` renames the two permissions to mention polls.

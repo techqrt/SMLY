@@ -39,6 +39,8 @@ class Perm:
     notification_emergency = "notification.emergency"
     community_view = "community.view"
     community_manage = "community.manage"
+    document_view = "document.view"
+    document_manage = "document.manage"
     user_view = "user.view"
     user_edit = "user.edit"
     user_manage = "user.manage"
@@ -93,6 +95,8 @@ PERMISSIONS = {
     Perm.notification_emergency: ("Send emergency alerts", "notifications", SOCIETY),
     Perm.community_view: ("View announcements, notices, events and polls", "community", SOCIETY),
     Perm.community_manage: ("Publish announcements, notices, events and polls", "community", SOCIETY),
+    Perm.document_view: ("View the society's documents", "documents", SOCIETY),
+    Perm.document_manage: ("Upload and manage documents", "documents", SOCIETY),
     Perm.user_view: ("View accounts of the society's people", "users", SOCIETY),
     Perm.user_edit: ("Correct names on accounts", "users", SOCIETY),
     Perm.user_manage: ("Create and deactivate accounts", "users", ORGANIZATION),

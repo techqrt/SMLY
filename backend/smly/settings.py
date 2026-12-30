@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     "smly_apps.complaints",
     "smly_apps.work_orders",
     "smly_apps.community",
+    "smly_apps.documents",
     "smly_apps.gate_operations",
     "smly_apps.archive",
 ]
