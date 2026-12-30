@@ -2,6 +2,7 @@ import datetime as dt
 import shutil
 import tempfile
 import threading
+import uuid
 from decimal import Decimal
 from io import StringIO
 from unittest import mock
@@ -43,17 +44,18 @@ class BooksTestCase(FinanceTestCase):
     def income(self, amount="500.00", key="i1", expected=201, user=None, **changes):
         body = {
             "fund_id": self.upkeep["fundId"], "amount": amount, "source": "Hall rent",
-            "received_from": "A. Person", "method": "cash", **changes,
+            "received_from": "A. Person", "method": "cash", "confirm": True, **changes,
         }
         headers = {"HTTP_IDEMPOTENCY_KEY": key} if key else {}
         return self.data(self.call(user or self.admin, "post", f"{FINANCE}income/", body, **headers), expected)
 
-    def expense(self, amount="200.00", expected=201, user=None, **changes):
+    def expense(self, amount="200.00", expected=201, user=None, key=None, **changes):
         body = {
             "category_id": self.repairs["categoryId"], "fund_id": self.upkeep["fundId"], "amount": amount,
-            "description": "Pipe repair", "vendor": "Plumber", "place": "Wing A", **changes,
+            "description": "Pipe repair", "vendor": "Plumber", "place": "Wing A", "confirm": True, **changes,
         }
-        return self.post("expenses/", body, user=user, expected=expected)
+        headers = {"HTTP_IDEMPOTENCY_KEY": uuid.uuid4().hex if key is None else key}
+        return self.data(self.call(user or self.admin, "post", f"{FINANCE}expenses/", body, **headers), expected)
 
     def act(self, expense, action, body=None, user=None, expected=200):
         path = f"expenses/{expense['expenseId']}/{action}/"
@@ -110,7 +112,8 @@ class IncomeTests(BooksTestCase):
 
     def test_a_correction_stays_in_its_month(self):
         earlier = self.now.replace(day=1) - dt.timedelta(days=1)
-        row = self.income(received_on=str(earlier))
+        fund = self.post("funds/", {"society_id": self.green.pk, "name": "Later", "fund_type": "other"})
+        row = self.income(received_on=str(earlier), fund_id=fund["fundId"])
         self.patch(f"income/{row['incomeId']}/", {"amount": "700.00"})
         months = {m["month"]: m["otherIncome"] for m in self.get("cash-flow/")["societies"][0]["months"]}
         self.assertEqual(months[f"{earlier:%Y-%m}"], "700.00")
@@ -295,7 +298,7 @@ class AttachmentTests(BooksTestCase):
         self.attach(row, b"<script>", "x.pdf", expected=400)
         self.attach(row, PDF + b"0" * (5 * 1024 * 1024), expected=400)
         kept = self.attach(row, b"\x89PNG\r\n\x1a\nxx", "../../evil.exe")
-        self.assertEqual((kept["contentType"], kept["name"]), ("image/png", "evil.exe"))
+        self.assertEqual((kept["contentType"], kept["name"]), ("image/png", "evil.exe.png"))
         stored = ExpenseAttachment.objects.get().file.name
         self.assertRegex(stored, rf"^expenses/{self.green.pk}/[0-9a-f]{{32}}\.png$")
         for _ in range(4):
@@ -346,21 +349,21 @@ class ApprovalConcurrencyTests(TransactionTestCase):
         make_member(rwp, Roles.rwp_super_admin, organization=society.organization)
         token = access_token_for(rwp)
 
-        def send(path, body):
+        def send(path, body, **headers):
             client = APIClient()
             client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
-            return client.post(FINANCE + path, body, format="json")
+            return client.post(FINANCE + path, body, format="json", **headers)
 
         fund = send("funds/", {
             "society_id": society.pk, "name": "M", "fund_type": "maintenance", "opening_balance": "100.00",
         }).json()["data"]
         category = send("expense-categories/", {"society_id": society.pk, "name": "C"}).json()["data"]
         ids = []
-        for _ in range(2):
+        for number in range(2):
             row = send("expenses/", {
                 "category_id": category["categoryId"], "fund_id": fund["fundId"], "amount": "80.00",
-                "description": "x",
-            }).json()["data"]
+                "description": "x", "reference": str(number),
+            }, HTTP_IDEMPOTENCY_KEY=str(number)).json()["data"]
             send(f"expenses/{row['expenseId']}/submit/", {})
             ids.append(row["expenseId"])
         results, barrier = [], threading.Barrier(2)

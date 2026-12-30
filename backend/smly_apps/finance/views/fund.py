@@ -12,7 +12,7 @@ from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
 from smly_apps.finance.dataclasses.request import CreateFundRequest, OpeningBalanceRequest
 from smly_apps.finance.ledger import lock_funds, post
-from smly_apps.finance.models import Fund, LedgerEntry
+from smly_apps.finance.models import Expense, Fund, LedgerEntry
 from smly_apps.finance.views.common import entry_rows, money_rows
 from smly_apps.maintenance.models import Bill, MaintenancePlan
 from smly_apps.organizations.dates import past_date
@@ -108,6 +108,7 @@ class FundView:
             ("unpaid bill(s)", Bill.objects.filter(fund=fund, status__in=(Bill.Status.UNPAID, Bill.Status.PART_PAID))),
             ("active plan(s)", MaintenancePlan.objects.filter(fund=fund, is_active=True)),
             ("amenity(ies) charging a fee", Amenity.objects.filter(fund=fund, is_active=True, fee__gt=0)),
+            ("expense(s) waiting for approval", Expense.objects.filter(fund=fund, status=Expense.Status.SUBMITTED)),
         )
         used = [f"{rows.count()} {what}" for what, rows in users if rows.exists()]
         if used:

@@ -45,6 +45,7 @@ class CreateIncomeRequest:
     received_from: str = ""
     reference: str = ""
     notes: str = ""
+    confirm: bool = False
 
 
 @dataclass
@@ -65,6 +66,7 @@ class CreateExpenseRequest:
     place: str = ""
     method: str = "other"
     reference: str = ""
+    confirm: bool = False
 
 
 @dataclass

@@ -45,6 +45,8 @@ class AttachmentView:
     def remove_extract(self, scope: TenantScope, actor, expense_id: int, file_id: int) -> Response:
         with transaction.atomic():
             expense = self._open(scope, expense_id)
+            if expense.status == Expense.Status.SUBMITTED:
+                raise Conflict(Constants.attachment_submitted)
             row = expense.attachments.filter(pk=file_id).first()
             if row is None:
                 raise Http404

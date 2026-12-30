@@ -127,7 +127,8 @@ def _expenses(request: Request) -> Response:
 
 @SerializerValidations(serializer=CreateExpenseSerializer).validate
 def _create_expense(request: Request) -> Response:
-    return ExpenseView().create_extract(request.params, request.scope, request.user)
+    key = request.headers.get("Idempotency-Key", "")
+    return ExpenseView().create_extract(request.params, key, request.scope, request.user)
 
 
 @SerializerValidations(serializer=UpdateExpenseSerializer).validate
@@ -206,7 +207,7 @@ class ExpenseCategoryController:
 
 class ExpenseController:
     @_list_schema("finance_expenses_list", ExpenseList, "Expense", schema.ExpenseData)
-    @_write_schema("POST", CreateExpenseSerializer, ExpenseResponse, 201)
+    @_write_schema("POST", CreateExpenseSerializer, ExpenseResponse, 201, parameters=[KEY_HEADER])
     @api_view(["GET", "POST"])
     @permission_classes([by_method(GET=CanSeeFinance, POST=CanCreate)])
     def collection(request: Request) -> Response:

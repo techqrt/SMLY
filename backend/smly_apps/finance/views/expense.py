@@ -1,9 +1,13 @@
 """Expense categories, expenses and their approval. Money leaves the fund at approval."""
+import hashlib
+import json
+
 from django.db import transaction
 from django.db.models import Max
 from django.http import Http404
 from django.utils import timezone
 from rest_framework import status
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from smly.constants import Constants
@@ -19,11 +23,11 @@ from smly_apps.finance.dataclasses.request import (
     CreateExpenseRequest,
     ReasonRequest,
 )
-from smly_apps.finance.ledger import lock_funds, post, require_held
+from smly_apps.finance.ledger import book_date, lock_funds, post, require_held
 from smly_apps.finance.models import Expense, ExpenseAttachment, ExpenseCategory, Fund, LedgerEntry
 from smly_apps.finance.views.common import money_rows
 from smly_apps.finance.views.fund import find_fund
-from smly_apps.organizations.dates import past_date, today
+from smly_apps.organizations.dates import today
 from smly_apps.organizations.views.common import apply_changes
 from smly_apps.units.views.common import lock_society
 
@@ -143,6 +147,7 @@ class ExpenseCategoryView:
 class ExpenseView:
     data_get = "Data fetched successfully"
     data_create = "Expense saved as a draft"
+    data_repeat = "This expense was already saved"
     data_update = "Expense updated successfully"
     data_submit = "Expense submitted for approval"
     data_approve = "Expense approved"
@@ -163,19 +168,46 @@ class ExpenseView:
             raise Http404
         return success_response(self.data_get, expense_rows([expense_id], staff_societies(scope))[0])
 
-    def create_extract(self, params: CreateExpenseRequest, scope: TenantScope, actor) -> Response:
+    def create_extract(self, params: CreateExpenseRequest, key: str, scope: TenantScope, actor) -> Response:
+        if not key or len(key) > 80:
+            raise ValidationError({"Idempotency-Key": "Send this header, at most 80 characters"})
+        values = vars(params).copy()
+        confirmed = values.pop("confirm")
+        sent = [str(values[name]) for name in sorted(values)]
+        digest = hashlib.sha256(json.dumps(sent).encode()).hexdigest()
         society_id = find_fund(scope, params.fund_id).society_id
         with transaction.atomic():
-            expense = self.add(scope, actor, society_id, vars(params).copy())
+            society = lock_society(scope, society_id)
+            earlier = Expense.objects.filter(society=society, idempotency_key=key).first()
+            if earlier:
+                if earlier.request_hash != digest:
+                    raise Conflict(Constants.expense_key_reused)
+                return success_response(self.data_repeat, self._data(earlier))
+            if not confirmed and self._same(society, params):
+                raise Conflict(Constants.expense_duplicate)
+            values.update(idempotency_key=key, request_hash=digest)
+            expense = self.add(scope, actor, society_id, values)
         return success_response(self.data_create, self._data(expense), status.HTTP_201_CREATED)
+
+    @staticmethod
+    def _same(society, params: CreateExpenseRequest) -> bool:
+        """The same bill of the same vendor. Without a number, also the same day and words."""
+        found = Expense.objects.filter(
+            society=society, amount=params.amount, vendor__iexact=params.vendor,
+            reference__iexact=params.reference,
+        ).exclude(status__in=(Status.CANCELLED, Status.REJECTED))
+        if not params.reference:
+            on = params.expense_date or today(society)
+            found = found.filter(expense_date=on, description__iexact=params.description)
+        return found.exists()
 
     @classmethod
     def add(cls, scope: TenantScope, actor, society_id: int, values: dict) -> Expense:
         """A new draft. Call inside a transaction."""
         society = lock_society(scope, society_id)
-        cls._check(society_id, values["category_id"], values["fund_id"])
+        fund = cls._check(society_id, values["category_id"], values["fund_id"])
         number = (Expense.objects.filter(society=society).aggregate(last=Max("number"))["last"] or 0) + 1
-        values["expense_date"] = past_date(society, values["expense_date"], "expense_date")
+        values["expense_date"] = book_date(society, values["expense_date"], "expense_date", fund)
         expense = Expense.objects.create(society=society, number=number, created_by=actor, **values)
         _audit("expense_created", expense, actor, {"amount": expense.amount, "number": number})
         return expense
@@ -185,13 +217,14 @@ class ExpenseView:
             expense = lock_expense(scope, expense_id)
             if expense.status not in EDITABLE:
                 raise Conflict(Constants.expense_not_editable)
-            self._check(
+            fund = self._check(
                 expense.society_id,
                 changes.get("category_id", expense.category_id),
                 changes.get("fund_id", expense.fund_id),
             )
-            if "expense_date" in changes:
-                past_date(expense.society, changes["expense_date"], "expense_date")
+            if "expense_date" in changes or "fund_id" in changes:
+                on = changes.get("expense_date", expense.expense_date)
+                book_date(expense.society, on, "expense_date", fund)
             apply_changes(
                 expense, changes, actor, "expense_updated",
                 organization_id=expense.organization_id, society_id=expense.society_id,
@@ -200,7 +233,14 @@ class ExpenseView:
 
     def submit_extract(self, scope: TenantScope, actor, expense_id: int) -> Response:
         with transaction.atomic():
+            # A fund is deactivated under the society's lock, and must see this expense waiting.
+            found = Expense.objects.for_scope(scope).filter(pk=expense_id).first()
+            if found is None:
+                raise Http404
+            lock_society(scope, found.society_id)
             expense = self._move(scope, expense_id, EDITABLE, Status.SUBMITTED)
+            if not expense.fund.is_active:
+                raise Conflict(Constants.fund_inactive)
             expense.submitted_by, expense.reason = actor, ""
             expense.decided_by = expense.decided_at = None
             expense.save()
@@ -240,6 +280,8 @@ class ExpenseView:
                 raise Http404
             if expense.status == Status.CANCELLED:
                 raise Conflict(Constants.expense_wrong_state)
+            if expense.gateway_transaction_id:
+                raise Conflict(Constants.gateway_fee_kept)
             if expense.status == Status.APPROVED:
                 fund = lock_funds(scope, [expense.fund_id])[expense.fund_id]
                 post(
@@ -260,7 +302,7 @@ class ExpenseView:
         return expense
 
     @staticmethod
-    def _check(society_id: int, category_id: int, fund_id: int) -> None:
+    def _check(society_id: int, category_id: int, fund_id: int) -> Fund:
         category = ExpenseCategory.objects.filter(pk=category_id, society_id=society_id).first()
         fund = Fund.objects.filter(pk=fund_id, society_id=society_id).first()
         if category is None or fund is None:
@@ -269,6 +311,7 @@ class ExpenseView:
             raise Conflict(Constants.category_inactive)
         if not fund.is_active:
             raise Conflict(Constants.fund_inactive)
+        return fund
 
     @staticmethod
     def _data(expense: Expense) -> dict:

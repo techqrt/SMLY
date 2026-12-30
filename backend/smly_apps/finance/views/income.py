@@ -17,11 +17,11 @@ from smly_apps.common.pagination import GetAll, apply_list_params, paginate
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
 from smly_apps.finance.dataclasses.request import CreateIncomeRequest, ReasonRequest
-from smly_apps.finance.ledger import lock_funds, post
+from smly_apps.finance.ledger import book_date, lock_funds, post, require_history
 from smly_apps.finance.models import Income, LedgerEntry
 from smly_apps.finance.views.common import money_rows
 from smly_apps.finance.views.fund import find_fund
-from smly_apps.organizations.dates import past_date, today
+from smly_apps.organizations.dates import today
 from smly_apps.units.views.common import lock_society
 
 COLUMNS = {
@@ -44,10 +44,12 @@ LEDGER_FIELDS = ("fund_id", "amount", "received_on")
 
 
 def _lock(scope: TenantScope, income_id: int) -> Income:
+    # The ledger entry is not joined: a parallel edit replaces it, and the join would then
+    # drop the row for whoever was waiting. It is read after the lock instead.
     income = (
         Income.objects.for_scope(scope)
         .select_for_update(of=("self",), no_key=True)
-        .select_related("society__organization", "ledger_entry")
+        .select_related("society__organization")
         .filter(pk=income_id)
         .first()
     )
@@ -92,7 +94,9 @@ class IncomeView:
                     raise Conflict(Constants.income_key_reused)
                 return success_response(self.data_repeat, self._data(earlier))
             fund = lock_funds(scope, [params.fund_id])[params.fund_id]
-            on = past_date(society, params.received_on, "received_on")
+            on = book_date(society, params.received_on, "received_on", fund)
+            if not params.confirm and self._same(society, params, on):
+                raise Conflict(Constants.income_duplicate)
             entry = post(fund, params.amount, LedgerEntry.Type.INCOME, on, actor, params.source)
             number = (Income.objects.filter(society=society).aggregate(last=Max("number"))["last"] or 0) + 1
             income = Income.objects.create(
@@ -103,6 +107,17 @@ class IncomeView:
             )
             self._audit("income_recorded", income, actor, {"amount": income.amount, "fund_id": fund.pk})
         return success_response(self.data_create, self._data(income), status.HTTP_201_CREATED)
+
+    @staticmethod
+    def _same(society, params: CreateIncomeRequest, on) -> bool:
+        """The same money from the same payer. Without a reference, only on the same day."""
+        found = Income.objects.filter(
+            society=society, cancelled_at__isnull=True, amount=params.amount, source__iexact=params.source,
+            received_from__iexact=params.received_from, reference__iexact=params.reference,
+        )
+        if not params.reference:
+            found = found.filter(received_on=on, method=params.method)
+        return found.exists()
 
     def update_extract(self, changes: dict, scope: TenantScope, actor, income_id: int) -> Response:
         with transaction.atomic():
@@ -145,11 +160,19 @@ class IncomeView:
         funds = lock_funds(scope, [income.fund_id, fund_id])
         if funds[fund_id].society_id != income.society_id:
             raise Http404
-        on = past_date(income.society, changed.get("received_on", income.received_on), "received_on")
         old_entry = income.ledger_entry
+        amount = changed.get("amount", income.amount)
+        on = income.received_on
+        if "fund_id" in changed or "received_on" in changed:
+            on = book_date(income.society, changed.get("received_on", on), "received_on", funds[fund_id])
+        # The old money leaves on its own date; the fund must be able to have done without it.
+        moves = [(old_entry.entry_date, -income.amount)]
+        if fund_id == income.fund_id:
+            moves.append((on, amount))
+        require_history(funds[income.fund_id], moves)
         # The new entry goes first, so raising an amount never dips the fund below zero.
         income.ledger_entry = post(
-            funds[fund_id], changed.get("amount", income.amount), LedgerEntry.Type.INCOME, on, actor,
+            funds[fund_id], amount, LedgerEntry.Type.INCOME, on, actor,
             changed.get("source", income.source),
         )
         # Dated like the entry it undoes, so a correction never shifts money between months.

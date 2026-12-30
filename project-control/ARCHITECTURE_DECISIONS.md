@@ -299,3 +299,15 @@ archive, with access limited and audited.
 - Held money and refunds notify the payer and `payment.view` holders (`payments/notices.py`).
 - The account records when a webhook was last accepted and last refused. Anyone who knows the
   address can set the refused time, so it is a hint, not proof of a wrong secret.
+
+## ADR 113 — Income, expense and upload safeguards (2026-12-30, user approved)
+- Correcting income checks the fund's history (`ledger.require_history`).
+- Money entered by date uses `ledger.book_date`: not ahead, not before 2000, not before the fund's
+  opening balance. A society that dates its opening balance today cannot enter older records.
+- Expenses from the API carry an `Idempotency-Key`; those raised by other modules do not.
+- "The same" is amount, vendor and reference; without a reference also date and description.
+  For income: amount, source, payer and reference; without a reference also date and method.
+- Gateway fee expenses are never cancelled.
+- Submitted expenses keep their files and hold their fund open.
+- `common/files.safe_name` ends every upload and download name with the detected type.
+- A row lock does not join a row that the same edit replaces (income and its ledger entry).

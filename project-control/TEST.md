@@ -955,11 +955,19 @@ Full suite: 635 tests pass. Live retest: no 500 from the application.
 | PATCH `finance/income/{income_id}/` | yes | **no** | yes |
 | POST `finance/income/{income_id}/cancel/` | yes | **no** | yes |
 
-1. [ ] Same donation entered twice
-2. [ ] Cancelled after it was spent
-3. [ ] Date set in the future or last year
-4. [ ] Fund changed by editing
-5. [ ] Fake receipt-less cash entry
+1. [x] Same donation entered twice
+2. [x] Cancelled after it was spent
+3. [x] Date set in the future or last year
+4. [x] Fund changed by editing
+5. [x] Fake receipt-less cash entry
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Holds** with one key (5 parallel: one entry). **Gap.** The same payer and cheque number with a new key is recorded again |
+| 2 | **Holds.** 409 while the fund lacks the money; 4 parallel cancels: one |
+| 3 | **Holds** for the future. **Gap.** Any past date down to 0001-01-01 is accepted, also before the fund's opening balance |
+| 4 | **Gap.** Moving, lowering or re-dating old income leaves the fund negative on past dates (-100 five days ago) |
+| 5 | **As designed.** Who entered it is kept and audited; no proof can be attached and nobody else is told |
 
 ### Expenses and approval
 
@@ -978,11 +986,19 @@ Full suite: 635 tests pass. Live retest: no 500 from the application.
 | POST `finance/expenses/{expense_id}/reject/` | yes | yes | yes |
 | POST `finance/expenses/{expense_id}/submit/` | yes | yes | **no** |
 
-1. [ ] Person approves their own expense
-2. [ ] Amount split into small expenses to dodge scrutiny
-3. [ ] Same vendor bill entered twice
-4. [ ] Approve tapped by two admins together
-5. [ ] Fund short at approval though fine at submission
+1. [x] Person approves their own expense
+2. [x] Amount split into small expenses to dodge scrutiny
+3. [x] Same vendor bill entered twice
+4. [x] Approve tapped by two admins together
+5. [x] Fund short at approval though fine at submission
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **As decided.** One admin can create, submit and approve |
+| 2 | **As designed.** No limit and no notice |
+| 3 | **Gap.** Same vendor, invoice number and amount approved twice. `POST expenses/` ignores `Idempotency-Key`: 5 taps, 5 drafts |
+| 4 | **Holds.** 6 parallel approvals: one; approve against reject or cancel stays consistent |
+| 5 | **Holds.** 409, nothing changes. **Gap.** A fund with a waiting expense can be deactivated, which blocks its approval |
 
 ### Expense files
 
@@ -993,11 +1009,19 @@ Full suite: 635 tests pass. Live retest: no 500 from the application.
 | GET `finance/expenses/{expense_id}/attachments/{file_id}/` | yes | yes | **no** |
 | DELETE `finance/expenses/{expense_id}/attachments/{file_id}/` | yes | **no** | yes |
 
-1. [ ] Phone photo over the size limit or in HEIC
-2. [ ] PDF with malware (no virus scan)
-3. [ ] Download link forwarded within its validity
-4. [ ] Wrong bill attached after approval
-5. [ ] Renamed .exe uploaded as .pdf
+1. [x] Phone photo over the size limit or in HEIC
+2. [x] PDF with malware (no virus scan)
+3. [x] Download link forwarded within its validity
+4. [x] Wrong bill attached after approval
+5. [x] Renamed .exe uploaded as .pdf
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Holds.** Over 5 MB and HEIC are refused |
+| 2 | **As designed.** No virus scan; only the first bytes are checked |
+| 3 | **As designed.** A link works without sign-in for 5 minutes; it stops after removal or cancellation |
+| 4 | **Holds** after approval (409). **Gap.** While it waits for approval the submitted bill can be removed and replaced |
+| 5 | **Holds** for a renamed program. **Gap.** The stored name keeps any extension: a file with a PDF header downloads as `run.exe` or `bill.hta` |
 
 ### Finance reports
 
@@ -1007,11 +1031,54 @@ Full suite: 635 tests pass. Live retest: no 500 from the application.
 | GET `finance/cash-flow/` | yes | yes | **no** |
 | GET `finance/dashboard/` | yes | yes | **no** |
 
-1. [ ] Huge date range
-2. [ ] Resident reads staff-only figures
-3. [ ] Reversals make a month look negative
-4. [ ] Timezone edge moves entries between months
-5. [ ] Treasurer compares with bank and unapplied online money is missed
+1. [x] Huge date range
+2. [x] Resident reads staff-only figures
+3. [x] Reversals make a month look negative
+4. [x] Timezone edge moves entries between months
+5. [x] Treasurer compares with bank and unapplied online money is missed
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Holds.** Every range answers; only months with entries are returned |
+| 2 | **Holds.** Residents get the dashboard without staff figures; 403 on the other two |
+| 3 | **Happens.** A cancellation dated today makes this month negative (other income -300, expense -80) |
+| 4 | **Holds.** Dates follow the society's timezone |
+| 5 | **Holds.** Unapplied money is shown apart. For a past date, dues and unapplied money are still today's |
+
+**Also found:** an admin can cancel the gateway fee expense. The money returns to the fund although
+Razorpay kept it, and reconciliation does not book it again. Category names accept look-alikes
+(invisible characters, full-width).
+
+M09 totals: about 750 live requests, no 500. Residents, another society's admin and no token were
+refused where they should be. The 44 finance tests pass.
+
+**Gaps found:**
+
+1. Correcting old income can leave a fund negative in its history.
+2. The gateway fee expense can be cancelled and is not booked again.
+3. Repeated income and vendor bills are not questioned; expense creation ignores `Idempotency-Key`.
+4. Income and expense dates have no lower limit.
+5. Uploaded file names keep any extension (affects every module that uses `common/files.py`).
+6. The bill on a waiting expense can be swapped before approval.
+7. A fund with a waiting expense can be deactivated.
+8. Expense category names accept look-alikes.
+
+**Fixed 2026-12-30 (ADR 113), retested live.** The tables above show what was found before this.
+
+1. An income correction that would leave the fund short on any day is 409.
+2. A gateway fee expense cannot be cancelled.
+3. `POST expenses/` needs an `Idempotency-Key`; a repeated vendor bill or income needs `confirm=true`.
+4. Income and expense dates start at 2000 and never precede the fund's opening balance.
+5. An uploaded name ends with the type found in the content, also on download of older files.
+6. A file cannot be removed while the expense waits for approval.
+7. A fund with a waiting expense cannot be deactivated, and nothing is submitted into a deactivated fund.
+8. Expense category names are cleaned like flat numbers.
+
+Full suite: 642 tests pass. Live retest: no 500.
+
+**Also fixed (found in the retest, user approved):** of parallel edits to one income, the ones that
+waited answered 404. All now apply; 643 tests pass.
+
 
 ## M10
 
