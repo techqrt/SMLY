@@ -11,6 +11,8 @@ urlpatterns = [
     path("api/v1/super-admin/", include("smly_apps.organizations.urls.super_admin")),
     path("api/v1/societies/", include("smly_apps.organizations.urls.societies")),
     path("api/v1/system/", include("smly_apps.access.urls")),
+    path("api/v1/system/", include("smly_apps.system.urls")),
+    path("api/v1/super-admin/", include("smly_apps.system.super_admin_urls")),
     path("api/v1/units/", include("smly_apps.units.urls")),
     path("api/v1/units/", include("smly_apps.residents.unit_urls")),
     path("api/v1/users/", include("smly_apps.residents.urls")),

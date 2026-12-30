@@ -164,6 +164,7 @@ archive, with access limited and audited.
 |---|---|---|---|
 | 096 | Accepted | Reports show names, not phones; dashboards are not live; PDFs must render English, Hindi and Hinglish | User, 2026-12-30 |
 | 097 | Accepted | PDFs use Noto Sans Devanagari with uharfbuzz; non-English table cells are paragraphs, because ReportLab misplaces Hindi vowel signs in plain cells | Checked by rendering, 2026-12-30 |
+| 098 | Accepted | Society admins read their society's audit logs and their members' sign-ins; the app makes daily encrypted backups and keeps 30 | User, 2026-12-30 |
 
 ## Open questions (with the module that needs the answer)
 1. Answered 2026-12-29: see 039.

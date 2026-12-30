@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "smly_apps.parking",
     "smly_apps.assets",
     "smly_apps.reports",
+    "smly_apps.system",
     "smly_apps.gate_operations",
     "smly_apps.archive",
 ]

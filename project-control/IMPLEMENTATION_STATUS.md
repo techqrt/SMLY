@@ -1,8 +1,21 @@
 # Implementation Status
 
-**Active module:** M19 · built · **Next:** M20 plan when asked; M08 test-mode run still open
+**Active module:** M20 · part A built · **Next:** M20 part B (backup) when asked; M08 test-mode run still open
 
 ## Log
+### 2026-12-30 — M20 part A Audit logs, activity logs, system settings committed on `Rayyan`
+- `smly_apps/system`: `system/audit-logs/`, `{id}/`, `system/activity-logs/`, `system/settings/`
+  (the organization settings), `super-admin/audit-logs/`. `access.0027` seeds `audit.view`
+  (society admin), `audit.0003` adds indexes.
+- A society admin reads their society's entries and its current members' sign-ins, never an
+  RWP admin's. Stored values are redacted again when read.
+- Audit values hold some contact details (emergency contact, staff phone, provider email).
+  No passwords, OTPs or payment secrets were found.
+- Results: 510 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not tried: a live-server run, speed on a large audit table.
+### 2026-12-30 — M20 plan
+- Wrote `docs/M20_PLAN.md` (part A audit logs, activity logs, system settings; part B backup and
+  restore drill). Questions answered (ADR 098). No code. Next: approval to build part A.
 ### 2026-12-30 — M19 part B Reports and exports committed on `Rayyan`
 - `reports/{financial,maintenance,expenses,income,occupancy,visitors,complaints,
   service-providers,security,staff-attendance,amenities}/`, `super-admin/reports/`, and

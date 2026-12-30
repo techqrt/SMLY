@@ -193,3 +193,8 @@ repeated stock request is recorded twice.
 - [x] No phone numbers or emails in any report export; formula injection neutralised.
 - [x] Another society 404; resident and guard refused; row and period limits; exports audited.
 - [ ] Deploy installs `uharfbuzz`; live-server run; open the CSV and xlsx in Excel.
+
+## M20 part A record (2026-12-30)
+- [x] 510 tests and schema validation pass; `access.0027`, `audit.0003` applied to the dev database.
+- [x] Another society 404; resident and guard refused; secrets redacted; entries not writable.
+- [ ] Live-server run; response time on a large audit table.
