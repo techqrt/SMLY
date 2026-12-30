@@ -3,9 +3,12 @@ import logging
 
 from django.db import transaction
 
+from smly_apps.access.holders import holders_of
+from smly_apps.access.permission_registry import Perm
 from smly_apps.notifications.events import publish
 from smly_apps.organizations.settings_registry import currency_of
 from smly_apps.residents.models import Occupancy
+from smly_apps.units.models import Flat
 
 Relation = Occupancy.Relation
 logger = logging.getLogger(__name__)
@@ -54,3 +57,18 @@ def bill_issued(bill, **options) -> None:
 
 def payment_received(bill, amount) -> None:
     tell_payers("payment_received", bill, "{money} received for bill {number}, flat {flat}", amount)
+
+
+def tell_skipped(society, period, skipped: list) -> None:
+    """The daily job has no screen, so say which flats it could not bill. Once a month."""
+    ids = {row["flatId"] for row in skipped if row["reason"] == "No area recorded"}
+    if not ids:
+        return
+    flats = Flat.objects.filter(pk__in=ids).order_by("building__name", "number")
+    names = ", ".join(f"{building} {number}" for building, number in flats.values_list("building__name", "number"))
+    publish(
+        "bill_skipped", {"societyId": society.pk, "flatIds": sorted(ids)}, [],
+        users=holders_of(society.pk, Perm.maintenance_manage), title="Flats not billed",
+        body=f"Not billed for {period:%b %Y}, no area recorded ({len(ids)}): {names}",
+        dedupe=f"bill-skipped:{society.pk}:{period:%Y-%m}",
+    )

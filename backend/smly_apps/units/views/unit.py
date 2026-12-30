@@ -15,7 +15,9 @@ from smly_apps.common.mapper import map_rows
 from smly_apps.common.pagination import GetAll, apply_list_params, paginate
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
+from smly_apps.maintenance.models import Bill
 from smly_apps.organizations.views.common import apply_changes
+from smly_apps.parking.models import ParkingAllocation
 from smly_apps.residents.access import visible_flats
 from smly_apps.units.models import Building, Flat, Floor, Wing
 from smly_apps.units.views.common import lock_society
@@ -114,9 +116,14 @@ def _check_floor_reactivation(floor: Floor) -> None:
     _require_wing_rule(floor.building, floor.wing)
 
 
-def _require_empty(flat: Flat) -> None:
+def _require_free(flat: Flat, confirmed: bool) -> None:
     if flat.occupancies.filter(end_date__isnull=True).exists():
         raise Conflict(Constants.flat_occupied)
+    if ParkingAllocation.objects.filter(flat=flat, ended_at__isnull=True).exists():
+        raise Conflict(Constants.flat_has_parking)
+    unpaid = Bill.objects.filter(flat=flat, status__in=(Bill.Status.UNPAID, Bill.Status.PART_PAID)).count()
+    if unpaid and not confirmed:
+        raise Conflict(f"This flat has unpaid bills ({unpaid}). Send confirm=true to deactivate it anyway")
 
 
 @dataclass(frozen=True)
@@ -133,7 +140,7 @@ class Resource:
     check_reactivation: Callable = lambda instance: None
     visible: Callable | None = None
     """(scope, user) -> what the caller may read, when that is more than their scope."""
-    in_use: Callable = lambda instance: None
+    in_use: Callable = lambda instance, confirmed: None
     """Raises when something outside the structure still depends on the record."""
 
 
@@ -152,7 +159,7 @@ FLOOR = Resource(
 FLAT = Resource(
     Flat, "Flat", FLAT_COLUMNS, ("building__name", "wing__name", "floor__number", "number"), ("number",),
     "floor_id", _flat_parents, check_reactivation=lambda flat: _require_active(flat.floor),
-    visible=visible_flats, in_use=_require_empty,
+    visible=visible_flats, in_use=_require_free,
 )
 PARENT_MODELS = {"building_id": Building, "floor_id": Floor}
 
@@ -197,10 +204,12 @@ class UnitView:
         return success_response(message, self._data(instance), status.HTTP_201_CREATED)
 
     def update_extract(self, changes: dict, scope: TenantScope, actor, pk: int) -> Response:
+        changes = dict(changes)
+        confirmed = changes.pop("confirm", False)
         with transaction.atomic():
             instance = self._locked(scope, pk)
             if changes.get("is_active") is False and instance.is_active:
-                self._require_no_children(instance)
+                self._require_no_children(instance, confirmed)
             if changes.get("is_active") is True and not instance.is_active:
                 self.resource.check_reactivation(instance)
             apply_changes(
@@ -208,11 +217,11 @@ class UnitView:
             )
         return success_response(f"{self.resource.label} updated successfully", self._data(instance))
 
-    def delete_extract(self, scope: TenantScope, actor, pk: int) -> Response:
+    def delete_extract(self, confirmed: bool, scope: TenantScope, actor, pk: int) -> Response:
         with transaction.atomic():
             instance = self._locked(scope, pk)
             if instance.is_active:
-                self._require_no_children(instance)
+                self._require_no_children(instance, confirmed)
                 apply_changes(
                     instance,
                     {"is_active": False},
@@ -233,8 +242,8 @@ class UnitView:
         lock_society(scope, _find(self.resource.model, scope, pk).society_id)
         return _find(self.resource.model, scope, pk)
 
-    def _require_no_children(self, instance: models.Model) -> None:
-        self.resource.in_use(instance)
+    def _require_no_children(self, instance: models.Model, confirmed: bool) -> None:
+        self.resource.in_use(instance, confirmed)
         if any(getattr(instance, name).filter(is_active=True).exists() for name in self.resource.children):
             raise Conflict(Constants.has_active_children)
 

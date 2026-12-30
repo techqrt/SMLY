@@ -395,11 +395,21 @@ The new-member message said "administrator" for every role. **Fixed:** it names 
 | PATCH `units/wings/{unit_id}/` | yes | **no** | yes |
 | DELETE `units/wings/{unit_id}/` | yes | **no** | yes |
 
-1. [ ] Flat 101 and 101A or lowercase duplicates
-2. [ ] Flat deactivated while it has residents and dues
-3. [ ] Flat moved to a wing of another building
-4. [ ] Area left empty then per-sqft billing runs
-5. [ ] Two admins add the same flat together
+1. [x] Flat 101 and 101A or lowercase duplicates
+2. [x] Flat deactivated while it has residents and dues
+3. [x] Flat moved to a wing of another building
+4. [x] Area left empty then per-sqft billing runs
+5. [x] Two admins add the same flat together
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Fixed** for case, spaces, invisible characters and full-width letters (409). `101 A` and a Cyrillic `А` are still different flats |
+| 2 | **Holds for residents:** 409 while anyone lives there, also when moving in and deactivating at once. **Fixed:** a parking allocation blocks deactivation (409) and unpaid bills need `confirm=true`. A pending invitation cannot be accepted (409) |
+| 3 | **Holds.** Changing building, wing or floor gets 400, as does a floor with another building's wing. `wingId` (camelCase) is silently ignored |
+| 4 | **Holds with a catch.** The flat is left out of per-sqft billing, fixed charges included. A dry run lists it; **fixed:** the daily job now notifies the society admin of those flats, once a month. Any area up to 99999999.99 is accepted |
+| 5 | **Holds.** 10 at once: one 201, nine 409, for flats, buildings and floors. Wing against direct floor, and import against import, stayed consistent |
+
+
 
 ### Bulk import
 
@@ -407,11 +417,22 @@ The new-member message said "administrator" for every role. **Fixed:** it names 
 |---|---|---|---|
 | POST `units/bulk-import/` | yes | yes | yes |
 
-1. [ ] Excel turns flat numbers into dates or decimals
-2. [ ] Hindi CSV saved in a non-UTF-8 encoding
-3. [ ] Half the rows fail and the user re-uploads the whole file
-4. [ ] Huge or zip-bomb xlsx
-5. [ ] Columns reordered or renamed by the user
+1. [x] Excel turns flat numbers into dates or decimals
+2. [x] Hindi CSV saved in a non-UTF-8 encoding
+3. [x] Half the rows fail and the user re-uploads the whole file
+4. [x] Huge or zip-bomb xlsx
+5. [x] Columns reordered or renamed by the user
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Fixed.** Excel date, time, true/false, error and decimal cells and CSV values such as `12-Jan`, `1.01E+03` and `101.0` are refused with the row number |
+| 2 | **Holds** for UTF-16 and cp1252 (400). **Fixed:** any `?` in a name or number refuses the row (tested with a made file, not one saved from Excel) |
+| 3 | **Holds.** Nothing is saved if any row is bad; the fixed file imports; sending it again gets 400. Only the first 100 errors are listed and the reply does not say there are more |
+| 4 | **Holds** for the 1 MB, 5000 row and zip bomb limits. **Fixed:** a cell at row 3,000,000 is refused in 1.8 s with memory staying near 138 MB. A 200 MB upload is received before it is refused |
+| 5 | **Holds.** Order and letter case are free; renamed, extra or missing columns get 400. Values under an empty header are dropped. **Fixed:** rows past the sheet's declared size are read |
+
+M04 totals: 635 live requests in the first run and 63 in the retest, no 500; access by role and by
+society held on every unit API; 600 tests pass. Fixes are recorded in ADR 108.
 
 ## M05
 

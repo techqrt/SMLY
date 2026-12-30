@@ -1,10 +1,20 @@
 # Implementation Status
 
-**Active module:** `TEST.md` break tests, M03 done · **Next:** M04 break tests; open items in `STILL_OPEN.md`; M08 test-mode run still open
+**Active module:** `TEST.md` break tests, M04 done · **Next:** M05 break tests; open items in `STILL_OPEN.md`; M08 test-mode run still open
 
 ## Log
 ### 2026-12-30 — Open items listed
 - `STILL_OPEN.md` added, with the per-society integration requirement. No code changed.
+
+### 2026-12-30 — M04 fixes
+- ADR 108: safer unit import, normalised names and flat numbers, guarded flat deactivation,
+  notice for flats the daily billing skipped.
+- 600 tests and schema validation pass; retested live. No migration. No new dependency.
+
+### 2026-12-30 — M04 break tests
+- Tested the 20 unit APIs and the import live. No 500; 28 unit tests pass. No code changed.
+- Gaps in `TEST.md` M04: importer memory and skipped rows, spreadsheet values and `????`,
+  look-alike names, flat deactivated with dues or parking, silent skip in daily billing.
 
 ### 2026-12-30 — M03 fixes
 - ADR 107: fixed built-in role permissions, `confirm` to narrow `society_admin`, optional

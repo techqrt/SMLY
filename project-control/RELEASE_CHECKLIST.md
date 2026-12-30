@@ -187,8 +187,10 @@ repeated stock request is recorded twice.
 - [ ] The real SMS sender has a request timeout; registration cap fits the onboarding plan
 - [x] M02 gaps in `TEST.md` fixed or accepted
 - [x] M03 gaps in `TEST.md` fixed or accepted
+- [x] M04 gaps in `TEST.md` fixed or accepted
+- [ ] The proxy limits the request body size
 - [ ] After an update that adds permissions, RWP reviews the custom roles
-- [ ] Apps send `updated_at` and `confirm` (societies, settings, admins, roles); the SMS provider approves the admin notice wording if it must
+- [ ] Apps send `updated_at` and `confirm` (societies, settings, admins, roles, flats); the SMS provider approves the admin notice wording if it must
 - [ ] The worker and beat are monitored separately: `/health/` does not check them
 - [ ] Razorpay live keys and webhook secret configured and tested
 

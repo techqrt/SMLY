@@ -16,6 +16,7 @@ from smly_apps.finance.models import Fund, LedgerEntry
 from smly_apps.maintenance.billing import add_months, apply_late_fees, month_start
 from smly_apps.maintenance.models import Bill, BillPayment, MaintenancePlan
 from smly_apps.maintenance.tasks import generate_due_bills, run_daily_billing
+from smly_apps.notifications.models import Notification
 from smly_apps.organizations.dates import today
 from smly_apps.organizations.tests.base import SOCIETIES, OrganizationTestCase
 from smly_apps.residents.models import Occupancy, Resident
@@ -206,6 +207,17 @@ class GenerationTests(MaintenanceTestCase):
         self.plan(name="Listed", applies_to="flats", flat_ids=[self.flat.pk])
         self.assertEqual(self.generate()["created"], 1)
         self.assertEqual(Bill.objects.filter(flat=self.flat).count(), 2)
+
+    def test_daily_job_says_which_flats_it_could_not_bill(self):
+        bare = make_flats(self.green, ["103"])[0]
+        charges = [{"category_id": self.upkeep["categoryId"], "basis": "per_sqft", "rate": "2.00"}]
+        self.plan(charges=charges, auto_generate=True, issue_day=1)
+        generate_due_bills(self.green.pk)
+        generate_due_bills(self.green.pk)
+        told = Notification.objects.filter(event="bill_skipped")
+        self.assertEqual([row.user for row in told], [self.admin])
+        self.assertEqual(told[0].data["flatIds"], [bare.pk])
+        self.assertIn("103", told[0].body)
 
     def test_only_this_month_or_next(self):
         self.plan()

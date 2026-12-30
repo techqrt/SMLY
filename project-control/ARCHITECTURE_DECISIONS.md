@@ -249,3 +249,12 @@ archive, with access limited and audited.
 - Removing any permission from `society_admin` is 409 without `confirm=true`.
 - Role saves may send `updated_at` (PATCH and permissions); a mismatch is 409. Optional.
 - The new-admin message names the role instead of saying "administrator".
+
+## ADR 108 — Unit import and flat safety (2026-12-30, user approved)
+- The importer reads row by row, ignores the sheet's declared size and stops past Excel's row limit.
+- It refuses date, time, true/false, error and fraction cells, date- or number-like flat numbers
+  (`12-Jan`, `101.0`) and any `?` in names, numbers or types.
+- Building and wing names and flat numbers are stored NFKC-normalised without invisible
+  characters; Hindi joiners stay. Look-alikes across alphabets and spacing stay distinct.
+- A flat with a parking allocation cannot be deactivated; with unpaid bills it needs `confirm=true`.
+- The daily job tells holders of `maintenance.manage` which flats had no area, once a month.
