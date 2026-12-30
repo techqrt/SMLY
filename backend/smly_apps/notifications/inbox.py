@@ -8,6 +8,7 @@ CATEGORIES = {
     "visit": Category.GATE,
     "delivery": Category.GATE,
     "movement": Category.GATE,
+    "worker": Category.GATE,
     "vehicle": Category.GATE,
     "bill": Category.BILLING,
     "payment": Category.BILLING,
@@ -21,6 +22,7 @@ CATEGORIES = {
     "event": Category.SOCIETY,
     "poll": Category.SOCIETY,
     "document": Category.SOCIETY,
+    "meeting": Category.SOCIETY,
     "asset": Category.WORK,
     "backup": Category.SOCIETY,
 }

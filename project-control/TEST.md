@@ -1,0 +1,1323 @@
+# Test status and break scenarios
+
+Measured 2026-12-30 by recording every request the 518 automated tests make.
+
+## Answer
+**No. A full end-to-end smoke test on a running server has not been done.**
+
+- HTTP operations: 478. With a successful automated call: 404. Without one: 74, of which never called: 26.
+- With a refused call (401/403/404): 320. With an invalid-input call (400/409/429): 170.
+- A call being made does not prove every rule behind it was checked.
+- Not done: full-flow run on a live server with debugging, real Redis, Celery worker and beat, Docker, real SMS/push/email, Razorpay with real test keys, load testing, a real mobile or web client.
+- WebSockets and scheduled jobs are not in the table below.
+
+## Known gaps
+- One-off bill creation and stock in/out have no idempotency key: a repeated request is recorded twice.
+- No limit on how often a guard raises an emergency.
+- Uploaded files are not virus-scanned.
+- No SMS provider, so real users cannot receive an OTP.
+- Changing a society's Razorpay account leaves its old payments unrefundable here.
+
+## Flows to smoke test on a live server (all open)
+- [ ] RWP creates society, admin, flats (import), residents, staff
+- [ ] Plan, bills, cash payment, online payment, refund, receipt, ledger and reports agree
+- [ ] Guard shift, visitor, approval, check-in and out, delivery, handover
+- [ ] Complaint, work order, expense approval, provider invoice
+- [ ] Announcement, poll, emergency, document, amenity booking, parking, asset, stock
+- [ ] Scheduled jobs, sockets, push, backup and restore
+- [ ] Every flow again as the wrong role and from a second society
+
+## Added after the measurement: M21 part A
+Covered by 12 tests in `directory/tests`; not in the counts above.
+
+| API | Five ways real users may break it |
+|---|---|
+| `GET directory/` | Asks for another society's id; keeps reading after moving out; a provider's personal number is listed as the business number; staff who left are not marked as left and stay listed; a very large society returns every staff member and provider in one unpaged response |
+| `emergency-contacts/` GET, POST | A wrong number is typed and nobody verifies it; the same contact is added twice (no uniqueness); no contacts are ever added; a double tap creates duplicates (no idempotency key); text of only symbols such as `+++` passes the phone rule |
+| `emergency-contacts/{id}/` PATCH, DELETE | Two admins edit at once and the later one wins; the only ambulance number is removed; a removed contact is re-added as new instead of reactivated; a guard tries to correct a wrong number and cannot; a phone app shows a cached old number |
+| `POST notifications/sos/` | Pressed by a child or by mistake, with no cancel; pressed every minute as a prank; a tenant not marked as living in the flat is refused when it matters; no guard has the app open and push is not set up, so nobody sees it; the phone has no network and nothing tells the resident to call instead |
+
+## Added after the measurement: M21 part B
+Covered by 18 tests in `attendance/tests`; not in the counts above. `attendance/` is `api/v1/attendance/`.
+
+| API | Five ways real users may break it |
+|---|---|
+| `staff/` GET, POST; `staff/roster/` | Guard forgets to mark out and the person stays "in" for days; wrong person marked with no way to cancel; marking is done later from memory; an overnight stay counts only on the day it began; the roster is unpaged |
+| `staff/{id}/check-out/` | Double tap returns an error the app shows as a failure; never pressed; pressed for the wrong row; no way to correct the time; the staff member left the job while still marked in |
+| `workers/` GET, POST | Same person added under two phone numbers; a mistyped phone joins another worker's profile; no way to edit a wrong name or kind; a resident tries phone numbers to learn workers' names; a worker without a phone cannot be added |
+| `workers/{id}/` DELETE; `block/`, `unblock/` | Resident expects "block" to stop the worker society-wide; an admin's block is forgotten; a family member undoes another's block; the worker is removed while inside; no reason is recorded for a block |
+| `workers/{id}/check-in/`, `check-out/` | Guard picks the wrong worker with the same name; lets someone in without the app; forgets check-out, so the next check-in is refused; presses twice on a slow network; the switch is turned off while workers are inside |
+| `workers/{id}/photo/`, `files/{token}/` | A wrong face is uploaded and the flat cannot replace it; a large camera photo exceeds 5 MB; iPhone HEIC is refused; the link is shared within its five minutes; no photo at all, so identity is not checked |
+| `workers/{id}/history/` | Read as proof of hours for pay although check-outs are missed; a resident expects visits from before they added the worker; dates read in the wrong timezone; a removed flat expects its old history; the admin reads a very long unfiltered list |
+
+## Added after the measurement: M21 part C
+Covered by 11 tests in `meetings/tests`; not in the counts above. `meetings/` is `api/v1/meetings/`.
+
+| API | Five ways real users may break it |
+|---|---|
+| `meetings/` GET, POST | Double tap calls two meetings (no idempotency key); "all residents" chosen by mistake and everyone is told; the wrong year is typed; a new resident never sees an all-residents meeting; two meetings booked in the same hall at once |
+| `meetings/{id}/` GET, PATCH, DELETE | Every small edit notifies everyone; removed invitees are not told; two admins edit and the later wins; cancelled by mistake with no undo; details changed after the meeting took place |
+| `{id}/minutes/`, `publish/`, `amend/` | Published too early with mistakes; a long draft lost because saving replaces all of it; minutes never published; amendments pile up and contradict; private matters written where all invitees read |
+| `{id}/files/`, `meeting-files/{token}/` | A file with personal data attached to an all-residents meeting; over 10 MB or a Word or Excel file is refused; a file added after publishing without notice; a link shared within its five minutes; a wrong file not removable after publishing |
+| Reminder job | Beat is not running and nobody is reminded; a resident muted society notices; a meeting moved twice reminds twice; the server is down through the 24 hours; the society timezone is set wrong so the shown time is off |
+
+## Added after the measurement: M22 common chat
+Covered by 12 tests in `chat/tests`; not in the counts above. `chat/` is `api/v1/chat/`.
+
+| API | Five ways real users may break it |
+|---|---|
+| `messages/` GET, POST | Abuse or rumours posted before an admin sees them; phone numbers or ID cards shared as text or photo; a slow network retry posts twice (no idempotency key); a new tenant reads old disputes; 20 a minute each is still a flood |
+| `messages/{id}/` DELETE; `report/` | Read already by everyone before removal; a push keeps the text on lock screens; a sender who moved out cannot remove their own; no admin is alerted to a report; one person reports many messages to bury real ones |
+| `mutes/` | A muted person still reads and gets pushes; a family member's account posts instead; the admin mutes a critic unfairly; no expiry, so a mute is forgotten; admins cannot be muted |
+| `read/`, `notifications/` | Unread count differs across two phones; a new member shows the whole history as unread; chat pushes turned off in the phone settings also silence SOS; the switch is per society, not per phone; marked read without being seen |
+| `messages/{id}/photo/`, `files/{token}/` | Offensive photo seen before removal; over 5 MB or HEIC refused; location data inside the photo is not stripped; screenshots outlive removal; link shared within five minutes |
+| `ws/chat/`, push task | A dropped socket misses messages unless the app fetches `after_id`; a busy room checks access for every socket on every message; thousands of pushes queue behind other jobs; Redis down means no live delivery; an admin switches the chat off while people are typing |
+
+## Every API and how users may break it
+Columns: OK = a test got success, Refused = a test was refused, Invalid = a test sent bad input. The five scenarios are things to try; they are not confirmed bugs, and some may already be handled.
+
+## M00
+
+### Health
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `/health/` | yes | **no** | **no** |
+
+1. [ ] A load balancer polls it every second
+2. [ ] Database is down but the check still says healthy
+3. [ ] Redis or worker is down and nothing reports it
+4. [ ] Attacker reads version or config from the reply
+5. [ ] Host header not in ALLOWED_HOSTS makes probes fail
+
+## M01
+
+### Register and OTP
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| POST `auth/register/` | yes | **no** | yes |
+| POST `auth/send-otp/` | yes | **no** | yes |
+| POST `auth/verify-otp/` | yes | **no** | yes |
+
+1. [ ] Script requests OTPs for thousands of numbers and runs up the SMS bill
+2. [ ] User taps Resend repeatedly and types the older code
+3. [ ] Same number typed with and without +91 makes two accounts or none
+4. [ ] Guessing 6 digits from many IPs against one number
+5. [ ] SMS arrives after expiry on a slow network
+
+### Login and tokens
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| POST `auth/login/` | yes | yes | yes |
+| POST `auth/logout/` | yes | yes | **no** |
+| POST `auth/refresh-token/` | yes | yes | **no** |
+
+1. [ ] Password stuffing from rotating IPs
+2. [ ] Two tabs refresh at once, reuse detection signs the user out
+3. [ ] App loses the new refresh token on a dropped reply and is locked out
+4. [ ] Lost phone stays signed in until someone revokes it
+5. [ ] Attacker fails logins to exhaust a victim's hourly limit
+
+### Passwords
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| POST `auth/change-password/` | yes | yes | yes |
+| POST `auth/forgot-password/` | yes | **no** | **no** |
+| POST `auth/reset-password/` | yes | **no** | yes |
+
+1. [ ] Recycled phone number takes over the old owner's account
+2. [ ] Reset used to learn which numbers are registered (timing or wording)
+3. [ ] Old sessions expected to die after reset
+4. [ ] Double submit uses the reset code twice
+5. [ ] Hindi or emoji password typed differently by two keyboards
+
+### Profile and sessions
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `auth/permissions/` | yes | yes | **no** |
+| GET `auth/profile/` | yes | yes | **no** |
+| PUT `auth/profile/update/` | yes | yes | **no** |
+| PATCH `auth/profile/update/` | yes | **no** | **no** |
+| GET `auth/roles/` | yes | yes | **no** |
+| GET `auth/sessions/` | yes | yes | **no** |
+| DELETE `auth/sessions/{session_id}/` | yes | yes | **no** |
+
+1. [ ] Name set to a formula, HTML or 150 Hindi characters
+2. [ ] Phone or email sent in the update expecting it to change
+3. [ ] Revoking the current session by mistake
+4. [ ] Revoking someone else's session id
+5. [ ] Permissions cached by the app after an admin removed the role
+
+## M02
+
+### Organization and platform settings
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `super-admin/organizations/` | yes | yes | **no** |
+| GET `super-admin/organizations/{organization_id}/` | **no** | yes | **no** |
+| PATCH `super-admin/organizations/{organization_id}/` | yes | yes | **no** |
+| GET `super-admin/settings/` | yes | yes | **no** |
+| PATCH `super-admin/settings/` | yes | yes | yes |
+| GET `system/settings/` | yes | yes | **no** |
+| PATCH `system/settings/` | yes | **no** | **no** |
+
+1. [ ] Timezone changed mid-month shifts due dates and reports
+2. [ ] Currency changed after bills exist
+3. [ ] Unknown or null setting sent by an old app
+4. [ ] Two admins save settings and one overwrites the other
+5. [ ] Reminder days set to values that send daily spam
+
+### Societies
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `societies/` | yes | yes | yes |
+| POST `societies/` | yes | yes | yes |
+| GET `societies/{society_id}/` | yes | yes | **no** |
+| PATCH `societies/{society_id}/` | yes | yes | yes |
+| DELETE `societies/{society_id}/` | yes | yes | **no** |
+| GET `societies/{society_id}/settings/` | yes | yes | **no** |
+| PATCH `societies/{society_id}/settings/` | yes | yes | yes |
+| GET `super-admin/societies/` | yes | yes | **no** |
+| POST `super-admin/societies/` | yes | yes | **no** |
+| GET `super-admin/societies/{society_id}/` | **no** | yes | **no** |
+| PATCH `super-admin/societies/{society_id}/` | **no** | yes | **no** |
+| DELETE `super-admin/societies/{society_id}/` | **no** | yes | **no** |
+
+1. [ ] Same society created twice with a slightly different code
+2. [ ] Deactivating a society with unpaid bills and open payments
+3. [ ] Society admin PATCHes a field only RWP may change
+4. [ ] Residents keep using a deactivated society from an open app
+5. [ ] Guessing another society id in the URL or X-Society-Id
+
+### Society admins
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `super-admin/admins/` | yes | yes | yes |
+| POST `super-admin/admins/` | yes | yes | yes |
+| GET `super-admin/admins/{admin_id}/` | **no** | yes | **no** |
+| PATCH `super-admin/admins/{admin_id}/` | yes | yes | yes |
+| DELETE `super-admin/admins/{admin_id}/` | yes | yes | **no** |
+
+1. [ ] Wrong phone typed, a stranger becomes admin
+2. [ ] Last admin of a society is removed
+3. [ ] Admin removes own access
+4. [ ] Same person added twice from two tabs
+5. [ ] Removed admin's token still used before it expires
+
+## M03
+
+### Roles and permissions
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `system/permissions/` | yes | yes | **no** |
+| GET `system/roles/` | yes | yes | **no** |
+| POST `system/roles/` | yes | yes | yes |
+| GET `system/roles/{role_id}/` | **no** | yes | **no** |
+| PATCH `system/roles/{role_id}/` | yes | yes | yes |
+| DELETE `system/roles/{role_id}/` | yes | yes | yes |
+| POST `system/roles/{role_id}/permissions/` | yes | yes | yes |
+
+1. [ ] Custom role given a permission the creator does not hold
+2. [ ] Role deactivated while people use it
+3. [ ] Permissions replaced with an empty list
+4. [ ] Two admins edit one role at once
+5. [ ] New permission in an update is missing from custom roles so menus vanish
+
+## M04
+
+### Buildings, wings, floors, flats
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `units/buildings/` | yes | yes | **no** |
+| POST `units/buildings/` | yes | yes | yes |
+| GET `units/buildings/{unit_id}/` | **no** | yes | **no** |
+| PATCH `units/buildings/{unit_id}/` | yes | yes | yes |
+| DELETE `units/buildings/{unit_id}/` | yes | yes | yes |
+| GET `units/flats/` | yes | yes | **no** |
+| POST `units/flats/` | yes | yes | yes |
+| GET `units/flats/{unit_id}/` | yes | yes | **no** |
+| PATCH `units/flats/{unit_id}/` | yes | yes | yes |
+| DELETE `units/flats/{unit_id}/` | yes | yes | yes |
+| GET `units/floors/` | yes | yes | **no** |
+| POST `units/floors/` | yes | yes | yes |
+| GET `units/floors/{unit_id}/` | **no** | yes | **no** |
+| PATCH `units/floors/{unit_id}/` | yes | yes | yes |
+| DELETE `units/floors/{unit_id}/` | yes | yes | **no** |
+| GET `units/wings/` | yes | yes | **no** |
+| POST `units/wings/` | yes | yes | yes |
+| GET `units/wings/{unit_id}/` | **no** | **no** | **no** |
+| PATCH `units/wings/{unit_id}/` | yes | **no** | yes |
+| DELETE `units/wings/{unit_id}/` | yes | **no** | yes |
+
+1. [ ] Flat 101 and 101A or lowercase duplicates
+2. [ ] Flat deactivated while it has residents and dues
+3. [ ] Flat moved to a wing of another building
+4. [ ] Area left empty then per-sqft billing runs
+5. [ ] Two admins add the same flat together
+
+### Bulk import
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| POST `units/bulk-import/` | yes | yes | yes |
+
+1. [ ] Excel turns flat numbers into dates or decimals
+2. [ ] Hindi CSV saved in a non-UTF-8 encoding
+3. [ ] Half the rows fail and the user re-uploads the whole file
+4. [ ] Huge or zip-bomb xlsx
+5. [ ] Columns reordered or renamed by the user
+
+## M05
+
+### Users
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `users/` | yes | yes | **no** |
+| POST `users/` | yes | yes | yes |
+| GET `users/{user_id}/` | yes | yes | **no** |
+| PATCH `users/{user_id}/` | yes | yes | yes |
+| DELETE `users/{user_id}/` | yes | yes | yes |
+
+1. [ ] Admin adds a number that already belongs to someone in another society
+2. [ ] Deactivating a user who is also a provider or guard
+3. [ ] Typo in phone cannot be corrected later
+4. [ ] Listing used to harvest phone numbers
+5. [ ] Deactivated user still holds an open session
+
+### Residents and flats
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `users/residents/` | yes | yes | **no** |
+| POST `users/residents/` | yes | yes | yes |
+| GET `users/residents/{resident_id}/` | **no** | yes | **no** |
+| PATCH `users/residents/{resident_id}/` | yes | **no** | yes |
+| DELETE `users/residents/{resident_id}/` | yes | yes | **no** |
+| POST `users/residents/{resident_id}/assign-flat/` | yes | yes | **no** |
+| GET `users/residents/{resident_id}/family-members/` | yes | **no** | **no** |
+| POST `users/residents/{resident_id}/family-members/` | yes | yes | yes |
+| POST `users/residents/{resident_id}/leave-flat/` | yes | yes | yes |
+| POST `users/residents/{resident_id}/transfer-flat/` | yes | **no** | yes |
+
+1. [ ] Tenant added before the owner left, both see bills
+2. [ ] Transfer or leave dated wrongly changes which bills are visible
+3. [ ] Move-out with dues unpaid
+4. [ ] Family member keeps access after the sponsor leaves
+5. [ ] Double tap assigns the same flat twice
+
+### Family and invitations
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| PATCH `users/family-members/{occupancy_id}/` | yes | yes | **no** |
+| DELETE `users/family-members/{occupancy_id}/` | yes | yes | **no** |
+| GET `users/invitations/` | yes | **no** | **no** |
+| POST `users/invitations/` | yes | yes | yes |
+| POST `users/invitations/{invitation_id}/accept/` | yes | yes | yes |
+| POST `users/invitations/{invitation_id}/resend/` | yes | **no** | yes |
+| POST `users/invitations/{invitation_id}/revoke/` | yes | yes | **no** |
+| GET `users/my-invitations/` | yes | **no** | **no** |
+
+1. [ ] Invitation forwarded to someone else
+2. [ ] Accepting an expired or revoked invitation
+3. [ ] Resend pressed repeatedly to spam a number
+4. [ ] Child given bill payment or visitor approval by mistake
+5. [ ] Invite to a number that changed owner
+
+### Flat history and occupancy
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `units/flats/{flat_id}/history/` | yes | yes | **no** |
+| GET `units/flats/{flat_id}/residents/` | yes | yes | **no** |
+| GET `units/occupancy-summary/` | yes | yes | **no** |
+
+1. [ ] New tenant sees previous tenant's details
+2. [ ] Owner living elsewhere counted wrongly as vacant
+3. [ ] Back-dated moves rewrite history
+4. [ ] Resident queries another flat's id
+5. [ ] Summary disagrees with the dashboard after a same-day move
+
+### Staff
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `societies/{society_id}/staff/` | yes | yes | **no** |
+| POST `societies/{society_id}/staff/` | yes | yes | **no** |
+| GET `users/staff/` | yes | yes | **no** |
+| POST `users/staff/` | yes | yes | yes |
+| GET `users/staff/{staff_id}/` | **no** | yes | **no** |
+| PATCH `users/staff/{staff_id}/` | yes | **no** | yes |
+| DELETE `users/staff/{staff_id}/` | yes | **no** | **no** |
+
+1. [ ] Guard re-hired with the same phone
+2. [ ] Staff removed mid-shift
+3. [ ] Removed staff's work orders and complaints left unassigned
+4. [ ] Shared phone between two staff
+5. [ ] Salary or personal notes typed into free-text fields
+
+## M06
+
+### Funds and opening balance
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `finance/funds/` | yes | yes | **no** |
+| POST `finance/funds/` | yes | yes | yes |
+| GET `finance/funds/{fund_id}/` | yes | yes | **no** |
+| PATCH `finance/funds/{fund_id}/` | yes | **no** | yes |
+| POST `finance/funds/{fund_id}/opening-balance/` | yes | yes | yes |
+| GET `finance/funds/{fund_id}/transactions/` | yes | yes | **no** |
+
+1. [ ] Opening balance entered twice or with a wrong zero
+2. [ ] Fund deactivated while bills and accounts point to it
+3. [ ] Two similar funds and money goes to the wrong one
+4. [ ] Negative or three-decimal amounts
+5. [ ] Opening balance set after entries exist
+
+### Transfers and ledger
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| POST `finance/fund-transfers/` | yes | yes | yes |
+| GET `finance/ledger/` | yes | yes | **no** |
+| GET `finance/ledger/{entry_id}/` | **no** | yes | **no** |
+| POST `finance/ledger/{entry_id}/reverse/` | yes | yes | yes |
+
+1. [ ] Double tap sends the transfer twice without a key
+2. [ ] Transfer between the same fund
+3. [ ] Reversing an entry that a bill payment depends on
+4. [ ] Two expenses drain a fund at the same moment
+5. [ ] Back-dated entry changes a month already reported
+
+## M07
+
+### Charge categories and plans
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `maintenance/categories/` | **no** | yes | **no** |
+| POST `maintenance/categories/` | yes | **no** | **no** |
+| PATCH `maintenance/categories/{category_id}/` | **no** | **no** | **no** |
+| DELETE `maintenance/categories/{category_id}/` | yes | **no** | yes |
+| GET `maintenance/plans/` | **no** | yes | **no** |
+| POST `maintenance/plans/` | yes | yes | yes |
+| GET `maintenance/plans/{plan_id}/` | **no** | yes | **no** |
+| PATCH `maintenance/plans/{plan_id}/` | yes | **no** | yes |
+| DELETE `maintenance/plans/{plan_id}/` | yes | **no** | **no** |
+
+1. [ ] Plan edited after this month's bills went out
+2. [ ] Two plans bill the same flats
+3. [ ] Issue day 29 to 31 in February
+4. [ ] Zero or huge rate saved by typo
+5. [ ] Plan deactivated but auto-generation expected to continue
+
+### Bills and generation
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `maintenance/bills/` | yes | yes | **no** |
+| POST `maintenance/bills/` | yes | yes | **no** |
+| GET `maintenance/bills/{bill_id}/` | yes | yes | **no** |
+| PATCH `maintenance/bills/{bill_id}/` | yes | **no** | yes |
+| POST `maintenance/bills/{bill_id}/cancel/` | yes | yes | yes |
+| POST `maintenance/bills/generate-monthly/` | yes | yes | yes |
+
+1. [ ] Admin presses Generate twice
+2. [ ] One-off bill submitted twice (no idempotency key)
+3. [ ] Cancelled bill expected to stay cancelled but manual generation re-creates it
+4. [ ] Flat added after generation is never billed
+5. [ ] Edit or cancel while a resident is paying
+
+### Cash payments, receipts
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| POST `maintenance/bills/{bill_id}/payments/` | yes | yes | yes |
+| GET `maintenance/bills/{bill_id}/receipt/` | yes | yes | **no** |
+| GET `maintenance/payments/` | **no** | yes | **no** |
+| GET `maintenance/payments/{payment_id}/` | **no** | yes | **no** |
+| GET `maintenance/payments/{payment_id}/receipt/` | yes | yes | **no** |
+| POST `maintenance/payments/{payment_id}/reverse/` | yes | yes | yes |
+
+1. [ ] Guard or admin records cash that was never received
+2. [ ] Same cash entered by two admins with different keys
+3. [ ] Reversal after the money was already spent
+4. [ ] Wrong flat credited
+5. [ ] Receipt screenshot shown after reversal
+
+### Penalties and adjustments
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `maintenance/adjustments/` | yes | yes | **no** |
+| POST `maintenance/adjustments/` | yes | **no** | yes |
+| GET `maintenance/penalties/` | yes | yes | **no** |
+| POST `maintenance/penalties/calculate/` | yes | yes | **no** |
+
+1. [ ] Penalty calculated after the resident paid offline but not yet entered
+2. [ ] Late fee run twice the same day
+3. [ ] Adjustment larger than the due
+4. [ ] Waiver by the same person who benefits
+5. [ ] Grace days changed retroactively
+
+### Dues and summaries
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `maintenance/collection-summary/` | yes | yes | **no** |
+| GET `maintenance/monthly-summary/` | yes | yes | **no** |
+| GET `maintenance/my-bills/` | yes | yes | **no** |
+| GET `maintenance/my-dues/` | yes | yes | **no** |
+| GET `maintenance/pending-summary/` | yes | yes | **no** |
+
+1. [ ] Ex-tenant still sees old dues
+2. [ ] Owner and tenant both pay the same bill
+3. [ ] Totals differ from the dashboard around midnight
+4. [ ] Family member without bill rights calls the URL directly
+5. [ ] Very long history slows the screen
+
+## M08
+
+### Gateway account
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `payments/account/` | yes | yes | **no** |
+| PUT `payments/account/` | yes | yes | yes |
+
+1. [ ] Test keys saved in production
+2. [ ] Key of another society pasted
+3. [ ] Account changed, old payments become unrefundable
+4. [ ] Secret sent in a URL or logged by the client
+5. [ ] Disabled while payments are in flight
+
+### Online payment
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| POST `payments/initiate/` | yes | yes | yes |
+| GET `payments/my-transactions/` | yes | **no** | **no** |
+| POST `payments/verify/` | yes | yes | yes |
+
+1. [ ] User closes the app after paying, before verify
+2. [ ] Pay tapped twice, two orders, two debits
+3. [ ] Cash recorded while the online payment is in progress
+4. [ ] Forged verify request with another order id
+5. [ ] Amount or bill changes between initiate and capture
+
+### Webhook
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| POST `payments/webhook/razorpay/{webhook_ref}/` | yes | yes | yes |
+
+1. [ ] Razorpay retries deliver the same event many times
+2. [ ] Events arrive out of order
+3. [ ] Forged signature flood
+4. [ ] Server down during capture
+5. [ ] Secret rotated in Razorpay but not here
+
+### Refunds, transactions, reconciliation
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `finance/reconciliation/` | yes | yes | **no** |
+| POST `finance/reconciliation/run/` | yes | yes | **no** |
+| GET `payments/refunds/` | **no** | yes | **no** |
+| POST `payments/refunds/` | yes | yes | yes |
+| GET `payments/refunds/{refund_id}/` | **no** | **no** | **no** |
+| GET `payments/transactions/` | yes | yes | **no** |
+| GET `payments/transactions/{transaction_id}/` | yes | yes | **no** |
+| GET `payments/transactions/{transaction_id}/receipt/` | yes | yes | **no** |
+| POST `payments/transactions/{transaction_id}/reconcile/` | yes | yes | **no** |
+
+1. [ ] Refund clicked twice
+2. [ ] Refund when the fund no longer has the money
+3. [ ] Refund done in Razorpay's dashboard directly
+4. [ ] Reconcile run repeatedly while settlement is pending
+5. [ ] Unapplied money forgotten and never returned
+
+## M09
+
+### Income
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `finance/income/` | yes | yes | **no** |
+| POST `finance/income/` | yes | yes | yes |
+| GET `finance/income/{income_id}/` | **no** | yes | **no** |
+| PATCH `finance/income/{income_id}/` | yes | **no** | yes |
+| POST `finance/income/{income_id}/cancel/` | yes | **no** | yes |
+
+1. [ ] Same donation entered twice
+2. [ ] Cancelled after it was spent
+3. [ ] Date set in the future or last year
+4. [ ] Fund changed by editing
+5. [ ] Fake receipt-less cash entry
+
+### Expenses and approval
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `finance/expense-categories/` | yes | yes | **no** |
+| POST `finance/expense-categories/` | yes | **no** | yes |
+| PATCH `finance/expense-categories/{category_id}/` | yes | **no** | **no** |
+| DELETE `finance/expense-categories/{category_id}/` | yes | **no** | **no** |
+| GET `finance/expenses/` | yes | yes | **no** |
+| POST `finance/expenses/` | yes | yes | yes |
+| GET `finance/expenses/{expense_id}/` | **no** | yes | **no** |
+| PATCH `finance/expenses/{expense_id}/` | yes | **no** | yes |
+| DELETE `finance/expenses/{expense_id}/` | yes | yes | yes |
+| POST `finance/expenses/{expense_id}/approve/` | yes | yes | yes |
+| POST `finance/expenses/{expense_id}/reject/` | yes | yes | yes |
+| POST `finance/expenses/{expense_id}/submit/` | yes | yes | **no** |
+
+1. [ ] Person approves their own expense
+2. [ ] Amount split into small expenses to dodge scrutiny
+3. [ ] Same vendor bill entered twice
+4. [ ] Approve tapped by two admins together
+5. [ ] Fund short at approval though fine at submission
+
+### Expense files
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `finance/expense-files/{token}/` | yes | yes | yes |
+| POST `finance/expenses/{expense_id}/attachments/` | yes | yes | yes |
+| GET `finance/expenses/{expense_id}/attachments/{file_id}/` | yes | yes | **no** |
+| DELETE `finance/expenses/{expense_id}/attachments/{file_id}/` | yes | **no** | yes |
+
+1. [ ] Phone photo over the size limit or in HEIC
+2. [ ] PDF with malware (no virus scan)
+3. [ ] Download link forwarded within its validity
+4. [ ] Wrong bill attached after approval
+5. [ ] Renamed .exe uploaded as .pdf
+
+### Finance reports
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `finance/balance-sheet/` | yes | yes | **no** |
+| GET `finance/cash-flow/` | yes | yes | **no** |
+| GET `finance/dashboard/` | yes | yes | **no** |
+
+1. [ ] Huge date range
+2. [ ] Resident reads staff-only figures
+3. [ ] Reversals make a month look negative
+4. [ ] Timezone edge moves entries between months
+5. [ ] Treasurer compares with bank and unapplied online money is missed
+
+## M10
+
+### Gates and guards
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `security/gates/` | **no** | yes | **no** |
+| POST `security/gates/` | yes | yes | yes |
+| PATCH `security/gates/{gate_id}/` | **no** | yes | **no** |
+| DELETE `security/gates/{gate_id}/` | yes | **no** | yes |
+| GET `security/guards/` | yes | yes | **no** |
+| POST `security/guards/` | yes | **no** | **no** |
+| GET `security/guards/{guard_id}/` | **no** | yes | **no** |
+| PATCH `security/guards/{guard_id}/` | yes | **no** | **no** |
+| DELETE `security/guards/{guard_id}/` | yes | **no** | **no** |
+
+1. [ ] Gate removed while shifts are scheduled
+2. [ ] Guard's phone reused by a new guard
+3. [ ] Removed guard keeps an open app
+4. [ ] Duplicate gate names
+5. [ ] Guard listing shares phone numbers
+
+### Shifts and attendance
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `security/attendance/` | yes | yes | **no** |
+| GET `security/shifts/` | yes | yes | **no** |
+| POST `security/shifts/` | yes | yes | yes |
+| GET `security/shifts/{shift_id}/` | yes | yes | **no** |
+| PATCH `security/shifts/{shift_id}/` | yes | yes | yes |
+| POST `security/shifts/{shift_id}/check-in/` | yes | yes | yes |
+| POST `security/shifts/{shift_id}/check-out/` | yes | **no** | yes |
+| GET `security/shifts/{shift_id}/photo/` | yes | yes | **no** |
+
+1. [ ] Check-in with an old or gallery photo
+2. [ ] Friend checks in using the guard's phone
+3. [ ] Night shift crossing midnight
+4. [ ] Overlapping shifts for one guard
+5. [ ] Guard forgets to check out for days
+
+### Incidents, handover, guard files
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `security/files/{token}/` | yes | yes | yes |
+| GET `security/handover-reports/` | **no** | yes | **no** |
+| POST `security/handover-reports/` | yes | yes | yes |
+| POST `security/handover-reports/{handover_id}/acknowledge/` | yes | yes | yes |
+| GET `security/incidents/` | **no** | yes | **no** |
+| POST `security/incidents/` | yes | yes | yes |
+| GET `security/incidents/{incident_id}/` | **no** | yes | **no** |
+| PATCH `security/incidents/{incident_id}/` | yes | yes | yes |
+| POST `security/incidents/{incident_id}/photos/` | yes | **no** | yes |
+| GET `security/incidents/{incident_id}/photos/{photo_id}/` | yes | **no** | **no** |
+| POST `security/incidents/{incident_id}/resolve/` | yes | yes | yes |
+
+1. [ ] Guard floods incidents
+2. [ ] Incident edited after it is resolved
+3. [ ] Handover acknowledged without reading or by the writer
+4. [ ] Offensive or private photo uploaded
+5. [ ] Upload fails on weak gate network and is retried as a duplicate
+
+### Guard dashboard and activity
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `security/activity-logs/` | yes | yes | **no** |
+| GET `security/dashboard/` | yes | yes | **no** |
+
+1. [ ] Dashboard polled every few seconds
+2. [ ] Guard in two societies sees the wrong one
+3. [ ] Old handover shown as current
+4. [ ] Activity used to blame a guard though the phone was shared
+5. [ ] Clock wrong on the guard's phone confuses shift state
+
+## M11
+
+### Visitor entry
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `visitors/` | yes | yes | **no** |
+| POST `visitors/` | yes | yes | yes |
+| GET `visitors/{visit_id}/` | yes | yes | **no** |
+| PATCH `visitors/{visit_id}/` | yes | **no** | yes |
+| POST `visitors/{visit_id}/check-in/` | yes | yes | yes |
+| POST `visitors/{visit_id}/check-out/` | yes | **no** | **no** |
+| GET `visitors/active/` | yes | yes | **no** |
+| GET `visitors/statistics/` | yes | yes | **no** |
+
+1. [ ] Guard picks the wrong flat
+2. [ ] Visitor never checked out, stays active forever
+3. [ ] Guard lets in a visitor before approval
+4. [ ] Same visitor entered twice
+5. [ ] Fake name and phone
+
+### Visitor approval
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| POST `visitors/{visit_id}/approve/` | yes | yes | **no** |
+| GET `visitors/{visit_id}/history/` | yes | **no** | **no** |
+| POST `visitors/{visit_id}/reject/` | **no** | **no** | yes |
+| GET `visitors/my-visitors/` | yes | yes | **no** |
+| GET `visitors/pending-approvals/` | yes | yes | **no** |
+
+1. [ ] Resident has no internet or notifications off
+2. [ ] Two family members answer differently
+3. [ ] Approval tapped after the visitor left
+4. [ ] Ex-resident approves
+5. [ ] Children approve strangers
+
+### Pre-approvals and codes
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `visitors/pre-approvals/` | **no** | yes | **no** |
+| POST `visitors/pre-approvals/` | yes | yes | yes |
+| GET `visitors/pre-approvals/{invitation_id}/` | yes | **no** | **no** |
+| POST `visitors/pre-approvals/{invitation_id}/revoke/` | yes | yes | **no** |
+| POST `visitors/verify-code/` | yes | yes | yes |
+
+1. [ ] Code forwarded on WhatsApp to strangers
+2. [ ] Guards guess codes
+3. [ ] Repeating pass left active after the help is dismissed
+4. [ ] Code used at midnight in the wrong timezone
+5. [ ] One-time code used twice at two gates
+
+### Visitor photos and documents
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `visitors/{visit_id}/documents/{document_id}/` | yes | yes | **no** |
+| GET `visitors/{visit_id}/photo/` | yes | yes | **no** |
+| POST `visitors/{visit_id}/upload-document/` | yes | **no** | yes |
+| POST `visitors/{visit_id}/upload-photo/` | yes | yes | yes |
+| POST `visitors/extract-details/` | **no** | yes | **no** |
+| GET `visitors/files/{token}/` | yes | yes | **no** |
+
+1. [ ] ID card stored though not needed
+2. [ ] Signed link shared
+3. [ ] Large photos on 2G time out
+4. [ ] Non-image renamed
+5. [ ] Guard uploads a personal photo
+
+### Gate archive
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `visitors/archive/` | yes | yes | **no** |
+| GET `visitors/archive/{record_id}/files/{index}/` | yes | yes | **no** |
+
+1. [ ] Police request a record older than expected
+2. [ ] Archive database down or never migrated
+3. [ ] Broad search exposes many people
+4. [ ] Admin browses neighbours' history out of curiosity
+5. [ ] Archive job runs twice
+
+### Deliveries
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `gate-operations/deliveries/` | yes | yes | **no** |
+| POST `gate-operations/deliveries/` | yes | yes | yes |
+| GET `gate-operations/deliveries/{delivery_id}/` | **no** | yes | **no** |
+| POST `gate-operations/deliveries/{delivery_id}/approve/` | yes | yes | yes |
+| POST `gate-operations/deliveries/{delivery_id}/check-in/` | yes | yes | yes |
+| POST `gate-operations/deliveries/{delivery_id}/check-out/` | yes | **no** | yes |
+| POST `gate-operations/deliveries/{delivery_id}/confirm-received/` | yes | yes | yes |
+| POST `gate-operations/deliveries/{delivery_id}/leave-at-gate/` | yes | yes | yes |
+| POST `gate-operations/deliveries/{delivery_id}/reject/` | yes | **no** | yes |
+
+1. [ ] Courier will not wait for approval
+2. [ ] Left-at-gate parcel disputed or taken by the wrong person
+3. [ ] Family member confirms receipt they did not get
+4. [ ] Ten parcels create ten alerts
+5. [ ] Delivery never checked out
+
+### Vehicles and material
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `gate-operations/material-movements/` | **no** | yes | **no** |
+| POST `gate-operations/material-movements/` | yes | **no** | yes |
+| GET `gate-operations/material-movements/{movement_id}/` | yes | **no** | **no** |
+| POST `gate-operations/material-movements/{movement_id}/approve/` | yes | yes | **no** |
+| POST `gate-operations/material-movements/{movement_id}/reject/` | **no** | **no** | yes |
+| GET `gate-operations/resident-vehicles/` | yes | **no** | **no** |
+| POST `gate-operations/resident-vehicles/` | yes | yes | yes |
+| POST `gate-operations/resident-vehicles/{resident_vehicle_id}/remove/` | yes | yes | **no** |
+| GET `gate-operations/vehicles/` | yes | yes | **no** |
+| POST `gate-operations/vehicles/` | yes | yes | yes |
+| GET `gate-operations/vehicles/{vehicle_id}/` | yes | **no** | **no** |
+| POST `gate-operations/vehicles/{vehicle_id}/approve/` | yes | yes | yes |
+| POST `gate-operations/vehicles/{vehicle_id}/check-in/` | yes | **no** | yes |
+| POST `gate-operations/vehicles/{vehicle_id}/check-out/` | yes | **no** | yes |
+| GET `gate-operations/vehicles/{vehicle_id}/photo/` | yes | yes | **no** |
+| POST `gate-operations/vehicles/{vehicle_id}/reject/` | **no** | **no** | **no** |
+| POST `gate-operations/vehicles/{vehicle_id}/upload-photo/` | yes | **no** | yes |
+
+1. [ ] Plate typed with spaces or O for 0
+2. [ ] Tenant moved out but vehicle stays registered
+3. [ ] Material out approved by someone who is not the owner of the goods
+4. [ ] Guard allows movement without waiting
+5. [ ] Same vehicle checked in twice
+
+## M12
+
+### Categories and providers
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `service-providers/` | yes | yes | **no** |
+| POST `service-providers/` | yes | yes | yes |
+| GET `service-providers/{provider_id}/` | yes | yes | **no** |
+| PATCH `service-providers/{provider_id}/` | yes | yes | yes |
+| DELETE `service-providers/{provider_id}/` | yes | yes | **no** |
+| GET `service-providers/{provider_id}/services/` | yes | yes | **no** |
+| POST `service-providers/{provider_id}/services/` | yes | yes | yes |
+| GET `service-providers/categories/` | yes | **no** | **no** |
+| POST `service-providers/categories/` | yes | yes | yes |
+| GET `service-providers/categories/{category_id}/` | **no** | yes | **no** |
+| PATCH `service-providers/categories/{category_id}/` | **no** | yes | **no** |
+| DELETE `service-providers/categories/{category_id}/` | yes | yes | **no** |
+| PATCH `service-providers/services/{service_id}/` | **no** | yes | **no** |
+| DELETE `service-providers/services/{service_id}/` | yes | yes | **no** |
+
+1. [ ] Duplicate provider under a second phone
+2. [ ] Provider deactivated with open bookings
+3. [ ] Price changed after booking
+4. [ ] Provider's number is also a resident's
+5. [ ] Fake providers added by an admin for kickbacks
+
+### Service bookings
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `service-providers/{provider_id}/assignments/` | yes | yes | **no** |
+| GET `service-providers/bookings/` | yes | **no** | **no** |
+| POST `service-providers/bookings/` | yes | yes | yes |
+| GET `service-providers/bookings/{booking_id}/` | yes | yes | **no** |
+| POST `service-providers/bookings/{booking_id}/accept/` | yes | yes | yes |
+| POST `service-providers/bookings/{booking_id}/cancel/` | yes | yes | yes |
+| POST `service-providers/bookings/{booking_id}/complete/` | yes | **no** | yes |
+| POST `service-providers/bookings/{booking_id}/decline/` | yes | **no** | **no** |
+| POST `service-providers/bookings/{booking_id}/record-payment/` | yes | **no** | yes |
+| GET `service-providers/my-assignments/` | yes | yes | **no** |
+
+1. [ ] Double tap books twice
+2. [ ] Provider never answers
+3. [ ] Cancel while provider is on the way
+4. [ ] Final amount disputed, payment recorded that did not happen
+5. [ ] Past or absurd preferred time
+
+### Reviews
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `service-providers/{provider_id}/reviews/` | yes | **no** | **no** |
+| POST `service-providers/bookings/{booking_id}/review/` | yes | yes | yes |
+| POST `service-providers/reviews/{review_id}/hide/` | yes | yes | **no** |
+
+1. [ ] Provider asks friends to rate
+2. [ ] Abusive comment
+3. [ ] Admin hides every bad review
+4. [ ] Review posted twice
+5. [ ] Resident reviews a job never done
+
+### Provider invoices
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `service-providers/invoice-files/{token}/` | yes | **no** | **no** |
+| GET `service-providers/invoices/` | **no** | yes | **no** |
+| POST `service-providers/invoices/` | yes | yes | yes |
+| GET `service-providers/invoices/{invoice_id}/` | **no** | yes | **no** |
+| POST `service-providers/invoices/{invoice_id}/cancel/` | yes | **no** | yes |
+| POST `service-providers/invoices/{invoice_id}/create-expense/` | yes | yes | yes |
+| GET `service-providers/invoices/{invoice_id}/file/` | yes | **no** | **no** |
+| POST `service-providers/invoices/{invoice_id}/upload-file/` | yes | **no** | yes |
+
+1. [ ] Same invoice number entered with a space
+2. [ ] Create-expense pressed twice
+3. [ ] Invoice cancelled after it was expensed
+4. [ ] Amount differs from the attached file
+5. [ ] Provider uploads another society's bill
+
+## M13
+
+### Complaints
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `complaints/` | yes | yes | **no** |
+| POST `complaints/` | yes | yes | **no** |
+| GET `complaints/{complaint_id}/` | yes | yes | **no** |
+| PATCH `complaints/{complaint_id}/` | yes | **no** | yes |
+| DELETE `complaints/{complaint_id}/` | yes | yes | **no** |
+| GET `complaints/categories/` | **no** | **no** | **no** |
+| POST `complaints/categories/` | yes | **no** | **no** |
+| PATCH `complaints/categories/{category_id}/` | **no** | **no** | **no** |
+| DELETE `complaints/categories/{category_id}/` | **no** | **no** | **no** |
+| GET `complaints/my-complaints/` | yes | **no** | **no** |
+
+1. [ ] Same leak reported by ten residents
+2. [ ] Abusive or personal text in a common-area complaint
+3. [ ] Edited after work started
+4. [ ] Raised for a flat the user left
+5. [ ] Everything marked urgent
+
+### Complaint workflow
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| POST `complaints/{complaint_id}/assign/` | yes | yes | yes |
+| POST `complaints/{complaint_id}/complete/` | yes | **no** | yes |
+| POST `complaints/{complaint_id}/confirm/` | yes | yes | **no** |
+| POST `complaints/{complaint_id}/feedback/` | yes | yes | yes |
+| GET `complaints/{complaint_id}/history/` | yes | **no** | **no** |
+| POST `complaints/{complaint_id}/reject/` | yes | **no** | yes |
+| POST `complaints/{complaint_id}/reopen/` | yes | **no** | **no** |
+| POST `complaints/{complaint_id}/send-back/` | yes | **no** | yes |
+| POST `complaints/{complaint_id}/start/` | yes | yes | **no** |
+| GET `complaints/my-assignments/` | yes | **no** | **no** |
+
+1. [ ] Staff marks complete without doing it
+2. [ ] Admin never confirms, stuck in review
+3. [ ] Reopen and close loop
+4. [ ] Assignee removed mid-job
+5. [ ] Two admins assign different people
+
+### Complaint files
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `complaints/{complaint_id}/files/{file_id}/` | yes | yes | **no** |
+| POST `complaints/{complaint_id}/upload-file/` | yes | yes | yes |
+| GET `complaints/complaint-files/{token}/` | yes | **no** | **no** |
+
+1. [ ] Video uploaded, rejected
+2. [ ] Photo shows faces or number plates to all residents
+3. [ ] Many large photos fill the disk
+4. [ ] Retry creates duplicates
+5. [ ] Link forwarded outside the society
+
+### Work orders
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `work-orders/` | yes | yes | **no** |
+| POST `work-orders/` | yes | yes | yes |
+| GET `work-orders/{order_id}/` | yes | yes | **no** |
+| PATCH `work-orders/{order_id}/` | yes | **no** | **no** |
+| DELETE `work-orders/{order_id}/` | **no** | **no** | yes |
+| POST `work-orders/{order_id}/approve/` | yes | yes | yes |
+| POST `work-orders/{order_id}/assign/` | yes | yes | yes |
+| POST `work-orders/{order_id}/complete/` | yes | yes | yes |
+| POST `work-orders/{order_id}/confirm/` | yes | yes | **no** |
+| GET `work-orders/{order_id}/history/` | yes | yes | **no** |
+| POST `work-orders/{order_id}/reject/` | yes | **no** | yes |
+| POST `work-orders/{order_id}/send-back/` | yes | **no** | **no** |
+| POST `work-orders/{order_id}/start/` | yes | yes | yes |
+| GET `work-orders/my-assignments/` | yes | **no** | **no** |
+
+1. [ ] Budget split to stay under the approval limit
+2. [ ] Work starts before approval
+3. [ ] Creator approves own order
+4. [ ] Cancelled while the provider is working
+5. [ ] Due date passes and nobody notices
+
+### Work order expenses
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `work-orders/{order_id}/expenses/` | yes | yes | **no** |
+| POST `work-orders/{order_id}/expenses/` | yes | yes | yes |
+
+1. [ ] Same expense linked to two jobs
+2. [ ] Spend exceeds the approved budget
+3. [ ] Expense rejected but work shows paid
+4. [ ] Double submit
+5. [ ] Wrong fund chosen
+
+## M14
+
+### Inbox and preferences
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `notifications/` | yes | **no** | **no** |
+| GET `notifications/{notification_id}/` | **no** | yes | **no** |
+| DELETE `notifications/{notification_id}/` | yes | yes | **no** |
+| POST `notifications/{notification_id}/read/` | yes | yes | **no** |
+| POST `notifications/mark-all-read/` | **no** | **no** | **no** |
+| GET `notifications/preferences/` | **no** | **no** | **no** |
+| PATCH `notifications/preferences/` | yes | **no** | yes |
+| GET `notifications/unread-count/` | yes | **no** | **no** |
+
+1. [ ] Thousands of unread rows slow the app
+2. [ ] Everything turned off then user complains of missed bills
+3. [ ] Another user's notification id guessed
+4. [ ] Unread badge out of step across two phones
+5. [ ] Phone set to another language or timezone
+
+### Devices and push
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| POST `notifications/devices/` | yes | **no** | **no** |
+| DELETE `notifications/devices/` | yes | **no** | **no** |
+
+1. [ ] Shared family phone receives another person's alerts
+2. [ ] Token not removed on logout
+3. [ ] Stale tokens pile up
+4. [ ] App reinstalled creates many devices
+5. [ ] Battery saver blocks push
+
+### Sending accounts and templates
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `notifications/accounts/` | **no** | yes | **no** |
+| POST `notifications/accounts/` | yes | yes | yes |
+| GET `notifications/platform-accounts/` | **no** | **no** | **no** |
+| POST `notifications/platform-accounts/` | yes | yes | **no** |
+| GET `notifications/templates/` | **no** | yes | **no** |
+| POST `notifications/templates/` | yes | **no** | yes |
+| PATCH `notifications/templates/{template_id}/` | **no** | yes | **no** |
+| DELETE `notifications/templates/{template_id}/` | yes | **no** | **no** |
+
+1. [ ] Wrong SMTP or host saved, all mail fails silently
+2. [ ] Host pointed at an internal server (SSRF)
+3. [ ] Template placeholder misspelled
+4. [ ] Password pasted into the sender field
+5. [ ] Provider suspends the account for spam
+
+### Broadcast and emergency
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `notifications/broadcast/` | yes | **no** | **no** |
+| POST `notifications/broadcast/` | yes | yes | yes |
+| POST `notifications/emergency/` | yes | yes | **no** |
+
+1. [ ] Guard presses emergency repeatedly (no limit)
+2. [ ] Sent to the wrong wing
+3. [ ] Double tap sends to everyone twice
+4. [ ] False alarm cannot be recalled
+5. [ ] Huge society times out or delays the send
+
+## M15
+
+### Announcements, notices, events
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `community/announcements/` | yes | yes | **no** |
+| POST `community/announcements/` | yes | yes | **no** |
+| GET `community/announcements/{post_id}/` | yes | yes | **no** |
+| PATCH `community/announcements/{post_id}/` | yes | **no** | **no** |
+| DELETE `community/announcements/{post_id}/` | **no** | **no** | **no** |
+| POST `community/announcements/{post_id}/files/` | **no** | **no** | **no** |
+| GET `community/announcements/{post_id}/files/{file_id}/` | **no** | **no** | **no** |
+| DELETE `community/announcements/{post_id}/files/{file_id}/` | **no** | **no** | **no** |
+| GET `community/community-files/{token}/` | yes | yes | **no** |
+| GET `community/events/` | **no** | **no** | **no** |
+| POST `community/events/` | yes | **no** | yes |
+| GET `community/events/{post_id}/` | yes | **no** | **no** |
+| PATCH `community/events/{post_id}/` | **no** | **no** | yes |
+| DELETE `community/events/{post_id}/` | yes | **no** | **no** |
+| POST `community/events/{post_id}/files/` | **no** | **no** | **no** |
+| GET `community/events/{post_id}/files/{file_id}/` | **no** | **no** | **no** |
+| DELETE `community/events/{post_id}/files/{file_id}/` | **no** | **no** | **no** |
+| GET `community/events/{post_id}/replies/` | yes | yes | **no** |
+| POST `community/events/{post_id}/reply/` | yes | yes | yes |
+| GET `community/notices/` | **no** | **no** | **no** |
+| POST `community/notices/` | yes | **no** | **no** |
+| GET `community/notices/{post_id}/` | yes | yes | **no** |
+| PATCH `community/notices/{post_id}/` | **no** | **no** | yes |
+| DELETE `community/notices/{post_id}/` | yes | **no** | **no** |
+| POST `community/notices/{post_id}/files/` | yes | yes | yes |
+| GET `community/notices/{post_id}/files/{file_id}/` | yes | yes | **no** |
+| DELETE `community/notices/{post_id}/files/{file_id}/` | yes | yes | **no** |
+
+1. [ ] Wrong wing chosen, private notice seen widely
+2. [ ] Event cancelled but reminders or memories remain
+3. [ ] Attendance replied for a flat by a child
+4. [ ] Edited notice after people read it
+5. [ ] Past start time or end before start
+
+### Polls
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `community/polls/` | **no** | yes | **no** |
+| POST `community/polls/` | yes | yes | yes |
+| GET `community/polls/{poll_id}/` | yes | **no** | **no** |
+| POST `community/polls/{poll_id}/close/` | yes | yes | yes |
+| GET `community/polls/{poll_id}/results/` | yes | yes | **no** |
+| POST `community/polls/{poll_id}/vote/` | yes | yes | yes |
+
+1. [ ] One flat's two members race to vote
+2. [ ] Owner elsewhere and tenant disagree over who votes
+3. [ ] Live results sway late voters
+4. [ ] Poll closed early by the person who set it
+5. [ ] Tiny wing poll reveals who voted what
+
+## M16
+
+### Documents
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `documents/` | yes | yes | **no** |
+| POST `documents/` | yes | yes | yes |
+| GET `documents/{document_id}/` | yes | yes | **no** |
+| PATCH `documents/{document_id}/` | **no** | **no** | yes |
+| DELETE `documents/{document_id}/` | yes | **no** | **no** |
+| GET `documents/{document_id}/download/` | yes | yes | **no** |
+| GET `documents/categories/` | yes | **no** | **no** |
+| POST `documents/categories/` | yes | **no** | yes |
+| PATCH `documents/categories/{category_id}/` | **no** | **no** | **no** |
+| DELETE `documents/categories/{category_id}/` | yes | **no** | **no** |
+| GET `documents/document-files/{token}/` | yes | yes | **no** |
+| GET `documents/my-documents/` | yes | **no** | **no** |
+
+1. [ ] Private ownership paper uploaded as visible to all
+2. [ ] Old version left beside the new one
+3. [ ] Scanned PDF over 10 MB
+4. [ ] Download link forwarded
+5. [ ] Archived document expected to be gone for good
+
+## M17
+
+### Amenities and bookings
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `amenities/` | yes | **no** | **no** |
+| POST `amenities/` | yes | yes | yes |
+| GET `amenities/{amenity_id}/` | yes | **no** | **no** |
+| PATCH `amenities/{amenity_id}/` | yes | **no** | **no** |
+| DELETE `amenities/{amenity_id}/` | yes | **no** | **no** |
+| GET `amenities/{amenity_id}/availability/` | yes | **no** | **no** |
+| GET `amenities/bookings/` | yes | **no** | **no** |
+| POST `amenities/bookings/` | yes | yes | yes |
+| GET `amenities/bookings/{booking_id}/` | **no** | **no** | **no** |
+| PATCH `amenities/bookings/{booking_id}/` | yes | yes | **no** |
+| POST `amenities/bookings/{booking_id}/approve/` | yes | yes | yes |
+| POST `amenities/bookings/{booking_id}/cancel/` | yes | yes | yes |
+| POST `amenities/bookings/{booking_id}/reject/` | yes | **no** | **no** |
+| GET `amenities/my-bookings/` | yes | **no** | **no** |
+
+1. [ ] Two flats grab the same slot
+2. [ ] Slot hoarding then no-show
+3. [ ] Fee bill paid then booking cancelled
+4. [ ] Opening hours changed with bookings in place
+5. [ ] Booking across midnight or daylight edges
+
+### Parking
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `parking/allocations/` | yes | **no** | **no** |
+| POST `parking/allocations/` | yes | yes | yes |
+| GET `parking/allocations/{allocation_id}/` | yes | yes | **no** |
+| PATCH `parking/allocations/{allocation_id}/` | **no** | **no** | **no** |
+| DELETE `parking/allocations/{allocation_id}/` | yes | **no** | yes |
+| GET `parking/slots/` | yes | yes | **no** |
+| POST `parking/slots/` | yes | yes | yes |
+| GET `parking/slots/{slot_id}/` | **no** | **no** | **no** |
+| PATCH `parking/slots/{slot_id}/` | **no** | **no** | **no** |
+| DELETE `parking/slots/{slot_id}/` | yes | **no** | yes |
+| GET `parking/vehicles/` | yes | **no** | **no** |
+| POST `parking/vehicles/` | yes | yes | **no** |
+| PATCH `parking/vehicles/{vehicle_id}/` | yes | yes | **no** |
+| DELETE `parking/vehicles/{vehicle_id}/` | yes | yes | **no** |
+
+1. [ ] Two flats allocated one slot
+2. [ ] Allocation kept after move-out
+3. [ ] Second car parked in a neighbour's slot
+4. [ ] Slot deactivated while allocated
+5. [ ] Plate registered to the wrong flat
+
+## M18
+
+### Assets and maintenance
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `assets/` | **no** | yes | **no** |
+| POST `assets/` | yes | yes | **no** |
+| GET `assets/{asset_id}/` | yes | yes | **no** |
+| PATCH `assets/{asset_id}/` | **no** | yes | **no** |
+| DELETE `assets/{asset_id}/` | yes | **no** | **no** |
+| POST `assets/{asset_id}/maintenance/` | yes | yes | yes |
+| GET `assets/{asset_id}/maintenance-history/` | yes | **no** | **no** |
+| POST `assets/{asset_id}/maintenance/{maintenance_id}/cancel/` | yes | yes | **no** |
+| POST `assets/{asset_id}/maintenance/{maintenance_id}/done/` | yes | yes | yes |
+| GET `assets/categories/` | **no** | **no** | **no** |
+| POST `assets/categories/` | yes | **no** | **no** |
+| PATCH `assets/categories/{category_id}/` | **no** | **no** | **no** |
+
+1. [ ] Marked done without doing it
+2. [ ] Repeating job cancelled and never recreated
+3. [ ] Asset disposed with jobs pending
+4. [ ] Duplicate assets
+5. [ ] Due reminders ignored for months
+
+### Inventory
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `assets/inventory/` | yes | yes | **no** |
+| POST `assets/inventory/` | yes | yes | yes |
+| GET `assets/inventory/{item_id}/` | **no** | yes | **no** |
+| PATCH `assets/inventory/{item_id}/` | yes | **no** | **no** |
+| POST `assets/inventory/{item_id}/stock-in/` | yes | yes | yes |
+| POST `assets/inventory/{item_id}/stock-out/` | yes | yes | yes |
+| GET `assets/inventory/transactions/` | yes | yes | **no** |
+
+1. [ ] Request sent twice is recorded twice (no idempotency)
+2. [ ] Stock taken without recording
+3. [ ] Wrong unit, boxes versus pieces
+4. [ ] Low-stock alert once then forgotten
+5. [ ] Staff issue stock to themselves
+
+## M19
+
+### Dashboards
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `reports/dashboard/` | yes | yes | **no** |
+| GET `societies/{society_id}/dashboard/` | yes | yes | **no** |
+| GET `societies/{society_id}/statistics/` | yes | yes | **no** |
+| GET `super-admin/dashboard/` | yes | yes | **no** |
+| GET `super-admin/dashboard/financial-summary/` | yes | yes | **no** |
+| GET `super-admin/dashboard/operational-summary/` | yes | yes | **no** |
+| GET `super-admin/societies/{society_id}/dashboard/` | yes | yes | **no** |
+| GET `super-admin/societies/{society_id}/financial-summary/` | yes | yes | **no** |
+
+1. [ ] Hundreds of societies make the RWP page slow
+2. [ ] Numbers compared across different timezones
+3. [ ] User with two roles sees mixed sections
+4. [ ] Refresh hammered
+5. [ ] Occupancy wrong because lives-here was never set
+
+### Reports and exports
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `reports/amenities/` | yes | **no** | **no** |
+| GET `reports/complaints/` | yes | **no** | **no** |
+| GET `reports/expenses/` | yes | **no** | **no** |
+| GET `reports/export/csv/` | yes | yes | yes |
+| GET `reports/export/excel/` | yes | **no** | **no** |
+| GET `reports/export/pdf/` | yes | **no** | **no** |
+| GET `reports/financial/` | yes | **no** | **no** |
+| GET `reports/income/` | yes | **no** | **no** |
+| GET `reports/maintenance/` | yes | **no** | **no** |
+| GET `reports/occupancy/` | yes | **no** | **no** |
+| GET `reports/security/` | yes | **no** | **no** |
+| GET `reports/service-providers/` | yes | **no** | **no** |
+| GET `reports/staff-attendance/` | yes | **no** | **no** |
+| GET `reports/visitors/` | yes | yes | yes |
+| GET `super-admin/reports/` | yes | yes | **no** |
+
+1. [ ] One-year export repeated in parallel exhausts the server
+2. [ ] Over 10,000 rows and the user cannot split further
+3. [ ] Exported file with names shared on WhatsApp
+4. [ ] Formula text reaching Excel
+5. [ ] Hindi shows broken in an old Excel
+
+## M20
+
+### Audit and sign-in logs
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `super-admin/audit-logs/` | yes | yes | **no** |
+| GET `system/activity-logs/` | yes | yes | **no** |
+| GET `system/audit-logs/` | yes | yes | yes |
+| GET `system/audit-logs/{log_id}/` | yes | yes | **no** |
+
+1. [ ] Table grows for years and filters slow
+2. [ ] Society admin sees a member's sign-ins from private life
+3. [ ] Contact details visible inside old values
+4. [ ] Shared admin login makes entries meaningless
+5. [ ] Dates misread across timezones
+
+### Backup status
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `system/backup-status/` | yes | yes | **no** |
+
+1. [ ] Backup never configured and nobody looks
+2. [ ] Disk fills
+3. [ ] Encryption key lost
+4. [ ] Beat stopped so nothing runs or alerts
+5. [ ] Restore never practised

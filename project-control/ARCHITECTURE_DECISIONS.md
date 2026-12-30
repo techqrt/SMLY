@@ -166,6 +166,7 @@ archive, with access limited and audited.
 | 097 | Accepted | PDFs use Noto Sans Devanagari with uharfbuzz; non-English table cells are paragraphs, because ReportLab misplaces Hindi vowel signs in plain cells | Checked by rendering, 2026-12-30 |
 | 098 | Accepted | Society admins read their society's audit logs and their members' sign-ins; the app makes daily encrypted backups and keeps 30 | User, 2026-12-30 |
 | 099 | Accepted | Backups are encrypted as they are written and include the uploads; restore is a command into empty targets, never an API | M20 plan, 2026-12-30 |
+| 100 | Accepted | M21: full meetings with chosen invitees; directory of emergency numbers, staff, providers; staff attendance on and domestic workers off by default, per society; resident SOS to guards and admins | User, 2026-12-30 |
 
 ## Open questions (with the module that needs the answer)
 1. Answered 2026-12-29: see 039.
@@ -173,3 +174,50 @@ archive, with access limited and audited.
 3. M00: cloud storage provider and hosting target?
 4. M11: OCR provider? Storage and retention answered 2026-12-29: see 040.
 6. Features with no endpoints: answered 2026-12-29, see 041.
+
+## ADR 101 — Directory and resident SOS (2026-12-30)
+- The directory lists emergency numbers, current staff and active providers; never residents.
+  Readers: current residents, guards, holders of `directory.manage`; anyone else gets 404.
+- Emergency numbers are text (3 to 20 characters), because 100 and 108 are valid numbers.
+- SOS needs a flat the caller lives in. It reaches holders of `notification.emergency` (guards and
+  admins) and the others living in the flat; a landlord living elsewhere is not told.
+- One SOS per flat per minute, counted from the audit log under a lock on the flat, so a cache
+  outage cannot block a call for help. The note goes in the message, not in the audit log.
+
+## ADR 102 — Staff attendance and domestic workers (2026-12-30)
+- Two society settings: `staff_attendance` (default on), `domestic_workers` (default off). Off
+  means the endpoints answer 409; records are kept and the attendance report still shows them.
+- Guards are not marked here; their shifts are their attendance.
+- One worker profile per phone in a society. A second flat adding that phone joins the existing
+  profile and sees its stored name.
+- A resident removes or blocks a worker for their own flat only; a society-wide block is the
+  admin's. A blocked flat is not notified; entry is refused when every employing flat blocked.
+- When nobody living in a flat remains, its worker links end, so the next household inherits
+  nothing. A flat sees entries made since it took the worker on; the admin sees all.
+- A worker's photo is added once by an employing flat or the admin; only the admin replaces it.
+- Added beyond the plan: `attendance/staff/roster/` (the gate needs staff ids) and guards may
+  list workers (they need to find one to check in).
+
+## ADR 103 — Meetings (2026-12-30)
+- Invitees are residents. "All residents" is taken as those current when it is saved; someone who
+  moves in later is added by saving it again. An invited person who moves out loses access.
+- Residents see the agenda, published minutes and files of meetings they were invited to, not the
+  list of invitees. Draft minutes are for holders of `meeting.manage`.
+- Published minutes are amended with a note, never edited; the meeting then cannot be changed or
+  cancelled, and its files cannot be removed (files can still be added).
+- Minutes are published only after the start time. Cancelling keeps the record.
+- Notices: invitation, change, cancellation, published or amended minutes, and one reminder within
+  24 hours. A meeting called or moved inside that day gets no extra reminder. The message carries
+  title, time and place, not the agenda.
+
+## ADR 104 — Society common chat (2026-12-30)
+- One room per society, on by default (`common_chat`). Members are those currently living in or
+  owning a flat there and holders of `chat.moderate`; guards, staff and providers are not.
+- The sender's name and flat are stored with the message; no account ids or phones are sent out,
+  and an admin mutes a person by pointing at one of their messages.
+- Messages go over HTTP; the socket carries only ids, and clients fetch with `after_id`.
+- A push for every message, sent by its own task to devices: no inbox entry or delivery row, so it
+  is not retried. A lost queue loses the alert, not the message.
+- Removed text and photos are hidden from residents and kept for admins; the audit log records who
+  removed, not the words.
+- A new member sees the earlier history. 20 messages a minute per person.

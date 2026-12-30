@@ -16,6 +16,7 @@ urlpatterns = [
     path("platform-accounts/", NotificationController.platform_accounts),
     path("broadcast/", BroadcastController.collection),
     path("emergency/", BroadcastController.emergency),
+    path("sos/", BroadcastController.sos),
     path("templates/", TemplateController.collection),
     path("templates/<int:template_id>/", TemplateController.detail),
     path("unread-count/", NotificationController.unread_count),

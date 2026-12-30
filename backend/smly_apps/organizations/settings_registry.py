@@ -15,6 +15,11 @@ class SettingsSerializer(serializers.Serializer):
     reminder_days_before = serializers.IntegerField(required=False, min_value=0, max_value=30)
     reminder_repeat_days = serializers.IntegerField(required=False, min_value=0, max_value=60)
 
+    # Optional features a society switches on or off. History stays when one is off.
+    staff_attendance = serializers.BooleanField(required=False)
+    domestic_workers = serializers.BooleanField(required=False)
+    common_chat = serializers.BooleanField(required=False)
+
     def validate_timezone(self, value: str) -> str:
         if value not in available_timezones():
             raise serializers.ValidationError("Unknown timezone")
@@ -32,6 +37,8 @@ class SettingsSerializer(serializers.Serializer):
 DEFAULT_SETTINGS = {
     "timezone": "Asia/Kolkata", "currency": "INR", "work_approval_limit": None,
     "due_reminders": True, "reminder_days_before": 3, "reminder_repeat_days": 7,
+    "staff_attendance": True, "domestic_workers": False,
+    "common_chat": True,
 }
 
 

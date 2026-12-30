@@ -11,6 +11,7 @@ from decimal import Decimal
 from django.db.models import Avg, Count, Q, QuerySet, Sum
 
 from smly_apps.amenities.models import AmenityBooking
+from smly_apps.attendance.models import StaffAttendance
 from smly_apps.complaints.models import Complaint
 from smly_apps.finance.models import Expense, Income
 from smly_apps.finance.views.reports import KINDS, monthly_flow
@@ -373,10 +374,11 @@ def security_report(period: Period, group_by: str = "month") -> Report:
 
 
 def attendance_report(period: Period, group_by: str = "month") -> Report:
-    """Guard shifts and their check-ins. No attendance is recorded for other staff."""
+    """Guards from their shifts, other staff from the attendance the gate records."""
     shifts = GuardShift.objects.filter(
         society=period.society, cancelled_at__isnull=True, **period.during("starts_at")
     )
+    stays = StaffAttendance.objects.filter(society=period.society, **period.dated("day"))
     now = dt.datetime.now(dt.UTC)
 
     def state(shift) -> str:
@@ -384,21 +386,29 @@ def attendance_report(period: Period, group_by: str = "month") -> Report:
             return "present"
         return "absent" if shift.ends_at <= now else "not checked in"
 
-    return Report(
-        title="Staff attendance report (guards)",
-        columns=(
-            ("guard", "Guard", 3), ("gate", "Gate", 2), ("starts", "Shift from", 2), ("ends", "Shift to", 2),
-            ("checkedIn", "Checked in", 2), ("checkedOut", "Checked out", 2), ("attendance", "Attendance", 1.5),
-        ),
-        rows=shifts.select_related("staff", "gate").order_by("starts_at", "pk"),
-        row=lambda s: (
+    rows = [
+        (
             s.staff.name, s.gate.name, period.local(s.starts_at), period.local(s.ends_at),
             period.local(s.checked_in_at), period.local(s.checked_out_at), state(s),
+        )
+        for s in shifts.select_related("staff", "gate").order_by("starts_at", "pk")
+    ]
+    rows += [
+        (a.staff.name, "", "", "", period.local(a.in_at), period.local(a.out_at), "present")
+        for a in stays.select_related("staff").order_by("in_at", "pk")
+    ]
+    return Report(
+        title="Staff attendance report",
+        columns=(
+            ("name", "Name", 3), ("gate", "Gate", 2), ("starts", "Shift from", 2), ("ends", "Shift to", 2),
+            ("checkedIn", "Checked in", 2), ("checkedOut", "Checked out", 2), ("attendance", "Attendance", 1.5),
         ),
+        rows=rows,
         summary=[
-            ("shifts", "Shifts", shifts.count()),
-            ("present", "Present", shifts.filter(checked_in_at__isnull=False).count()),
-            ("absent", "Absent", shifts.filter(checked_in_at__isnull=True, ends_at__lte=now).count()),
+            ("shifts", "Guard shifts", shifts.count()),
+            ("present", "Guard shifts attended", shifts.filter(checked_in_at__isnull=False).count()),
+            ("absent", "Guard shifts missed", shifts.filter(checked_in_at__isnull=True, ends_at__lte=now).count()),
+            ("staffDays", "Other staff days present", stays.values("staff_id", "day").distinct().count()),
         ],
     )
 

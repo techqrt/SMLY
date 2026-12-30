@@ -204,3 +204,24 @@ repeated stock request is recorded twice.
 - [x] 518 tests and schema validation pass; `system.0001` applied to the dev database.
 - [x] Real dump and restore with equal row counts; damaged, cut or wrong-key files refused.
 - [ ] Real beat run; backup folder on a separate disk or cloud mount.
+
+## M21 part A record (2026-12-30)
+- [x] 530 tests and schema validation pass; `access.0028` and `directory.0001` applied to the dev database.
+- [ ] SOS tried on a live server with a guard's open socket and a real phone push.
+- [ ] Each society has entered its emergency numbers.
+
+## M21 part B record (2026-12-30)
+- [x] 548 tests and schema validation pass; `access.0029` and `attendance.0001` applied to the dev database.
+- [ ] Gate check-in and a worker photo upload tried from a real phone on a live server.
+- [ ] Each society has decided which of the two switches to turn on.
+
+## M21 part C record (2026-12-30)
+- [x] 559 tests and schema validation pass; `access.0030` and `meetings.0001` applied to the dev database.
+- [ ] Celery beat runs `meeting-reminders` on the server.
+- [ ] A meeting called, reminded and its minutes published on a live server.
+
+## M22 record (2026-12-30)
+- [x] 571 tests and schema validation pass; `access.0031` and `chat.0001` applied to the dev database.
+- [ ] Redis and a Celery worker run; a message reaches a second phone live and as a push.
+- [ ] Societies are told the chat is on by default and who moderates it.
+- [ ] Privacy notice and chat rules cover resident messages and photos.

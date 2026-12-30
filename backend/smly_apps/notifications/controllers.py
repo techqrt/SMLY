@@ -10,6 +10,7 @@ from smly_apps.common.serializer_validations import SerializerValidations
 from smly_apps.common.swagger import SwaggerPage, envelope, page_of
 from smly_apps.notifications import serializers as shapes
 from smly_apps.notifications.broadcasts import BroadcastView
+from smly_apps.notifications.sos import SosView
 from smly_apps.notifications.template_views import TemplateView
 from smly_apps.notifications.views import AccountView, InboxView
 
@@ -67,6 +68,11 @@ def _emergency(request: Request) -> Response:
     return BroadcastView().send_extract(request.params, request.scope, request.user, urgent=True)
 
 
+@SerializerValidations(serializer=shapes.SosSerializer).validate
+def _sos(request: Request) -> Response:
+    return SosView().raise_extract(request.params, request.scope, request.user)
+
+
 @SerializerValidations(serializer=shapes.AccountQuerySerializer).validate
 def _templates(request: Request) -> Response:
     return TemplateView().get_all_extract(request.scope, request.params["society_id"])
@@ -103,6 +109,12 @@ class BroadcastController:
     @permission_classes([CanAlert])
     def emergency(request: Request) -> Response:
         return _emergency(request)
+
+    @extend_schema(request=shapes.SosSerializer, responses=envelope("Sos", shapes.SosData()), tags=TAGS)
+    @api_view(["POST"])
+    @permission_classes([IsMember])
+    def sos(request: Request) -> Response:
+        return _sos(request)
 
 
 class TemplateController:

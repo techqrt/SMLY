@@ -51,6 +51,10 @@ INSTALLED_APPS = [
     "smly_apps.amenities",
     "smly_apps.parking",
     "smly_apps.assets",
+    "smly_apps.directory",
+    "smly_apps.attendance",
+    "smly_apps.meetings",
+    "smly_apps.chat",
     "smly_apps.reports",
     "smly_apps.system",
     "smly_apps.gate_operations",
@@ -171,6 +175,8 @@ SPECTACULAR_SETTINGS = {
         "DeliveryChannelEnum": ["push", "email", "sms", "whatsapp"],
         "SenderChannelEnum": ["email", "sms", "whatsapp"],
         "PlatformChannelEnum": ["email", "sms"],
+        "WorkerKindEnum": ["maid", "cook", "driver", "nanny", "gardener", "cleaner", "other"],
+        "EmergencyContactKindEnum": ["ambulance", "police", "fire", "hospital", "electrician", "plumber", "lift", "other"],
     },
 }
 
@@ -224,6 +230,7 @@ CELERY_BEAT_SCHEDULE = {
         "task": "smly_apps.system.tasks.daily_backup", "schedule": crontab(hour=21, minute=0),
     },
     "daily-billing": {"task": "smly_apps.maintenance.tasks.run_daily_billing", "schedule": crontab(hour=1, minute=0)},
+    "meeting-reminders": {"task": "smly_apps.meetings.tasks.remind_meetings", "schedule": crontab(minute="*/15")},
     "deliver-notifications": {"task": "smly_apps.notifications.tasks.sweep", "schedule": crontab(minute="*/5")},
     "due-reminders": {  # UTC: 10:00 in India
         "task": "smly_apps.maintenance.tasks.send_due_reminders", "schedule": crontab(hour=4, minute=30),

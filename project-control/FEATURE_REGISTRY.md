@@ -28,7 +28,10 @@ Status: Not started · Planned · In progress · Verified
 WebSockets (`ws/notifications|visitors|visitor-approvals|guard-activity|dashboard|complaints/`)
 ship with the module that produces their events.
 
-## In the context/spec features but with no endpoints (needs a decision)
-Meeting management · Emergency contacts · Frequent visitors · Society directory ·
-Resident service booking · Domestic/society staff entry and attendance · Emergency alert
-(beyond `broadcast/`) · Provider login onboarding · Marketplace listing and booking (approved, ADR 015; endpoints to be designed with M12)
+## Context features without spec endpoints (decided 2026-12-30)
+- Built in M21 part A: society directory, emergency contacts, resident SOS.
+- Built in M21 part B: staff attendance, domestic workers (frequent visitors).
+- Built in M21 part C: meeting management.
+- Built in M22 (`docs/M22_PLAN.md`, not in the spec): one common chat per society.
+- Already built: resident service booking, marketplace listing and booking, provider sign-in (M12);
+  emergency alert by admins and guards (M14); repeating passes (M11).
