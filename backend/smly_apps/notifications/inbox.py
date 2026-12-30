@@ -8,6 +8,7 @@ CATEGORIES = {
     "visit": Category.GATE,
     "delivery": Category.GATE,
     "movement": Category.GATE,
+    "worker": Category.GATE,
     "vehicle": Category.GATE,
     "bill": Category.BILLING,
     "payment": Category.BILLING,

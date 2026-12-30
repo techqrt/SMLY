@@ -209,3 +209,8 @@ repeated stock request is recorded twice.
 - [x] 530 tests and schema validation pass; `access.0028` and `directory.0001` applied to the dev database.
 - [ ] SOS tried on a live server with a guard's open socket and a real phone push.
 - [ ] Each society has entered its emergency numbers.
+
+## M21 part B record (2026-12-30)
+- [x] 548 tests and schema validation pass; `access.0029` and `attendance.0001` applied to the dev database.
+- [ ] Gate check-in and a worker photo upload tried from a real phone on a live server.
+- [ ] Each society has decided which of the two switches to turn on.

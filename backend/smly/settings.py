@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "smly_apps.parking",
     "smly_apps.assets",
     "smly_apps.directory",
+    "smly_apps.attendance",
     "smly_apps.reports",
     "smly_apps.system",
     "smly_apps.gate_operations",
@@ -172,6 +173,7 @@ SPECTACULAR_SETTINGS = {
         "DeliveryChannelEnum": ["push", "email", "sms", "whatsapp"],
         "SenderChannelEnum": ["email", "sms", "whatsapp"],
         "PlatformChannelEnum": ["email", "sms"],
+        "WorkerKindEnum": ["maid", "cook", "driver", "nanny", "gardener", "cleaner", "other"],
         "EmergencyContactKindEnum": ["ambulance", "police", "fire", "hospital", "electrician", "plumber", "lift", "other"],
     },
 }

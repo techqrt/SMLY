@@ -1,8 +1,19 @@
 # Implementation Status
 
-**Active module:** M21 · part A committed on `Rayyan` · **Next:** M21 part B when asked; live smoke test; M08 test-mode run still open
+**Active module:** M21 · part B committed on `Rayyan` · **Next:** M21 part C when asked; live smoke test; M08 test-mode run still open
 
 ## Log
+### 2026-12-30 — M21 part B Staff attendance and domestic workers committed on `Rayyan`
+- New app `attendance` (`api/v1/attendance/`): staff roster, mark in and out; workers add, list,
+  remove, block, photo, check-in, check-out, history. Tables `staff_attendance`, `domestic_workers`,
+  `worker_flats`, `worker_entries`. Settings `staff_attendance` (on), `domestic_workers` (off).
+  Permissions `attendance.manage`, `attendance.record` (access.0029). Staff attendance report now
+  includes non-guard staff; its first column key changed from `guard` to `name`.
+- Moving the last person out of a flat ends that flat's workers (`residents/occupancy.end`).
+- Full check: 548 tests and schema validation pass; dev database migrated.
+- Not tried: a live server, a real phone camera upload, real push.
+- Next: part C (meetings).
+
 ### 2026-12-30 — M21 part A Directory, emergency contacts, resident SOS committed on `Rayyan`
 - New app `directory`: `directory/`, `directory/emergency-contacts/` (+ `{id}/`); table
   `emergency_contacts`. `POST notifications/sos/`. Permission `directory.manage` (access.0028).

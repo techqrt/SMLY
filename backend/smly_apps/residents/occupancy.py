@@ -5,6 +5,7 @@ Call inside a transaction that holds the society lock.
 from datetime import date
 
 from smly.constants import Constants, Roles
+from smly_apps.attendance.release import release_empty_flat
 from smly_apps.access.models import Membership, Role
 from smly_apps.audit.writer import record_audit
 from smly_apps.common.exceptions import Conflict
@@ -43,6 +44,7 @@ def end(occupancy: Occupancy, on: date, actor) -> None:
     occupancy.save(update_fields=["end_date", "updated_at"])
     _audit("occupancy_ended", occupancy, actor, {"flat_id": occupancy.flat_id, "end_date": occupancy.end_date})
     sync_roles(occupancy.resident)
+    release_empty_flat(occupancy.flat_id)
 
 
 def sync_roles(resident: Resident) -> None:

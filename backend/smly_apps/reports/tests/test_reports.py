@@ -86,7 +86,7 @@ class FigureTests(ReportTestCase):
             "staff-attendance", from_date=today(self.green) - dt.timedelta(days=5), to_date=today(self.green)
         )
         self.assertEqual([row["attendance"] for row in data["data"]], ["present", "absent"])
-        self.assertEqual(self.summary(data), {"shifts": 2, "present": 1, "absent": 1})
+        self.assertEqual(self.summary(data), {"shifts": 2, "present": 1, "absent": 1, "staffDays": 0})
 
 
 class SafetyTests(ReportTestCase):

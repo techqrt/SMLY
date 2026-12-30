@@ -37,6 +37,19 @@ Covered by 12 tests in `directory/tests`; not in the counts above.
 | `emergency-contacts/{id}/` PATCH, DELETE | Two admins edit at once and the later one wins; the only ambulance number is removed; a removed contact is re-added as new instead of reactivated; a guard tries to correct a wrong number and cannot; a phone app shows a cached old number |
 | `POST notifications/sos/` | Pressed by a child or by mistake, with no cancel; pressed every minute as a prank; a tenant not marked as living in the flat is refused when it matters; no guard has the app open and push is not set up, so nobody sees it; the phone has no network and nothing tells the resident to call instead |
 
+## Added after the measurement: M21 part B
+Covered by 18 tests in `attendance/tests`; not in the counts above. `attendance/` is `api/v1/attendance/`.
+
+| API | Five ways real users may break it |
+|---|---|
+| `staff/` GET, POST; `staff/roster/` | Guard forgets to mark out and the person stays "in" for days; wrong person marked with no way to cancel; marking is done later from memory; an overnight stay counts only on the day it began; the roster is unpaged |
+| `staff/{id}/check-out/` | Double tap returns an error the app shows as a failure; never pressed; pressed for the wrong row; no way to correct the time; the staff member left the job while still marked in |
+| `workers/` GET, POST | Same person added under two phone numbers; a mistyped phone joins another worker's profile; no way to edit a wrong name or kind; a resident tries phone numbers to learn workers' names; a worker without a phone cannot be added |
+| `workers/{id}/` DELETE; `block/`, `unblock/` | Resident expects "block" to stop the worker society-wide; an admin's block is forgotten; a family member undoes another's block; the worker is removed while inside; no reason is recorded for a block |
+| `workers/{id}/check-in/`, `check-out/` | Guard picks the wrong worker with the same name; lets someone in without the app; forgets check-out, so the next check-in is refused; presses twice on a slow network; the switch is turned off while workers are inside |
+| `workers/{id}/photo/`, `files/{token}/` | A wrong face is uploaded and the flat cannot replace it; a large camera photo exceeds 5 MB; iPhone HEIC is refused; the link is shared within its five minutes; no photo at all, so identity is not checked |
+| `workers/{id}/history/` | Read as proof of hours for pay although check-outs are missed; a resident expects visits from before they added the worker; dates read in the wrong timezone; a removed flat expects its old history; the admin reads a very long unfiltered list |
+
 ## Every API and how users may break it
 Columns: OK = a test got success, Refused = a test was refused, Invalid = a test sent bad input. The five scenarios are things to try; they are not confirmed bugs, and some may already be handled.
 

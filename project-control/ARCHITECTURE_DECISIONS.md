@@ -183,3 +183,17 @@ archive, with access limited and audited.
   admins) and the others living in the flat; a landlord living elsewhere is not told.
 - One SOS per flat per minute, counted from the audit log under a lock on the flat, so a cache
   outage cannot block a call for help. The note goes in the message, not in the audit log.
+
+## ADR 102 — Staff attendance and domestic workers (2026-12-30)
+- Two society settings: `staff_attendance` (default on), `domestic_workers` (default off). Off
+  means the endpoints answer 409; records are kept and the attendance report still shows them.
+- Guards are not marked here; their shifts are their attendance.
+- One worker profile per phone in a society. A second flat adding that phone joins the existing
+  profile and sees its stored name.
+- A resident removes or blocks a worker for their own flat only; a society-wide block is the
+  admin's. A blocked flat is not notified; entry is refused when every employing flat blocked.
+- When nobody living in a flat remains, its worker links end, so the next household inherits
+  nothing. A flat sees entries made since it took the worker on; the admin sees all.
+- A worker's photo is added once by an employing flat or the admin; only the admin replaces it.
+- Added beyond the plan: `attendance/staff/roster/` (the gate needs staff ids) and guards may
+  list workers (they need to find one to check in).
