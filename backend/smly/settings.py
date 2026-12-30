@@ -54,6 +54,7 @@ INSTALLED_APPS = [
     "smly_apps.directory",
     "smly_apps.attendance",
     "smly_apps.meetings",
+    "smly_apps.chat",
     "smly_apps.reports",
     "smly_apps.system",
     "smly_apps.gate_operations",

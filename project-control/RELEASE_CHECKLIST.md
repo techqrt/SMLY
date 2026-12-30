@@ -219,3 +219,9 @@ repeated stock request is recorded twice.
 - [x] 559 tests and schema validation pass; `access.0030` and `meetings.0001` applied to the dev database.
 - [ ] Celery beat runs `meeting-reminders` on the server.
 - [ ] A meeting called, reminded and its minutes published on a live server.
+
+## M22 record (2026-12-30)
+- [x] 571 tests and schema validation pass; `access.0031` and `chat.0001` applied to the dev database.
+- [ ] Redis and a Celery worker run; a message reaches a second phone live and as a push.
+- [ ] Societies are told the chat is on by default and who moderates it.
+- [ ] Privacy notice and chat rules cover resident messages and photos.

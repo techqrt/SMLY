@@ -32,5 +32,6 @@ ship with the module that produces their events.
 - Built in M21 part A: society directory, emergency contacts, resident SOS.
 - Built in M21 part B: staff attendance, domestic workers (frequent visitors).
 - Built in M21 part C: meeting management.
+- Built in M22 (`docs/M22_PLAN.md`, not in the spec): one common chat per society.
 - Already built: resident service booking, marketplace listing and booking, provider sign-in (M12);
   emergency alert by admins and guards (M14); repeating passes (M11).

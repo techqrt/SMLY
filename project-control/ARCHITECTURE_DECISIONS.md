@@ -209,3 +209,15 @@ archive, with access limited and audited.
 - Notices: invitation, change, cancellation, published or amended minutes, and one reminder within
   24 hours. A meeting called or moved inside that day gets no extra reminder. The message carries
   title, time and place, not the agenda.
+
+## ADR 104 — Society common chat (2026-12-30)
+- One room per society, on by default (`common_chat`). Members are those currently living in or
+  owning a flat there and holders of `chat.moderate`; guards, staff and providers are not.
+- The sender's name and flat are stored with the message; no account ids or phones are sent out,
+  and an admin mutes a person by pointing at one of their messages.
+- Messages go over HTTP; the socket carries only ids, and clients fetch with `after_id`.
+- A push for every message, sent by its own task to devices: no inbox entry or delivery row, so it
+  is not retried. A lost queue loses the alert, not the message.
+- Removed text and photos are hidden from residents and kept for admins; the audit log records who
+  removed, not the words.
+- A new member sees the earlier history. 20 messages a minute per person.

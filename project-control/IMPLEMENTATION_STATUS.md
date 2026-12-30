@@ -1,8 +1,21 @@
 # Implementation Status
 
-**Active module:** M21 · all parts committed on `Rayyan` · **Next:** live smoke test (`TEST.md`) when asked; M08 test-mode run still open
+**Active module:** M22 (common chat) · committed on `Rayyan` · **Next:** live smoke test (`TEST.md`) when asked; M08 test-mode run still open
 
 ## Log
+### 2026-12-30 — M22 Society common chat committed on `Rayyan`
+- New app `chat` (`api/v1/chat/`, `ws/chat/`): messages (text or photo), delete, report, mute,
+  read position, own push switch. Tables `chat_messages`, `chat_reports`, `chat_mutes`,
+  `chat_members`. Setting `common_chat` (on). Permission `chat.moderate` (access.0031).
+- Full check: 571 tests and schema validation pass; dev database migrated.
+- Not tried: a live server, Redis, a Celery worker, a real push, load.
+- Next: live smoke testing when asked.
+
+### 2026-12-30 — M22 plan
+- Wrote `docs/M22_PLAN.md`: one common chat per society (residents and admin, text and photos,
+  push per message, on by default). No code.
+- Next: approval to build.
+
 ### 2026-12-30 — M21 part C Meetings committed on `Rayyan`
 - New app `meetings` (`api/v1/meetings/`): call, change, cancel, minutes (save, publish, amend),
   private files. Tables `meetings`, `meeting_invitees`, `meeting_files`. Permission

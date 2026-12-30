@@ -61,6 +61,18 @@ Covered by 11 tests in `meetings/tests`; not in the counts above. `meetings/` is
 | `{id}/files/`, `meeting-files/{token}/` | A file with personal data attached to an all-residents meeting; over 10 MB or a Word or Excel file is refused; a file added after publishing without notice; a link shared within its five minutes; a wrong file not removable after publishing |
 | Reminder job | Beat is not running and nobody is reminded; a resident muted society notices; a meeting moved twice reminds twice; the server is down through the 24 hours; the society timezone is set wrong so the shown time is off |
 
+## Added after the measurement: M22 common chat
+Covered by 12 tests in `chat/tests`; not in the counts above. `chat/` is `api/v1/chat/`.
+
+| API | Five ways real users may break it |
+|---|---|
+| `messages/` GET, POST | Abuse or rumours posted before an admin sees them; phone numbers or ID cards shared as text or photo; a slow network retry posts twice (no idempotency key); a new tenant reads old disputes; 20 a minute each is still a flood |
+| `messages/{id}/` DELETE; `report/` | Read already by everyone before removal; a push keeps the text on lock screens; a sender who moved out cannot remove their own; no admin is alerted to a report; one person reports many messages to bury real ones |
+| `mutes/` | A muted person still reads and gets pushes; a family member's account posts instead; the admin mutes a critic unfairly; no expiry, so a mute is forgotten; admins cannot be muted |
+| `read/`, `notifications/` | Unread count differs across two phones; a new member shows the whole history as unread; chat pushes turned off in the phone settings also silence SOS; the switch is per society, not per phone; marked read without being seen |
+| `messages/{id}/photo/`, `files/{token}/` | Offensive photo seen before removal; over 5 MB or HEIC refused; location data inside the photo is not stripped; screenshots outlive removal; link shared within five minutes |
+| `ws/chat/`, push task | A dropped socket misses messages unless the app fetches `after_id`; a busy room checks access for every socket on every message; thousands of pushes queue behind other jobs; Redis down means no live delivery; an admin switches the chat off while people are typing |
+
 ## Every API and how users may break it
 Columns: OK = a test got success, Refused = a test was refused, Invalid = a test sent bad input. The five scenarios are things to try; they are not confirmed bugs, and some may already be handled.
 

@@ -70,7 +70,7 @@ class SocietyTests(OrganizationTestCase):
 
 
 REMINDERS = {"due_reminders": True, "reminder_days_before": 3, "reminder_repeat_days": 7}
-SWITCHES = {"staff_attendance": True, "domestic_workers": False}
+SWITCHES = {"staff_attendance": True, "domestic_workers": False, "common_chat": True}
 
 
 class SettingsTests(OrganizationTestCase):

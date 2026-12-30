@@ -14,6 +14,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from smly_apps.access.permission_registry import Perm
 from smly_apps.accounts.models import User, UserSession
 from smly_apps.accounts.sessions import SESSION_CLAIM
+from smly_apps.chat.access import open_societies
 from smly_apps.common.tenancy import build_scope
 from smly_apps.notifications.events import (
     APPROVALS,
@@ -29,6 +30,7 @@ from smly_apps.visitors.access import approver_occupancies, viewer_occupancies
 
 AUTH_SECONDS = 10
 NOTIFICATIONS = "notifications"
+CHAT = "chat"
 UNAUTHORIZED, FORBIDDEN = 4401, 4403
 # Who may listen to a topic: the permission for staff, and which residents.
 TOPICS = {
@@ -47,6 +49,8 @@ def allowed_groups(topic: str, user_id: int, session_id: str) -> set | None:
     if topic == NOTIFICATIONS:
         # One's own inbox, whatever the role.
         return {user_group(user.pk)}
+    if topic == CHAT:
+        return {society_group(pk, CHAT) for pk in open_societies(build_scope(user), user)}
     permission, residents = TOPICS[topic]
     scope = build_scope(user)
     staff = scope.restrict_to_permissions((permission,)).society_ids
@@ -125,3 +129,7 @@ class NotificationConsumer(EventConsumer):
 
 class GuardConsumer(EventConsumer):
     topic = GUARD
+
+
+class ChatConsumer(EventConsumer):
+    topic = CHAT
