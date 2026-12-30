@@ -21,7 +21,7 @@ Status: Not started · Planned · In progress · Verified
 | M15 | P1 | `community/` | Announcements, notices, events, polls (`docs/M15_PLAN.md`) | M14 | Built 2026-12-30 (449 tests total) |
 | M16 | P1 | `documents/` | Categories, upload, authorized download (`docs/M16_PLAN.md`) | M05 | Built 2026-12-30 (454 tests total) |
 | M17 | P2 | `amenities/`, `parking/` | Booking, slots, allocations, resident vehicles (`docs/M17_PLAN.md`) | M08 | Built 2026-12-30 (469 tests total) |
-| M18 | P2 | `assets/` | Assets, maintenance history, inventory | M05 | Not started |
+| M18 | P2 | `assets/` | Assets, maintenance history, inventory (`docs/M18_PLAN.md`) | M05 | Part A built 2026-12-30 (474 tests total); inventory pending |
 | M19 | P2 | `reports/` | Dashboards, analytics, PDF/Excel/CSV | all above | Not started |
 | M20 | P2 | `system/` | Audit-log APIs, settings, backup status, backup/restore drill | M00 | Not started |
 

@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     "smly_apps.documents",
     "smly_apps.amenities",
     "smly_apps.parking",
+    "smly_apps.assets",
     "smly_apps.gate_operations",
     "smly_apps.archive",
 ]
@@ -216,6 +217,9 @@ CELERY_BEAT_SCHEDULE = {
     "deliver-notifications": {"task": "smly_apps.notifications.tasks.sweep", "schedule": crontab(minute="*/5")},
     "due-reminders": {  # UTC: 10:00 in India
         "task": "smly_apps.maintenance.tasks.send_due_reminders", "schedule": crontab(hour=4, minute=30),
+    },
+    "asset-reminders": {  # UTC: 09:00 in India
+        "task": "smly_apps.assets.tasks.remind_due_maintenance", "schedule": crontab(hour=3, minute=30),
     },
     "recheck-payments": {"task": "smly_apps.payments.tasks.recheck_open_payments", "schedule": crontab(minute="*/15")},
     "reconcile-settlements": {"task": "smly_apps.payments.tasks.reconcile_daily", "schedule": crontab(hour=2, minute=0)},

@@ -161,6 +161,11 @@ Passed: one holder per slot, history, owner and tenant see the flat's slot, neig
 limits, vehicle of another flat, moved-out vehicle hidden, admin cannot register, society
 isolation, schema, 469 tests. Open: no live-server run.
 
+## M18 part A record (2026-12-30)
+Passed: one next entry per completed repeat, done twice, staff limits and no costs, resident and
+guard refused, society isolation, future done date, inactive asset, reminder once and retried if
+it cannot be stored, schema, 474 tests. Open: no live-server or beat run.
+
 ## Before production
 - [ ] SMS provider chosen, its sender class written, `SMS_SENDER` and `OTP_SENDER` set
 - [ ] `DEBUG` off; hosts and CORS restricted; secrets from environment

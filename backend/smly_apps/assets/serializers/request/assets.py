@@ -1,0 +1,97 @@
+from decimal import Decimal
+
+from rest_framework import serializers
+
+from smly_apps.assets.dataclasses.request import (
+    CreateAssetRequest,
+    CreateCategoryRequest,
+    DoneRequest,
+    ScheduleRequest,
+)
+from smly_apps.finance.serializers.request.finance import MoneyField
+from smly_apps.organizations.serializers.request.organization import ChangesSerializer
+
+
+def _id(**kwargs) -> serializers.IntegerField:
+    return serializers.IntegerField(min_value=1, **kwargs)
+
+
+def _text(length: int, **kwargs) -> serializers.CharField:
+    return serializers.CharField(max_length=length, **kwargs)
+
+
+def _optional(length: int) -> serializers.CharField:
+    return _text(length, required=False, allow_blank=True, default="")
+
+
+def _date(**kwargs) -> serializers.DateField:
+    return serializers.DateField(required=False, allow_null=True, **kwargs)
+
+
+def _cost(**kwargs) -> MoneyField:
+    return MoneyField(max_value=Decimal("9999999999"), required=False, allow_null=True, **kwargs)
+
+
+class CreateAssetCategorySerializer(serializers.Serializer):
+    society_id = _id()
+    name = _text(100)
+
+    def create(self, validated_data: dict) -> CreateCategoryRequest:
+        return CreateCategoryRequest(**validated_data)
+
+
+class UpdateAssetCategorySerializer(ChangesSerializer):
+    name = _text(100, required=False)
+    is_active = serializers.BooleanField(required=False)
+
+
+class CreateAssetSerializer(serializers.Serializer):
+    society_id = _id()
+    category_id = _id()
+    name = _text(150)
+    place = _optional(150)
+    serial_number = _optional(100)
+    bought_on = _date(default=None)
+    cost = _cost(default=None)
+    warranty_until = _date(default=None)
+    notes = _optional(1000)
+
+    def create(self, validated_data: dict) -> CreateAssetRequest:
+        society_id = validated_data.pop("society_id")
+        return CreateAssetRequest(society_id, validated_data)
+
+
+class UpdateAssetSerializer(ChangesSerializer):
+    category_id = _id(required=False)
+    name = _text(150, required=False)
+    place = _text(150, required=False, allow_blank=True)
+    serial_number = _text(100, required=False, allow_blank=True)
+    bought_on = _date()
+    cost = _cost()
+    warranty_until = _date()
+    notes = _text(1000, required=False, allow_blank=True)
+    is_active = serializers.BooleanField(required=False)
+
+
+class ScheduleMaintenanceSerializer(serializers.Serializer):
+    title = _text(150)
+    due_on = serializers.DateField()
+    every_months = serializers.IntegerField(
+        min_value=1, max_value=120, required=False, allow_null=True, default=None
+    )
+    note = _optional(600)
+    work_order_id = _id(required=False, allow_null=True, default=None)
+
+    def create(self, validated_data: dict) -> ScheduleRequest:
+        return ScheduleRequest(**validated_data)
+
+
+class MaintenanceDoneSerializer(serializers.Serializer):
+    done_on = _date(default=None)
+    done_by = _optional(150)
+    note = _optional(600)
+    cost = _cost(default=None)
+    work_order_id = _id(required=False, allow_null=True, default=None)
+
+    def create(self, validated_data: dict) -> DoneRequest:
+        return DoneRequest(**validated_data)

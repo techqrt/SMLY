@@ -15,6 +15,7 @@ COMMUNITY = ["community.manage", "community.view"]
 DOCUMENT = ["document.manage", "document.view"]
 AMENITY = ["amenity.manage", "amenity.view"]
 PARKING = ["parking.manage", "parking.view"]
+ASSET = ["asset.manage", "asset.view"]
 NOTIFICATION = ["notification.broadcast", "notification.emergency", "notification.manage"]
 PROVIDER = ["provider.manage", "provider.view"]
 RESIDENT = ["resident.manage", "resident.view"]
@@ -77,7 +78,7 @@ class CatalogueTests(RoleTestCase):
     def test_roles_list_shows_permissions(self):
         rows = self.data(self.call(self.rwp, "get", f"{ROLES}?limit=50"))["data"]
         by_code = {row["code"]: row["permissions"] for row in rows}
-        self.assertEqual(by_code["society_admin"], [*AMENITY, *COMMUNITY, *COMPLAINT, *DOCUMENT, *EXPENSE, *FINANCE, *MAINTENANCE, *NOTIFICATION, *PARKING, *PAYMENT, *PROVIDER, *RESIDENT, *SECURITY, "society.update_contact", SETTINGS, *STAFF, *UNIT, *USER, *VISITOR, *WORK])
+        self.assertEqual(by_code["society_admin"], [*AMENITY, *ASSET, *COMMUNITY, *COMPLAINT, *DOCUMENT, *EXPENSE, *FINANCE, *MAINTENANCE, *NOTIFICATION, *PARKING, *PAYMENT, *PROVIDER, *RESIDENT, *SECURITY, "society.update_contact", SETTINGS, *STAFF, *UNIT, *USER, *VISITOR, *WORK])
         self.assertEqual(sorted(by_code["rwp_super_admin"]), sorted(PERMISSIONS))
         self.assertEqual(by_code["owner"], [])
 
@@ -166,7 +167,7 @@ class MyPermissionTests(RoleTestCase):
         admin = self.data(self.call(self.admin, "get", MINE))
         self.assertEqual(
             [(p["societyId"], p["permissions"]) for p in admin],
-            [(self.green.pk, [*AMENITY, *COMMUNITY, *COMPLAINT, *DOCUMENT, *EXPENSE, *FINANCE, *MAINTENANCE, *NOTIFICATION, *PARKING, *PAYMENT, *PROVIDER, *RESIDENT, *SECURITY, "society.update_contact", SETTINGS, *STAFF, *UNIT, *USER, *VISITOR, *WORK])],
+            [(self.green.pk, [*AMENITY, *ASSET, *COMMUNITY, *COMPLAINT, *DOCUMENT, *EXPENSE, *FINANCE, *MAINTENANCE, *NOTIFICATION, *PARKING, *PAYMENT, *PROVIDER, *RESIDENT, *SECURITY, "society.update_contact", SETTINGS, *STAFF, *UNIT, *USER, *VISITOR, *WORK])],
         )
         rwp = self.data(self.call(self.rwp, "get", MINE))
         self.assertEqual((rwp[0]["societyId"], rwp[0]["permissions"]), (None, sorted(PERMISSIONS)))

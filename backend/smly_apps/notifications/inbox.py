@@ -21,6 +21,7 @@ CATEGORIES = {
     "event": Category.SOCIETY,
     "poll": Category.SOCIETY,
     "document": Category.SOCIETY,
+    "asset": Category.WORK,
 }
 
 

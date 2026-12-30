@@ -30,6 +30,7 @@ urlpatterns = [
     path("api/v1/documents/", include("smly_apps.documents.urls")),
     path("api/v1/amenities/", include("smly_apps.amenities.urls")),
     path("api/v1/parking/", include("smly_apps.parking.urls")),
+    path("api/v1/assets/", include("smly_apps.assets.urls")),
     path("api/v1/notifications/", include("smly_apps.notifications.urls")),
     path("api/v1/gate-operations/", include("smly_apps.gate_operations.urls")),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),

@@ -45,6 +45,9 @@ class Perm:
     amenity_manage = "amenity.manage"
     parking_view = "parking.view"
     parking_manage = "parking.manage"
+    asset_view = "asset.view"
+    asset_manage = "asset.manage"
+    asset_record = "asset.record"
     user_view = "user.view"
     user_edit = "user.edit"
     user_manage = "user.manage"
@@ -105,6 +108,9 @@ PERMISSIONS = {
     Perm.amenity_manage: ("Manage amenities and bookings", "amenities", SOCIETY),
     Perm.parking_view: ("View parking slots and who holds them", "parking", SOCIETY),
     Perm.parking_manage: ("Manage parking slots and allocations", "parking", SOCIETY),
+    Perm.asset_view: ("View assets and inventory", "assets", SOCIETY),
+    Perm.asset_manage: ("Manage assets and inventory", "assets", SOCIETY),
+    Perm.asset_record: ("Record upkeep done and stock issued", "assets", SOCIETY),
     Perm.user_view: ("View accounts of the society's people", "users", SOCIETY),
     Perm.user_edit: ("Correct names on accounts", "users", SOCIETY),
     Perm.user_manage: ("Create and deactivate accounts", "users", ORGANIZATION),

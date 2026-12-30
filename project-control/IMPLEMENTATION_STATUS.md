@@ -1,8 +1,20 @@
 # Implementation Status
 
-**Active module:** M17 · parts A and B built · **Next:** the M18 plan; M08 test-mode run still open
+**Active module:** M18 · part A built · **Next:** M18 part B (inventory) after approval; M08 test-mode run still open
 
 ## Log
+### 2026-12-30 — M18 part A Assets and maintenance committed on `Rayyan`
+- `smly_apps/assets` under `api/v1/assets/`: `categories/`, assets, `{id}/maintenance/` (schedule,
+  `done/`, `cancel/`), `{id}/maintenance-history/`. `access.0025` seeds `asset.view` /
+  `asset.manage` (society admin) and `asset.record` (staff). `assets.0001`.
+- A repeating job makes its next entry when marked done. Celery beat now also needs
+  `remind_due_maintenance` (daily, 09:00 India). Staff see no costs.
+- Results: 474 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not tried: a live-server run, a real beat run.
+### 2026-12-30 — M18 plan
+- Wrote `docs/M18_PLAN.md` (part A assets and maintenance, part B inventory). PMS has nothing
+  like it. Repeating schedule, admin and staff record, low-stock alert. No code. Next: approval
+  to build part A.
 ### 2026-12-30 — M17 part B Parking committed on `Rayyan`
 - `smly_apps/parking` under `api/v1/parking/`: `slots/`, `allocations/`, `vehicles/` (the same
   rows as `gate-operations/resident-vehicles/`). `access.0024` seeds `parking.view` (society
