@@ -15,10 +15,10 @@ from smly.constants import Constants
 logger = logging.getLogger(__name__)
 
 
-def database_is_up(alias: str) -> bool:
+def database_is_up(alias: str, query: str = "SELECT 1") -> bool:
     try:
         with connections[alias].cursor() as cursor:
-            cursor.execute("SELECT 1")
+            cursor.execute(query)
         return True
     except Exception:
         logger.exception("Health check failed for the %s database", alias)
@@ -42,7 +42,8 @@ class HealthController:
     def get(request: Request) -> Response:
         checks = {
             "database": database_is_up("default"),
-            "archive": database_is_up("archive"),
+            # The table too: a database that was never migrated answers a plain query.
+            "archive": database_is_up("archive", "SELECT 1 FROM archived_records LIMIT 1"),
             "redis": redis_is_up(),
         }
         healthy = all(checks.values())

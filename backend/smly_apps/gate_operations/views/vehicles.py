@@ -22,7 +22,10 @@ from smly_apps.gate_operations.views.common import (
 )
 from smly_apps.gate_operations.views.resident_vehicles import valid_passes
 from smly_apps.visitors.models import Visit
-from smly_apps.visitors.views.common import audit, signed_link, stored_name
+from smly_apps.units.views.common import lock_society
+from smly_apps.visitors.expiry import lapsed, require_current
+from smly_apps.visitors.views.common import audit, earlier_entry, request_digest, signed_link, stored_name
+from smly_apps.visitors.views.invitations import require_pass
 
 ADMITTED = (Visit.Status.APPROVED, Visit.Status.CHECKED_IN)
 
@@ -61,19 +64,25 @@ class VehicleView(GateRecords):
     data_reject = "Vehicle rejected"
     kind = "vehicle"
     already_decided = Constants.vehicle_decided
+    entry_field = "checked_in_at"
 
     def check_undecided(self, row) -> None:
         if row.visit_id:
             raise Conflict(Constants.vehicle_follows_visit)
         super().check_undecided(row)
 
-    def create_extract(self, params: CreateVehicleRequest, scope: TenantScope, actor):
+    def create_extract(self, params: CreateVehicleRequest, key: str, scope: TenantScope, actor):
         flat = find_flat(scope, params.flat_id)
+        digest = request_digest(key, params)
         with transaction.atomic():
+            lock_society(scope, flat.society_id)
+            earlier = earlier_entry(VehicleEntry, flat.society, actor, key, digest)
+            if earlier:
+                return success_response(self.data_repeat, self.data(actor, earlier.pk))
             values = {
                 "society": flat.society, "flat": flat, "gate": find_gate(flat.society_id, params.gate_id),
                 "plate": params.plate, "vehicle_type": params.vehicle_type, "driver": params.driver,
-                "registered_by": actor,
+                "registered_by": actor, "idempotency_key": key, "request_hash": digest if key else "",
             }
             users, approval, body = [], False, ""
             if params.visit_id:
@@ -123,14 +132,21 @@ class VehicleView(GateRecords):
         return success_response(self.data_in if entering else self.data_out, self.data(actor, pk))
 
     def _admit(self, row: VehicleEntry) -> None:
+        if row.status == Status.CANCELLED:
+            raise Conflict(Constants.vehicle_wrong_state)
         if row.visit_id:
             visit = Visit.objects.filter(pk=row.visit_id, status__in=ADMITTED).first()
             if visit is None:
                 raise Conflict(Constants.vehicle_visit_closed)
+            if visit.status == Visit.Status.APPROVED:
+                require_current(visit)
+                require_pass(visit)
             for name, value in _answer_of(visit).items():
                 setattr(row, name, value)
         elif row.status != Status.APPROVED:
             raise Conflict(Constants.gate_not_approved)
+        elif lapsed(row.created_at):
+            raise Conflict(Constants.request_expired)
         elif row.resident_vehicle_id and not valid_passes().filter(pk=row.resident_vehicle_id).exists():
             raise Conflict(Constants.vehicle_pass_ended)
 

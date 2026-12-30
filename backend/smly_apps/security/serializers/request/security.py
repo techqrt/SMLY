@@ -1,6 +1,6 @@
-from django.utils import timezone
 from rest_framework import serializers
 
+from smly_apps.common.fields import LocalDateTimeField
 from smly_apps.organizations.serializers.request.organization import ChangesSerializer
 from smly_apps.security.dataclasses.request import (
     CheckInRequest,
@@ -17,13 +17,6 @@ from smly_apps.security.dataclasses.request import (
 from smly_apps.security.models import Incident
 from smly_apps.staff.serializers.request.staff import PhoneField
 from smly_apps.units.labels import LabelField
-
-
-class LocalDateTimeField(serializers.DateTimeField):
-    """Keeps a time sent without a zone as it is, to be read in the society's timezone."""
-
-    def enforce_timezone(self, value):
-        return value if timezone.is_naive(value) else super().enforce_timezone(value)
 
 
 def _id(**kwargs) -> serializers.IntegerField:

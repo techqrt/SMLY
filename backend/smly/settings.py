@@ -234,6 +234,12 @@ CELERY_BEAT_SCHEDULE = {
         "task": "smly_apps.archive.tasks.archive_old_records",
         "schedule": crontab(hour=20, minute=30),  # UTC: 02:00 the next night in India
     },
+    "close-forgotten-entries": {
+        "task": "smly_apps.visitors.tasks.close_forgotten_entries", "schedule": crontab(minute=15),
+    },
+    "cancel-unanswered-bookings": {
+        "task": "smly_apps.service_providers.tasks.cancel_unanswered_bookings", "schedule": crontab(minute=45),
+    },
     "daily-backup": {  # UTC: 02:30 the next night in India, after the archive job
         "task": "smly_apps.system.tasks.daily_backup", "schedule": crontab(hour=21, minute=0),
     },

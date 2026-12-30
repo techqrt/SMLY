@@ -50,6 +50,7 @@ class CreateProviderSerializer(serializers.Serializer):
     email = serializers.EmailField(required=False, allow_blank=True, default="")
     address = _optional(300)
     service_area = _optional(200)
+    confirm = serializers.BooleanField(required=False, default=False)
 
     def validate(self, attrs: dict) -> dict:
         if not attrs.get("phone"):

@@ -15,6 +15,7 @@ from smly_apps.common.tenancy import TenantScope
 from smly_apps.security.dataclasses.request import CreateHandoverRequest
 from smly_apps.security.models import HandoverReport, Incident
 from smly_apps.security.views.common import audit, current_guard, own_shift
+from smly_apps.visitors.expiry import waiting as waiting_visits
 from smly_apps.visitors.models import Visit
 
 WRITE_WITHIN = dt.timedelta(hours=12)
@@ -56,7 +57,7 @@ class HandoverView:
             if timezone.now() > shift.ends_at + WRITE_WITHIN:
                 raise Conflict(Constants.handover_closed)
             waiting = Incident.objects.filter(society_id=shift.society_id, status=Incident.Status.OPEN)
-            visits = Visit.objects.filter(society_id=shift.society_id, status=Visit.Status.PENDING)
+            visits = Visit.objects.filter(waiting_visits(), society_id=shift.society_id)
             report = HandoverReport.objects.create(
                 society=shift.society, shift=shift, notes=params.notes, created_by=actor,
                 pending_visits=[

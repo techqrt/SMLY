@@ -1,6 +1,8 @@
 """A visit: registered at the gate, answered by the flat, then entry and exit."""
+import datetime as dt
+
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.db.models.functions import TruncDate
 from django.http import Http404
 from django.utils import timezone
@@ -19,6 +21,7 @@ from smly_apps.organizations.dates import zone_of
 from smly_apps.organizations.models import Society
 from smly_apps.security.models import Gate
 from smly_apps.units.models import Flat
+from smly_apps.units.views.common import lock_society
 from smly_apps.visitors.access import (
     approver_occupancies,
     resident_visits,
@@ -26,12 +29,21 @@ from smly_apps.visitors.access import (
     viewer_occupancies,
     visible_visits,
 )
+from smly_apps.visitors.expiry import OPEN, require_current, since, waiting
 from smly_apps.visitors.dataclasses.request import CreateVisitRequest, StatisticsRequest
 from smly_apps.visitors.models import Visit
-from smly_apps.visitors.views.common import announce, audit, residents, visit_rows
-from smly_apps.visitors.views.invitations import redeem
+from smly_apps.visitors.views.common import (
+    announce,
+    audit,
+    earlier_entry,
+    request_digest,
+    residents,
+    visit_rows,
+)
+from smly_apps.visitors.views.invitations import redeem, release_code, require_pass
 
 Status = Visit.Status
+REJECTIONS_PER_HOUR = 3
 CLOSED = (Status.REJECTED, Status.CHECKED_OUT, Status.CANCELLED)
 FIXED_ONCE_ANSWERED = ("name", "phone", "purpose", "people")
 
@@ -62,6 +74,7 @@ def lock_visit(queryset, visit_id: int) -> Visit:
 class VisitView:
     data_get = "Data fetched successfully"
     data_create = "Visitor registered"
+    data_repeat = "Visitor already registered"
     data_update = "Visit updated successfully"
     data_approve = "Entry approved"
     data_reject = "Entry rejected"
@@ -87,9 +100,7 @@ class VisitView:
         return self.get_all_extract(params, scope, user, own)
 
     def pending_extract(self, params: GetAll, scope: TenantScope, user) -> Response:
-        own = Visit.objects.filter(
-            resident_visits(approver_occupancies(user, scope.society_ids)), status=Status.PENDING
-        )
+        own = Visit.objects.filter(resident_visits(approver_occupancies(user, scope.society_ids)), waiting())
         return self.get_all_extract(params, scope, user, own)
 
     def get_extract(self, scope: TenantScope, user, visit_id: int) -> Response:
@@ -108,12 +119,16 @@ class VisitView:
         ]
         return success_response(self.data_get, {"events": events})
 
-    def create_extract(self, params: CreateVisitRequest, scope: TenantScope, actor) -> Response:
+    def create_extract(self, params: CreateVisitRequest, key: str, scope: TenantScope, actor) -> Response:
         flat = Flat.objects.filter(pk=params.flat_id, society_id__in=scope.society_ids, is_active=True).first()
         if flat is None:
             raise Http404
+        digest = request_digest(key, params)
         with transaction.atomic():
-            society = flat.society
+            society = lock_society(scope, flat.society_id)
+            earlier = earlier_entry(Visit, society, actor, key, digest)
+            if earlier:
+                return success_response(self.data_repeat, self._data(scope, actor, earlier.pk))
             gate = _gate(society.pk, params.gate_id)
             users = residents(Visit(flat=flat))
             if not users:
@@ -121,6 +136,7 @@ class VisitView:
             visit = Visit(
                 society=society, flat=flat, gate=gate, name=params.name, phone=params.phone,
                 purpose=params.purpose, people=params.people, registered_by=actor,
+                idempotency_key=key, request_hash=digest if key else "",
             )
             if params.code:
                 invitation = redeem(society, flat.pk, params.code)
@@ -129,6 +145,7 @@ class VisitView:
                 visit.phone = params.phone or invitation.phone
                 visit.status = Status.APPROVED
                 visit.decided_by, visit.decided_at = invitation.created_by, timezone.now()
+            self._check_repeat(visit, params)
             visit.save()
             audit("visit_registered", visit, actor, {"flat_id": flat.pk, "by_invitation": bool(params.code)})
             body = f"{visit.name} is at the gate" if visit.status == Status.PENDING else f"{visit.name} used a pass"
@@ -155,6 +172,7 @@ class VisitView:
                     raise Conflict(Constants.visit_wrong_state)
                 old["status"], visit.status = visit.status, Status.CANCELLED
                 changed["status"] = visit.status
+                release_code(visit)
             if changed:
                 visit.save()
                 audit("visit_cancelled" if cancel else "visit_updated", visit, actor, changed, old)
@@ -168,6 +186,7 @@ class VisitView:
             visit = lock_visit(Visit.objects.filter(own), visit_id)
             if visit.status != Status.PENDING:
                 raise Conflict(Constants.visit_wrong_state)
+            require_current(visit)
             visit.status = Status.APPROVED if approve else Status.REJECTED
             visit.decided_by, visit.decided_at = actor, timezone.now()
             visit.save()
@@ -189,6 +208,9 @@ class VisitView:
             visit = lock_visit(Visit.objects.for_scope(scope), visit_id)
             if visit.status != (Status.APPROVED if entering else Status.CHECKED_IN):
                 raise Conflict(Constants.visit_wrong_state)
+            if entering:
+                require_current(visit)
+                require_pass(visit)
             now = timezone.now()
             if entering:
                 visit.status, visit.checked_in_at = Status.CHECKED_IN, now
@@ -231,6 +253,20 @@ class VisitView:
                 }
             )
         return success_response(self.data_get, {"societies": result})
+
+    @staticmethod
+    def _check_repeat(visit: Visit, params: CreateVisitRequest) -> None:
+        """Call with the society lock."""
+        same = Q(phone=visit.phone) if visit.phone else Q(name__iexact=visit.name)
+        hour_ago = timezone.now() - dt.timedelta(hours=1)
+        refused = Visit.objects.filter(same, flat=visit.flat, status=Status.REJECTED, decided_at__gte=hour_ago)
+        if not params.code and refused.count() >= REJECTIONS_PER_HOUR:
+            raise Conflict(Constants.visit_rejected_often)
+        if params.confirm or not visit.phone:
+            return
+        present = Q(status=Status.CHECKED_IN) | Q(status__in=OPEN, created_at__gte=since())
+        if Visit.objects.filter(present, society=visit.society, phone=visit.phone).exists():
+            raise Conflict(Constants.visit_duplicate)
 
     @staticmethod
     def _seen(scope: TenantScope, user, visit_id: int) -> Visit:

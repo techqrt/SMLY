@@ -95,7 +95,8 @@ def _my_assignments(request: Request) -> Response:
 
 @SerializerValidations(serializer=request_of.CreateBookingSerializer).validate
 def _book(request: Request) -> Response:
-    return BookingView().create_extract(request.params, request.scope, request.user)
+    key = request.headers.get("Idempotency-Key", "")
+    return BookingView().create_extract(request.params, key, request.scope, request.user)
 
 
 @SerializerValidations(serializer=request_of.AcceptBookingSerializer).validate
@@ -126,6 +127,11 @@ def _review(request: Request, booking_id: int) -> Response:
 @SerializerValidations(serializer=ReviewList[0]).validate
 def _reviews(request: Request, provider_id: int) -> Response:
     return ReviewView().get_all_extract(request.params, request.scope, request.user, provider_id)
+
+
+@SerializerValidations(serializer=request_of.HideReviewSerializer).validate
+def _hide(request: Request, review_id: int) -> Response:
+    return ReviewView().hide_extract(request.params, request.scope, request.user, review_id)
 
 
 @SerializerValidations(serializer=InvoiceList[0]).validate
@@ -218,11 +224,17 @@ class ReviewController:
     def of_provider(request: Request, provider_id: int) -> Response:
         return _reviews(request, provider_id=provider_id)
 
-    @_write(None, ReviewResponse)
+    @_write(request_of.HideReviewSerializer, ReviewResponse)
     @api_view(["POST"])
     @permission_classes([CanManage])
     def hide(request: Request, review_id: int) -> Response:
-        return ReviewView().hide_extract(request.scope, request.user, review_id)
+        return _hide(request, review_id=review_id)
+
+    @_write(None, ReviewResponse)
+    @api_view(["POST"])
+    @permission_classes([CanManage])
+    def unhide(request: Request, review_id: int) -> Response:
+        return ReviewView().unhide_extract(request.scope, request.user, review_id)
 
 
 class InvoiceController:

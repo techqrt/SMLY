@@ -17,6 +17,7 @@ from smly_apps.security.models import GuardShift, HandoverReport, Incident, Inci
 from smly_apps.security.views.common import CHECKOUT_GRACE, SALT, managed, shift_rows, visible_shifts
 from smly_apps.security.views.handover import handover_rows
 from smly_apps.staff.models import Staff
+from smly_apps.visitors.expiry import waiting as waiting_visits
 from smly_apps.visitors.models import Visit
 
 ACTIVITY_COLUMNS = {
@@ -72,9 +73,7 @@ class OverviewView:
                 ).count(),
                 "unacknowledgedHandovers": waiting.count(),
                 "latestHandover": next(iter(latest), None),
-                "pendingVisitors": Visit.objects.filter(
-                    society_id=society_id, status=Visit.Status.PENDING
-                ).count(),
+                "pendingVisitors": Visit.objects.filter(waiting_visits(), society_id=society_id).count(),
             }
             if society_id in managing:
                 on_duty = shifts.filter(checked_in_at__isnull=False, checked_out_at__isnull=True, ends_at__gt=now)

@@ -18,13 +18,13 @@ from smly_apps.common.pagination import GetAll, apply_list_params, paginate
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
 from smly_apps.notifications.events import publish_guard
+from smly_apps.organizations.dates import local_time
 from smly_apps.organizations.views.common import apply_changes
 from smly_apps.security.dataclasses.request import CreateIncidentRequest, HidePhotoRequest, ResolveRequest
 from smly_apps.security.models import Incident, IncidentPhoto
 from smly_apps.security.views.common import (
     audit,
     find_gate,
-    local_time,
     managed,
     signed_link,
     stored_name,

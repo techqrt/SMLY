@@ -9,7 +9,6 @@ from smly_apps.audit.writer import record_audit
 from smly_apps.common.files import LINK_SECONDS, make_token
 from smly_apps.common.mapper import map_rows
 from smly_apps.common.tenancy import TenantScope
-from smly_apps.organizations.dates import zone_of
 from smly_apps.security.models import Gate, GuardShift
 from smly_apps.staff.models import Staff
 
@@ -58,13 +57,6 @@ def shift_rows(ids: list, values: str = "") -> list:
             data["hasPhoto"] = bool(row["check_in_photo"])
         result.append(data)
     return result
-
-
-def local_time(value: dt.datetime | None, society) -> dt.datetime | None:
-    """A time sent without a zone is the society's wall clock."""
-    if value is None or timezone.is_aware(value):
-        return value
-    return value.replace(tzinfo=zone_of(society))
 
 
 def managed(scope: TenantScope) -> frozenset:

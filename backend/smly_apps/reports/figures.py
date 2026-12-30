@@ -24,6 +24,7 @@ from smly_apps.security.models import GuardShift, Incident
 from smly_apps.service_providers.models import ServiceProvider
 from smly_apps.staff.models import Staff
 from smly_apps.units.models import Flat
+from smly_apps.visitors.expiry import waiting as waiting_visits
 from smly_apps.visitors.models import Visit
 from smly_apps.work_orders.models import WorkOrder
 
@@ -95,7 +96,7 @@ def operational(societies: dict) -> dict:
     open_complaints = _counts(Complaint.objects.filter(society_id__in=societies, status__in=OPEN_COMPLAINTS))
     open_work = _counts(WorkOrder.objects.filter(society_id__in=societies).exclude(status__in=CLOSED_WORK))
     visitors_today = _counts(Visit.objects.filter(_since(societies, 1)))
-    visitors_waiting = _counts(Visit.objects.filter(society_id__in=societies, status=Visit.Status.PENDING))
+    visitors_waiting = _counts(Visit.objects.filter(waiting_visits(), society_id__in=societies))
     incidents = _counts(Incident.objects.filter(society_id__in=societies, status=Incident.Status.OPEN))
     on_duty = _counts(
         GuardShift.objects.filter(

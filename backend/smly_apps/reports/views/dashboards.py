@@ -27,6 +27,7 @@ from smly_apps.reports.figures import (
 from smly_apps.residents.access import current_occupancies
 from smly_apps.security.models import Incident
 from smly_apps.visitors.access import resident_visits, viewer_occupancies
+from smly_apps.visitors.expiry import waiting as waiting_visits
 from smly_apps.visitors.models import Visit
 from smly_apps.work_orders.models import WorkOrder
 
@@ -116,7 +117,7 @@ class DashboardView:
                 data["home"] = self._home(scope.restrict_to_society(pk), user, societies[pk])
             if pk in guarding:
                 data["gate"] = {
-                    "visitorsWaiting": Visit.objects.filter(society_id=pk, status=Visit.Status.PENDING).count(),
+                    "visitorsWaiting": Visit.objects.filter(waiting_visits(), society_id=pk).count(),
                     "openIncidents": Incident.objects.filter(
                         society_id=pk, status=Incident.Status.OPEN
                     ).count(),

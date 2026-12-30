@@ -1,6 +1,7 @@
 """Visitor photos and identity documents: private, and each opening of a document is audited."""
 from django.db import transaction
 from django.http import FileResponse, Http404
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.response import Response
 
@@ -13,6 +14,7 @@ from smly_apps.common.files import IMAGES, PDF, check_upload, download, read_tok
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope, build_scope
 from smly_apps.gate_operations.views.vehicles import VehicleView
+from smly_apps.visitors.dataclasses.request import HideRequest
 from smly_apps.visitors.access import visible_visits
 from smly_apps.visitors.models import Visit, VisitDocument
 from smly_apps.visitors.views.common import SALT, announce, audit, signed_link, stored_name
@@ -23,13 +25,14 @@ MAX_DOCUMENTS = 3
 
 def _documents(scope: TenantScope):
     managed = scope.restrict_to_permissions((Perm.visitor_manage,))
-    return VisitDocument.objects.for_scope(managed)
+    return VisitDocument.objects.for_scope(managed).filter(hidden_at__isnull=True)
 
 
 class VisitFileView:
     data_photo = "Photo saved"
     data_document = "Document saved"
     data_link = "Link created"
+    data_hidden = "Hidden"
 
     def add_photo_extract(self, upload, scope: TenantScope, actor, visit_id: int) -> Response:
         _, suffix, _ = check_upload(upload, IMAGES)
@@ -48,7 +51,7 @@ class VisitFileView:
         kind, suffix, _ = check_upload(upload, (PDF, *IMAGES))
         with transaction.atomic():
             visit = self._open(scope, visit_id)
-            if visit.documents.count() >= MAX_DOCUMENTS:
+            if visit.documents.filter(hidden_at__isnull=True).count() >= MAX_DOCUMENTS:
                 raise Conflict(Constants.document_limit)
             upload.name = stored_name(suffix)
             row = VisitDocument.objects.create(
@@ -61,7 +64,7 @@ class VisitFileView:
 
     def photo_link_extract(self, scope: TenantScope, user, visit_id: int) -> Response:
         visit = visible_visits(scope, user).filter(pk=visit_id).first()
-        if visit is None or not visit.photo:
+        if visit is None or not visit.photo or visit.photo_hidden_at:
             raise Http404
         return success_response(self.data_link, signed_link("photo", visit.pk, user))
 
@@ -70,6 +73,34 @@ class VisitFileView:
         if row is None:
             raise Http404
         return success_response(self.data_link, signed_link("document", row.pk, user))
+
+    def hide_photo_extract(self, params: HideRequest, scope: TenantScope, actor, visit_id: int) -> Response:
+        with transaction.atomic():
+            visit = lock_visit(Visit.objects.for_scope(scope), visit_id)
+            if not visit.photo:
+                raise Http404
+            if visit.photo_hidden_at:
+                raise Conflict(Constants.already_hidden)
+            visit.photo_hidden_at, visit.photo_hidden_by = timezone.now(), actor
+            visit.photo_hidden_reason = params.reason
+            visit.save()
+            audit("visit_photo_hidden", visit, actor, {"reason": params.reason})
+        return success_response(self.data_hidden, {"hidden": True})
+
+    def hide_document_extract(
+        self, params: HideRequest, scope: TenantScope, actor, visit_id: int, document_id: int
+    ) -> Response:
+        with transaction.atomic():
+            visit = lock_visit(Visit.objects.for_scope(scope), visit_id)
+            row = VisitDocument.objects.filter(pk=document_id, visit=visit).first()
+            if row is None:
+                raise Http404
+            if row.hidden_at:
+                raise Conflict(Constants.already_hidden)
+            row.hidden_at, row.hidden_by, row.hidden_reason = timezone.now(), actor, params.reason
+            row.save()
+            audit("visit_document_hidden", visit, actor, {"document_id": row.pk, "reason": params.reason})
+        return success_response(self.data_hidden, {"hidden": True})
 
     def download_extract(self, token: str) -> FileResponse:
         claim = read_token(SALT, token)
@@ -80,7 +111,7 @@ class VisitFileView:
         scope = build_scope(user)
         if claim["kind"] == "photo":
             visit = visible_visits(scope, user).filter(pk=claim["file"]).first()
-            if visit is None or not visit.photo:
+            if visit is None or not visit.photo or visit.photo_hidden_at:
                 raise Http404
             suffix = visit.photo.name.rsplit(".", 1)[-1]
             content_type = "image/png" if suffix == "png" else "image/jpeg"

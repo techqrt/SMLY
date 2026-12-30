@@ -1,8 +1,16 @@
 # Implementation Status
 
-**Active module:** `TEST.md` break tests, M07 tested and fixed (ADR 111), committed on `Rayyan` · **Next:** M08 tested and fixed (ADR 112), committed on `Rayyan`; M09 tested and fixed (ADR 113), committed on `Rayyan`; M10 tested and fixed 2026-12-30 (ADR 114), committed on `Rayyan`; open items in `STILL_OPEN.md`; M08 test-mode run still open
+**Active module:** `TEST.md` break tests, M07 tested and fixed (ADR 111), committed on `Rayyan` · **Next:** M08 tested and fixed (ADR 112), committed on `Rayyan`; M09 tested and fixed (ADR 113), committed on `Rayyan`; M10 tested and fixed 2026-12-30 (ADR 114), committed on `Rayyan`; M11 tested and fixed 2026-12-30 (ADR 115), committed on `Rayyan`; M12 tested and fixed 2026-12-30 (ADR 116), committed on `Rayyan`; open items in `STILL_OPEN.md`; M08 test-mode run still open
 
 ## Log
+
+- 2026-12-30: M12 gaps fixed (ADR 116, migration `service_providers/0003`), 677 tests pass, retested live. Committed on `Rayyan`. Next: M13 break tests.
+
+- 2026-12-30: M12 break tests run live: 14 gaps recorded in `TEST.md`, no code changed. Next: the user's decision on the fixes.
+
+- 2026-12-30: M11 gaps fixed (ADR 115, migrations `visitors/0002`, `gate_operations/0002`), 664 tests pass, retested live. Committed on `Rayyan`. Next: M12 break tests.
+
+- 2026-12-30: M11 break tests run live: 12 gaps recorded in `TEST.md`, no code changed. Next: the user's decision on the fixes.
 
 - 2026-12-30: M10 gaps fixed (ADR 114, migration `security/0003`), 653 tests pass, retested live. Committed on `Rayyan`. Next: M11 break tests when asked.
 

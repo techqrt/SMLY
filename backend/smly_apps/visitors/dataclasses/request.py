@@ -11,12 +11,18 @@ class CreateVisitRequest:
     people: int = 1
     gate_id: int | None = None
     code: str = ""
+    confirm: bool = False
 
 
 @dataclass
 class VerifyCodeRequest:
     society_id: int
     code: str
+
+
+@dataclass
+class HideRequest:
+    reason: str
 
 
 @dataclass

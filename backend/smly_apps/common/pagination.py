@@ -2,7 +2,11 @@ from dataclasses import dataclass
 from datetime import datetime, time
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from zoneinfo import ZoneInfo
+
+from django.core.exceptions import FieldDoesNotExist
 from django.core.paginator import Paginator
+from django.db import models
 from django.db.models import Q, QuerySet
 from django.utils import timezone
 from rest_framework import serializers
@@ -96,14 +100,46 @@ def apply_list_params(
         for field in search_fields:
             query |= Q(**{f"{field}__icontains": params.search_key})
         queryset = queryset.filter(query)
-    if params.from_date:
-        queryset = queryset.filter(**{f"{date_field}__gte": params.from_date})
-    if params.to_date:
-        queryset = queryset.filter(**{f"{date_field}__lte": params.to_date})
+    if params.from_date or params.to_date:
+        queryset = _between(queryset, params, date_field)
     if params.sort_by:
         prefix = "-" if params.sort_order == "desc" else ""
         return queryset.order_by(f"{prefix}{params.sort_by}", "pk")
     return queryset if queryset.ordered else queryset.order_by("pk")
+
+
+def _between(queryset: QuerySet, params: GetAll, date_field: str) -> QuerySet:
+    """A calendar date on a stored moment means that day where the society is, not in UTC."""
+    start, end = params.from_date, params.to_date
+    name = date_field.removesuffix("__date")
+    try:
+        moment = isinstance(queryset.model._meta.get_field(name), models.DateTimeField)
+    except FieldDoesNotExist:
+        moment = False
+    if moment:
+        date_field, zone = name, _zone_for(queryset)
+        start, end = (value and value.replace(tzinfo=zone) for value in (start, end))
+    if start:
+        queryset = queryset.filter(**{f"{date_field}__gte": start})
+    if end:
+        queryset = queryset.filter(**{f"{date_field}__lte": end})
+    return queryset
+
+
+def _zone_for(queryset: QuerySet) -> ZoneInfo:
+    """The society's timezone when the list is of one society, otherwise the default one."""
+    # Imported here: these modules import this one.
+    from smly_apps.organizations.dates import zone_of
+    from smly_apps.organizations.models import Society
+    from smly_apps.organizations.settings_registry import DEFAULT_SETTINGS
+
+    try:
+        queryset.model._meta.get_field("society_id")
+    except FieldDoesNotExist:
+        return ZoneInfo(DEFAULT_SETTINGS["timezone"])
+    ids = list(queryset.values_list("society_id", flat=True).order_by().distinct()[:2])
+    society = Society.objects.select_related("organization").filter(pk__in=ids).first() if len(ids) == 1 else None
+    return zone_of(society) if society else ZoneInfo(DEFAULT_SETTINGS["timezone"])
 
 
 def _filter_lookup(field: str, value: str) -> dict:

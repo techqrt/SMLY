@@ -23,7 +23,7 @@ from smly_apps.residents.dataclasses.request import (
 )
 from smly_apps.residents.models import Occupancy, Resident
 from smly_apps.organizations.dates import past_date
-from smly_apps.residents.occupancy import end, occupy
+from smly_apps.residents.occupancy import cancel_bookings, end, occupy
 from smly_apps.residents.views.common import occupancy_rows, with_typed
 from smly_apps.units.models import Flat
 from smly_apps.units.views.common import lock_society
@@ -135,6 +135,7 @@ class ResidentView:
             for member in family:
                 end(member, past_date(resident.society, None), actor)
             release_empty_flat(occupancy.flat_id)
+            cancel_bookings(occupancy, actor)
 
     @staticmethod
     def _require_settled(occupancy: Occupancy, confirmed: bool) -> None:

@@ -2,7 +2,7 @@
 from pathlib import PurePosixPath
 
 from django.core import signing
-from django.http import FileResponse
+from django.http import FileResponse, Http404
 from rest_framework.exceptions import ValidationError
 
 from smly.constants import Constants
@@ -52,7 +52,11 @@ def read_token(salt: str, token: str) -> dict:
 
 def download(stored, name: str, content_type: str) -> FileResponse:
     name = safe_name(name, content_type)
-    response = FileResponse(stored.open("rb"), as_attachment=True, filename=name, content_type=content_type)
+    try:
+        content = stored.open("rb")
+    except FileNotFoundError:
+        raise Http404 from None
+    response = FileResponse(content, as_attachment=True, filename=name, content_type=content_type)
     response["X-Content-Type-Options"] = "nosniff"
     response["Cache-Control"] = "private, no-store"
     return response

@@ -1224,11 +1224,19 @@ was found before this.
 | GET `visitors/active/` | yes | yes | **no** |
 | GET `visitors/statistics/` | yes | yes | **no** |
 
-1. [ ] Guard picks the wrong flat
-2. [ ] Visitor never checked out, stays active forever
-3. [ ] Guard lets in a visitor before approval
-4. [ ] Same visitor entered twice
-5. [ ] Fake name and phone
+1. [x] Guard picks the wrong flat
+2. [x] Visitor never checked out, stays active forever
+3. [x] Guard lets in a visitor before approval
+4. [x] Same visitor entered twice
+5. [x] Fake name and phone
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | Pass. The flat cannot be changed; the guard cancels and registers again. |
+| 2 | **Gap 2.** Still inside after 90 days, in the active list, and never archived. |
+| 3 | Pass for pending and rejected (409). **Gap 1.** A 20-day-old approval still admits. |
+| 4 | **Gap 4.** The same phone can be inside twice; 3 retries with one `Idempotency-Key` made 3 visits; 30 re-registrations after rejection sent 30 alerts. |
+| 5 | Accepted by design: the flat decides from what the guard typed. |
 
 ### Visitor approval
 
@@ -1240,11 +1248,19 @@ was found before this.
 | GET `visitors/my-visitors/` | yes | yes | **no** |
 | GET `visitors/pending-approvals/` | yes | yes | **no** |
 
-1. [ ] Resident has no internet or notifications off
-2. [ ] Two family members answer differently
-3. [ ] Approval tapped after the visitor left
-4. [ ] Ex-resident approves
-5. [ ] Children approve strangers
+1. [x] Resident has no internet or notifications off
+2. [x] Two family members answer differently
+3. [x] Approval tapped after the visitor left
+4. [x] Ex-resident approves
+5. [x] Children approve strangers
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | Pass. Stays pending and in the list after 3 days; no override. |
+| 2 | Pass. First answer wins in 8 races. |
+| 3 | Pass after a cancel (409). **Gap 1.** An uncancelled visit can be approved and admitted days later. |
+| 4 | Pass. After leaving the flat: 403. |
+| 5 | Pass. Family without the flag gets 403. |
 
 ### Pre-approvals and codes
 
@@ -1256,11 +1272,19 @@ was found before this.
 | POST `visitors/pre-approvals/{invitation_id}/revoke/` | yes | yes | **no** |
 | POST `visitors/verify-code/` | yes | yes | yes |
 
-1. [ ] Code forwarded on WhatsApp to strangers
-2. [ ] Guards guess codes
-3. [ ] Repeating pass left active after the help is dismissed
-4. [ ] Code used at midnight in the wrong timezone
-5. [ ] One-time code used twice at two gates
+1. [x] Code forwarded on WhatsApp to strangers
+2. [x] Guards guess codes
+3. [x] Repeating pass left active after the help is dismissed
+4. [x] Code used at midnight in the wrong timezone
+5. [x] One-time code used twice at two gates
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | Accepted by design: a repeating code admits whoever holds it, under any typed name. |
+| 2 | Pass. 20 tries a minute per guard, then 429, also through register. |
+| 3 | **Gap 6.** A person added to the flat later cannot see or revoke the pass (404). **Gap 7.** A revoked pass still admits a visit registered before. |
+| 4 | **Gap 5.** A window typed without a zone is read as UTC, so it was not usable when expected. |
+| 5 | Pass in 8 races. **Gap 7.** A cancelled mistaken entry spends the one-time code. |
 
 ### Visitor photos and documents
 
@@ -1273,11 +1297,19 @@ was found before this.
 | POST `visitors/extract-details/` | **no** | yes | **no** |
 | GET `visitors/files/{token}/` | yes | yes | **no** |
 
-1. [ ] ID card stored though not needed
-2. [ ] Signed link shared
-3. [ ] Large photos on 2G time out
-4. [ ] Non-image renamed
-5. [ ] Guard uploads a personal photo
+1. [x] ID card stored though not needed
+2. [x] Signed link shared
+3. [x] Large photos on 2G time out
+4. [x] Non-image renamed
+5. [x] Guard uploads a personal photo
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Gap 9.** A wrong photo or ID cannot be removed or hidden. Keeping IDs is by design (ADR 040). |
+| 2 | Accepted by design: a link works 5 minutes for anyone holding it; each document opening is audited. |
+| 3 | Pass for limits (5 MB, 3 documents, one photo). Slow networks were not simulated. |
+| 4 | Pass. Text, program and 6 MB files refused by content. |
+| 5 | **Gap 9.** Cannot be removed. |
 
 ### Gate archive
 
@@ -1286,11 +1318,19 @@ was found before this.
 | GET `visitors/archive/` | yes | yes | **no** |
 | GET `visitors/archive/{record_id}/files/{index}/` | yes | yes | **no** |
 
-1. [ ] Police request a record older than expected
-2. [ ] Archive database down or never migrated
-3. [ ] Broad search exposes many people
-4. [ ] Admin browses neighbours' history out of curiosity
-5. [ ] Archive job runs twice
+1. [x] Police request a record older than expected
+2. [x] Archive database down or never migrated
+3. [x] Broad search exposes many people
+4. [x] Admin browses neighbours' history out of curiosity
+5. [x] Archive job runs twice
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | Pass. Archived records are kept and searchable; only `visitor.manage`. |
+| 2 | **Gap 12.** With the table missing, search returns 500 and `/health/` still 200. The job fails and keeps the record. |
+| 3 | Pass with a note: a search without a term lists everything, 100 a page, and each search is audited. |
+| 4 | Accepted by design: guards and residents get 403; searches and file openings are audited. |
+| 5 | Pass. Two runs at once and a third moved each record once. |
 
 ### Deliveries
 
@@ -1306,11 +1346,19 @@ was found before this.
 | POST `gate-operations/deliveries/{delivery_id}/leave-at-gate/` | yes | yes | yes |
 | POST `gate-operations/deliveries/{delivery_id}/reject/` | yes | **no** | yes |
 
-1. [ ] Courier will not wait for approval
-2. [ ] Left-at-gate parcel disputed or taken by the wrong person
-3. [ ] Family member confirms receipt they did not get
-4. [ ] Ten parcels create ten alerts
-5. [ ] Delivery never checked out
+1. [x] Courier will not wait for approval
+2. [x] Left-at-gate parcel disputed or taken by the wrong person
+3. [x] Family member confirms receipt they did not get
+4. [x] Ten parcels create ten alerts
+5. [x] Delivery never checked out
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | Pass. Left at gate from pending; approve then answers 409. |
+| 2 | **Gap 8.** The gate confirms receipt with no collector name; who confirmed is shown to nobody. |
+| 3 | **Gap 8.** Any flat member can confirm, it cannot be undone, and only the audit log names them. |
+| 4 | Accepted by design: 10 parcels, 10 alerts to each approver. |
+| 5 | **Gaps 1 to 4.** Stays checked in after 40 days; a 40-day-old approval admits; wrong-flat entries cannot be cancelled; retries duplicate. |
 
 ### Vehicles and material
 
@@ -1334,11 +1382,42 @@ was found before this.
 | POST `gate-operations/vehicles/{vehicle_id}/reject/` | **no** | **no** | **no** |
 | POST `gate-operations/vehicles/{vehicle_id}/upload-photo/` | yes | **no** | yes |
 
-1. [ ] Plate typed with spaces or O for 0
-2. [ ] Tenant moved out but vehicle stays registered
-3. [ ] Material out approved by someone who is not the owner of the goods
-4. [ ] Guard allows movement without waiting
-5. [ ] Same vehicle checked in twice
+1. [x] Plate typed with spaces or O for 0
+2. [x] Tenant moved out but vehicle stays registered
+3. [x] Material out approved by someone who is not the owner of the goods
+4. [x] Guard allows movement without waiting
+5. [x] Same vehicle checked in twice
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | Pass. Spaces, dots and dashes are removed; odd characters refused. O and 0 stay different. |
+| 2 | Pass. The registration stops counting and check-in answers 409. |
+| 3 | Accepted by design: any approver of the flat, also a tenant. |
+| 4 | **Gap 10.** Nothing records that goods actually moved. **Gaps 1 and 3.** A 90-day-old request can be approved and cannot be cancelled. |
+| 5 | Pass. One vehicle per plate inside, also at once. **Gap 1.** A 60-day-old approval admits. |
+
+M11 totals: about 800 live requests. 500 only with the archive table or a photo file missing
+(gap 12). Residents, another society's admin and no token were refused where they should be. The
+37 visitor and gate tests pass. Sockets and push sending were not tested.
+
+**Gaps found:**
+
+1. Requests and approvals never expire (visit, delivery, vehicle, material).
+2. A visitor or delivery never checked out stays inside forever and is never archived.
+3. Deliveries, vehicles and material movements cannot be cancelled.
+4. Retries duplicate entries; the same person can be inside twice; a rejected visitor can be re-registered without limit.
+5. Pass times without a zone are read as UTC.
+6. Passes made before someone joined the flat cannot be seen or revoked by them.
+7. A revoked pass still admits an earlier registration; a cancelled entry spends a one-time code.
+8. Parcel receipt has no collector name and the confirming person is not shown.
+9. A wrong or private visitor photo or ID cannot be hidden.
+10. Nothing records that approved goods actually went in or out.
+11. List date filters use UTC days, not the society's (shared code, every module).
+12. A missing archive table or stored file returns 500, and `/health/` does not notice the table.
+
+**Fixed 2026-12-30 (ADR 115), retested live** (no 500; 664 tests pass). The tables above show what
+was found before this.
+
 
 ## M12
 
@@ -1361,11 +1440,19 @@ was found before this.
 | PATCH `service-providers/services/{service_id}/` | **no** | yes | **no** |
 | DELETE `service-providers/services/{service_id}/` | yes | yes | **no** |
 
-1. [ ] Duplicate provider under a second phone
-2. [ ] Provider deactivated with open bookings
-3. [ ] Price changed after booking
-4. [ ] Provider's number is also a resident's
-5. [ ] Fake providers added by an admin for kickbacks
+1. [x] Duplicate provider under a second phone
+2. [x] Provider deactivated with open bookings
+3. [x] Price changed after booking
+4. [x] Provider's number is also a resident's
+5. [x] Fake providers added by an admin for kickbacks
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Gap 10.** The same business name is accepted under a second phone without a question. |
+| 2 | **Gap 4.** Open bookings stay requested or accepted and the resident is not told. The provider gets 403. |
+| 3 | Pass: the booking keeps the price it was made at. **Gap 6** covers a price changed on accept. |
+| 4 | The one account is used. **Gap 9.** They can rate their own job. **Gap 1** for the name shown. |
+| 5 | Accepted by design: adding is audited, and money moves only when an expense is approved. |
 
 ### Service bookings
 
@@ -1382,11 +1469,19 @@ was found before this.
 | POST `service-providers/bookings/{booking_id}/record-payment/` | yes | **no** | yes |
 | GET `service-providers/my-assignments/` | yes | yes | **no** |
 
-1. [ ] Double tap books twice
-2. [ ] Provider never answers
-3. [ ] Cancel while provider is on the way
-4. [ ] Final amount disputed, payment recorded that did not happen
-5. [ ] Past or absurd preferred time
+1. [x] Double tap books twice
+2. [x] Provider never answers
+3. [x] Cancel while provider is on the way
+4. [x] Final amount disputed, payment recorded that did not happen
+5. [x] Past or absurd preferred time
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Gap 7.** Two taps at once made two bookings. |
+| 2 | **Gap 5.** The request stays open; it could be accepted 30 days after the preferred time. |
+| 3 | Pass: cancel works until completion. The provider's notice does not say which booking (**gap 6**). |
+| 4 | **Gap 8.** A wrong payment record cannot be corrected (409). Disputes stay outside the platform. |
+| 5 | **Gap 2.** A year 9999 time is accepted; a zone-less past time is accepted. |
 
 ### Reviews
 
@@ -1396,11 +1491,19 @@ was found before this.
 | POST `service-providers/bookings/{booking_id}/review/` | yes | yes | yes |
 | POST `service-providers/reviews/{review_id}/hide/` | yes | yes | **no** |
 
-1. [ ] Provider asks friends to rate
-2. [ ] Abusive comment
-3. [ ] Admin hides every bad review
-4. [ ] Review posted twice
-5. [ ] Resident reviews a job never done
+1. [x] Provider asks friends to rate
+2. [x] Abusive comment
+3. [x] Admin hides every bad review
+4. [x] Review posted twice
+5. [x] Resident reviews a job never done
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | Pass for friends: only whoever booked can rate, after completion. **Gap 9** for the provider. |
+| 2 | Pass: the admin can hide it and it stops counting. The app must show comments as plain text. |
+| 3 | **Gap 14.** All can be hidden, without a reason, and there is no unhide. |
+| 4 | Pass, also at once (201 and 409). |
+| 5 | Pass: 409 until the provider marks the job completed. |
 
 ### Provider invoices
 
@@ -1415,11 +1518,52 @@ was found before this.
 | GET `service-providers/invoices/{invoice_id}/file/` | yes | **no** | **no** |
 | POST `service-providers/invoices/{invoice_id}/upload-file/` | yes | **no** | yes |
 
-1. [ ] Same invoice number entered with a space
-2. [ ] Create-expense pressed twice
-3. [ ] Invoice cancelled after it was expensed
-4. [ ] Amount differs from the attached file
-5. [ ] Provider uploads another society's bill
+1. [x] Same invoice number entered with a space
+2. [x] Create-expense pressed twice
+3. [x] Invoice cancelled after it was expensed
+4. [x] Amount differs from the attached file
+5. [x] Provider uploads another society's bill
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Gap 11.** `INV 9`, `INV9`, `inv 9` and `INV-9` are four invoices; so is one with a hidden character. |
+| 2 | Pass, also at once (201 and 409). |
+| 3 | Pass: 409 while the expense lives. **Gap 12** for the status after the expense is cancelled. |
+| 4 | Accepted by design: the file is not read. **Gap 12** for an expense that differs from the invoice. |
+| 5 | Providers cannot upload; another society's admin gets 404. File contents are not checked. |
+
+M12 totals: about 580 live requests, no 500. Another society's admin and provider, other
+residents and no token saw nothing of Green's bookings or invoices. Oversized, disguised and empty
+invoice files were refused, and a changed download link did not open. The 20 service provider
+tests pass. Push sending was not tested.
+
+**Gaps found:**
+
+1. A booking shows the account's own name (`bookedBy`) to providers and managers, so a name typed
+   by another society leaks (breaks the M05 rule).
+2. A preferred time without a zone is read as UTC (5.5 hours late in India, and past times get
+   through). No upper limit.
+3. After a resident moves out, their open booking cannot be cancelled by anyone, and the provider
+   keeps their name and phone.
+4. Deactivating a provider leaves their open bookings open and tells no one.
+5. A request never answered stays open, and can be accepted long after the preferred time.
+6. A price raised on accept, and the final amount, are not in the resident's notice; a cancel
+   notice does not say which booking.
+7. A double tap or retry books twice.
+8. A wrong payment record cannot be corrected; `paid_on` can be years before the booking.
+9. A provider who is also a resident (or the admin) can book and rate themselves.
+10. A duplicate provider under a second phone is accepted silently; reactivating the old record
+    after that answers a vague 409.
+11. Invoice numbers differing only by space, case, dash or a hidden character are all accepted; the
+    exact duplicate answers only "conflicts with existing data".
+12. The draft expense's amount can be changed (500 to 5000) with the invoice still showing 500;
+    after the expense is cancelled the invoice still says `expensed`.
+13. An invoice to the society can be linked to a cancelled booking or a resident's own booking.
+14. An admin can hide every bad review, with no reason, no count shown and no unhide.
+
+**Fixed 2026-12-30 (ADR 116), retested live** (495 requests, no 500; 677 tests pass). The tables
+above show what was found before this. A retry without `Idempotency-Key` still books twice.
+
 
 ## M13
 

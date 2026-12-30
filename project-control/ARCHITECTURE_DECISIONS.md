@@ -324,3 +324,33 @@ archive, with access limited and audited.
 - An admin hides an incident photo with a reason (`.../photos/{id}/hide/`); the file is kept.
 - A handover is written within 12 hours of the shift; the dashboard shows the newest one.
 - Gate names use `units/labels.LabelField`; shifts are planned at most a year ahead.
+
+## ADR 115 — Gate record safeguards (2026-12-30, user approved)
+- A visit, delivery, vehicle entry or material request lapses 12 hours after registration unless
+  it has already happened (`visitors/expiry.py`). Status is kept; rows carry `expired`. Resident
+  vehicle registrations do not lapse.
+- Visits and deliveries inside for 24 hours are checked out automatically and marked
+  (`visitors/closing.py`; hourly task, and before the archive job).
+- The gate may cancel a delivery, vehicle or movement that has not happened; goods are recorded
+  as moved in a step of their own.
+- The four registrations honour `Idempotency-Key`. A phone already waiting or inside needs
+  `confirm=true`; three rejections of one visitor by a flat stop registration for an hour.
+- A pass is checked again at entry; cancelling before entry returns a one-time code. Whoever may
+  approve for a flat sees every pass of it that still admits.
+- Parcel receipt names a collector; the confirming account is shown to staff only.
+- `visitor.manage` hides a visitor photo or document; the file is kept and not archived as visible.
+- A list date on a stored moment means the society's day (default timezone across societies).
+- A missing archive table answers 503 and fails `/health/`; a missing file answers 404.
+
+## ADR 116 — Service provider safeguards (2026-12-30, user approved)
+- A booking shows the name and contact its own society typed. A provider sees them only while the
+  booking is open or completed.
+- Preferred times without a zone are the society's; at most one year ahead.
+- A request lapses at its preferred time, or after 7 days without one (accept refused; hourly task).
+  Move-out and provider deactivation cancel open bookings and tell the other side.
+- Bookings honour `Idempotency-Key`. Payment records are corrected with `confirm=true`, audited.
+- A provider cannot review their own work. A repeated business name needs `confirm=true`.
+- Invoice numbers are compared without case, spaces, dashes or hidden characters. No invoice for
+  a resident's own, cancelled or declined booking.
+- An expense made from an invoice keeps its amount; cancelling it reopens the invoice.
+- Hiding a review needs a reason, can be undone, and the hidden count is shown.

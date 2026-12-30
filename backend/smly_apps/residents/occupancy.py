@@ -10,6 +10,8 @@ from smly_apps.access.models import Membership, Role
 from smly_apps.audit.writer import record_audit
 from smly_apps.common.exceptions import Conflict
 from smly_apps.residents.models import Occupancy, Resident
+from smly_apps.service_providers.models import ServiceBooking
+from smly_apps.service_providers.release import MOVED_OUT, cancel_open
 from smly_apps.units.models import Flat
 
 ROLE_FOR_RELATION = {
@@ -45,6 +47,17 @@ def end(occupancy: Occupancy, on: date, actor) -> None:
     _audit("occupancy_ended", occupancy, actor, {"flat_id": occupancy.flat_id, "end_date": occupancy.end_date})
     sync_roles(occupancy.resident)
     release_empty_flat(occupancy.flat_id)
+    stays = Occupancy.objects.filter(
+        resident=occupancy.resident, flat_id=occupancy.flat_id, end_date__isnull=True
+    )
+    if not stays.exists():
+        cancel_bookings(occupancy, actor)
+
+
+def cancel_bookings(occupancy: Occupancy, actor) -> None:
+    """Nobody else can manage a flat booking this person made, so it ends with their stay."""
+    made = ServiceBooking.objects.filter(flat_id=occupancy.flat_id, booked_by_id=occupancy.resident.user_id)
+    cancel_open(made, MOVED_OUT, actor, to_provider=True)
 
 
 def sync_roles(resident: Resident) -> None:

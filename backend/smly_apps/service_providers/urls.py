@@ -23,6 +23,7 @@ urlpatterns = [
     path("<int:provider_id>/assignments/", BookingController.assignments),
     path("my-assignments/", BookingController.my_assignments),
     path("reviews/<int:review_id>/hide/", ReviewController.hide),
+    path("reviews/<int:review_id>/unhide/", ReviewController.unhide),
     path("bookings/", BookingController.collection),
     path("bookings/<int:booking_id>/", BookingController.detail),
     path("bookings/<int:booking_id>/accept/", BookingController.accept),

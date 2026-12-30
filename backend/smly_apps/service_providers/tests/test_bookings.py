@@ -1,19 +1,23 @@
 import shutil
 import tempfile
 import threading
+from zoneinfo import ZoneInfo
 
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import connection
+from django.db import connection, transaction
 from django.test import TransactionTestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 from smly.constants import Roles
 from smly_apps.access.models import Permission, Role, RolePermission
+from smly_apps.accounts.models import User
 from smly_apps.finance.models import Expense, ExpenseAttachment
 from smly_apps.maintenance.tests.test_maintenance import make_flats
 from smly_apps.residents.models import Occupancy
-from smly_apps.service_providers.models import ServiceBooking
+from smly_apps.residents.occupancy import end
+from smly_apps.service_providers.models import ServiceBooking, ServiceProvider
+from smly_apps.service_providers.release import cancel_unanswered
 from smly_apps.service_providers.tests.test_providers import BASE, ProviderTestCase
 from smly_apps.testsupport.factories import (
     access_token_for,
@@ -145,15 +149,15 @@ class ReviewTests(BookingTestCase):
         self.assertEqual(set(row), {"reviewId", "rating", "comment", "createdAt"})
         found = self.sp(self.resident, "get", f"{self.provider_id}/")
         self.assertEqual((found["averageRating"], found["reviewCount"]), ("4.0", 1))
-        self.sp(self.resident, "post", f"reviews/{review}/hide/", {}, 403)
-        self.sp(self.admin, "post", f"reviews/{review}/hide/", {})
+        self.sp(self.resident, "post", f"reviews/{review}/hide/", {"reason": "Rude"}, 403)
+        self.sp(self.admin, "post", f"reviews/{review}/hide/", {"reason": "Rude"})
         self.assertEqual(self.count(self.resident, f"{self.provider_id}/reviews/"), 0)
         self.assertEqual(self.count(self.admin, f"{self.provider_id}/reviews/"), 1)
         row = self.sp(self.resident, "get")["data"][0]
         self.assertEqual((row["averageRating"], row["reviewCount"]), (None, 0))
 
 
-class InvoiceTests(BookingTestCase):
+class InvoiceTestCase(BookingTestCase):
     def setUp(self):
         super().setUp()
         fund = {"society_id": self.green.pk, "name": "General", "fund_type": "maintenance"}
@@ -181,6 +185,8 @@ class InvoiceTests(BookingTestCase):
         body = {"category_id": self.expense_category, "fund_id": self.fund_id, **changes}
         return self.sp(user or self.admin, "post", f"invoices/{invoice_id}/create-expense/", body, expected)
 
+
+class InvoiceTests(InvoiceTestCase):
     def test_an_invoice_becomes_one_draft_expense(self):
         pk = self.invoice()["invoiceId"]
         self.invoice(409)
@@ -223,6 +229,123 @@ class InvoiceTests(BookingTestCase):
         self.sp(self.admin, "post", f"invoices/{pk}/cancel/", {})
         self.expense(pk, 409)
         self.invoice()
+
+
+class BreakTestFixes(InvoiceTestCase):
+    """The gaps found by the M12 break tests."""
+
+    def keyed(self, key, expected=201, **changes):
+        body = {"service_id": self.service_id, "flat_id": self.flat.pk, **changes}
+        response = client_for(access_token_for(self.resident)).post(
+            f"{BASE}bookings/", body, format="json", HTTP_IDEMPOTENCY_KEY=key
+        )
+        return self.data(response, expected)
+
+    def age(self, booking_id, days):
+        then = timezone.now() - timezone.timedelta(days=days)
+        ServiceBooking.objects.filter(pk=booking_id).update(created_at=then)
+
+    def test_the_bookers_name_is_the_one_the_society_typed(self):
+        Occupancy.objects.filter(flat=self.flat).update(entered_name="Typed Here")
+        User.objects.filter(pk=self.resident.pk).update(name="Typed Elsewhere")
+        pk = self.book()["bookingId"]
+        for user in (self.worker, self.admin):
+            self.assertEqual(self.sp(user, "get", f"bookings/{pk}/")["bookedBy"], "Typed Here")
+
+    def test_preferred_times(self):
+        ahead = timezone.localtime(timezone.now(), ZoneInfo("Asia/Kolkata")) + timezone.timedelta(hours=2)
+        row = self.book(preferred_at=ahead.strftime("%Y-%m-%dT%H:%M:00"))
+        stored = ServiceBooking.objects.get(pk=row["bookingId"]).preferred_at
+        self.assertEqual(stored, ahead.replace(second=0, microsecond=0))
+        past = (ahead - timezone.timedelta(hours=4)).strftime("%Y-%m-%dT%H:%M:00")
+        self.book(400, preferred_at=past)
+        self.book(400, preferred_at="9999-01-01T10:00:00Z")
+
+    def test_moving_out_cancels_open_bookings(self):
+        pk = self.book()["bookingId"]
+        self.step(pk, "accept")
+        occupancy = Occupancy.objects.get(flat=self.flat, resident__user=self.resident)
+        with transaction.atomic():
+            end(occupancy, timezone.now().date(), self.admin)
+        row = self.sp(self.worker, "get", f"bookings/{pk}/")
+        self.assertEqual(row["status"], "cancelled")
+        self.assertNotIn("bookedByPhone", row)
+
+    def test_deactivating_a_provider_cancels_open_bookings(self):
+        pk = self.book()["bookingId"]
+        self.sp(self.admin, "delete", f"{self.provider_id}/")
+        row = self.sp(self.resident, "get", f"bookings/{pk}/")
+        self.assertEqual((row["status"], row["declineReason"]), ("cancelled", "The provider is no longer listed"))
+
+    def test_unanswered_requests_lapse(self):
+        old, fresh = self.book()["bookingId"], self.book()["bookingId"]
+        self.age(old, 8)
+        self.step(old, "accept", expected=409)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(cancel_unanswered(), 1)
+        self.assertEqual(ServiceBooking.objects.get(pk=old).status, "cancelled")
+        self.assertEqual(ServiceBooking.objects.get(pk=fresh).status, "requested")
+
+    def test_a_retry_books_once(self):
+        first = self.keyed("k1")["bookingId"]
+        self.assertEqual(self.keyed("k1", 200)["bookingId"], first)
+        self.keyed("k1", 409, notes="Something else")
+        self.assertEqual(ServiceBooking.objects.count(), 1)
+
+    def test_payments_can_be_corrected(self):
+        pk = self.done()
+        wrong = {"amount": "1.00", "method": "cash"}
+        before = (timezone.now() - timezone.timedelta(days=400)).date().isoformat()
+        self.step(pk, "record-payment", self.resident, {**wrong, "paid_on": before}, 400)
+        self.step(pk, "record-payment", self.resident, wrong)
+        right = {"amount": "300.00", "method": "cash"}
+        self.step(pk, "record-payment", self.resident, right, 409)
+        row = self.step(pk, "record-payment", self.resident, {**right, "confirm": True})
+        self.assertEqual(row["paidAmount"], "300.00")
+
+    def test_nobody_rates_their_own_work(self):
+        pk = self.done()
+        ServiceBooking.objects.filter(pk=pk).update(booked_by=self.worker, flat=None)
+        ServiceProvider.objects.filter(pk=self.provider_id).update(user=self.admin)
+        ServiceBooking.objects.filter(pk=pk).update(booked_by=self.admin)
+        self.step(pk, "review", self.admin, {"rating": 5}, 409)
+
+    def test_a_repeated_business_name_needs_confirm(self):
+        body = {"society_id": self.green.pk, "business_name": "  raju   WORKS ", "contact_person": "R",
+                "phone": "9700000005"}
+        self.sp(self.admin, "post", "", body, 409)
+        self.sp(self.admin, "post", "", {**body, "confirm": True}, 201)
+
+    def test_invoice_numbers_are_compared_loosely(self):
+        self.invoice(number="INV 9")
+        for number in ("INV9", "inv-9", "INV 9\u200b"):
+            self.invoice(409, number=number)
+        self.invoice(number="INV/19")
+
+    def test_the_expense_keeps_the_invoice_amount(self):
+        pk = self.invoice()["invoiceId"]
+        expense = self.expense(pk)["expenseId"]
+        url = f"{FINANCE}expenses/{expense}/"
+        self.data(self.call(self.admin, "patch", url, {"amount": "5000.00"}), 409)
+        self.data(self.call(self.admin, "delete", url))
+        self.assertEqual(self.sp(self.admin, "get", f"invoices/{pk}/")["status"], "open")
+
+    def test_what_an_invoice_may_be_for(self):
+        self.invoice(409, booking_id=self.book()["bookingId"])
+        dropped = self.book(user=self.admin, flat_id=None)["bookingId"]
+        self.step(dropped, "cancel", self.admin)
+        self.invoice(409, booking_id=dropped)
+        self.invoice(booking_id=self.book(user=self.admin, flat_id=None)["bookingId"])
+
+    def test_hiding_needs_a_reason_and_can_be_undone(self):
+        pk = self.done()
+        review = self.step(pk, "review", self.resident, {"rating": 1}, 201)["reviewId"]
+        self.sp(self.admin, "post", f"reviews/{review}/hide/", {}, 400)
+        self.sp(self.admin, "post", f"reviews/{review}/hide/", {"reason": "Abuse"})
+        self.assertEqual(self.sp(self.resident, "get", f"{self.provider_id}/")["hiddenReviewCount"], 1)
+        self.sp(self.resident, "post", f"reviews/{review}/unhide/", {}, 403)
+        self.sp(self.admin, "post", f"reviews/{review}/unhide/", {})
+        self.assertEqual(self.sp(self.resident, "get", f"{self.provider_id}/")["reviewCount"], 1)
 
 
 class RaceTests(TransactionTestCase):

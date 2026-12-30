@@ -97,9 +97,17 @@ class ServiceBooking(SocietyScopedModel):
     paid_amount = _money()
     paid_on = models.DateField(null=True, blank=True)
     paid_method = models.CharField(max_length=20, choices=Method.choices, blank=True, default="")
+    idempotency_key = models.CharField(max_length=80, blank=True, default="")
+    request_hash = models.CharField(max_length=64, blank=True, default="")
 
     class Meta:
         db_table = "service_bookings"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["society", "booked_by", "idempotency_key"], condition=~Q(idempotency_key=""),
+                name="service_bookings_key_unique",
+            )
+        ]
         indexes = [models.Index(fields=["flat", "created_at"], name="service_bookings_flat")]
 
 
@@ -111,6 +119,7 @@ class ServiceReview(SocietyScopedModel):
     comment = models.CharField(max_length=500, blank=True, default="")
     hidden_at = models.DateTimeField(null=True, blank=True)
     hidden_by = _user(null=True, blank=True)
+    hidden_reason = models.CharField(max_length=300, blank=True, default="")
 
     class Meta:
         db_table = "service_reviews"

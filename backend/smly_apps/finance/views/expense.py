@@ -29,6 +29,7 @@ from smly_apps.finance.views.common import money_rows
 from smly_apps.finance.views.fund import find_fund
 from smly_apps.organizations.dates import today
 from smly_apps.organizations.views.common import apply_changes
+from smly_apps.service_providers.models import ProviderInvoice
 from smly_apps.units.views.common import lock_society
 
 Status = Expense.Status
@@ -217,6 +218,9 @@ class ExpenseView:
             expense = lock_expense(scope, expense_id)
             if expense.status not in EDITABLE:
                 raise Conflict(Constants.expense_not_editable)
+            if changes.get("amount", expense.amount) != expense.amount:
+                if ProviderInvoice.objects.filter(expense=expense).exists():
+                    raise Conflict(Constants.invoice_amount_fixed)
             fund = self._check(
                 expense.society_id,
                 changes.get("category_id", expense.category_id),
@@ -290,6 +294,10 @@ class ExpenseView:
                 )
             expense.status, expense.decided_by, expense.decided_at = Status.CANCELLED, actor, timezone.now()
             expense.save()
+            # The invoice it came from is owed again.
+            for invoice in ProviderInvoice.objects.filter(expense=expense, status=ProviderInvoice.Status.EXPENSED):
+                invoice.status = ProviderInvoice.Status.OPEN
+                invoice.save(update_fields=["status", "updated_at"])
             _audit("expense_cancelled", expense, actor, {"amount": expense.amount})
         return success_response(self.data_cancel, self._data(expense))
 

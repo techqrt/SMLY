@@ -16,7 +16,7 @@ from smly_apps.common.pagination import GetAll, apply_list_params, paginate
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
 from smly_apps.notifications.events import publish_guard
-from smly_apps.organizations.dates import today, zone_of
+from smly_apps.organizations.dates import local_time, today, zone_of
 from smly_apps.security.dataclasses.request import CreateShiftRequest
 from smly_apps.security.models import GuardShift
 from smly_apps.security.views.common import (
@@ -24,7 +24,6 @@ from smly_apps.security.views.common import (
     EARLY,
     audit,
     find_gate,
-    local_time,
     own_shift,
     shift_rows,
     signed_link,

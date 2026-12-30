@@ -1,13 +1,14 @@
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import status
+from rest_framework.exceptions import ValidationError
 
 from smly.constants import Constants
 from smly_apps.access.permission_registry import Perm
 from smly_apps.common.exceptions import Conflict
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
-from smly_apps.gate_operations.dataclasses.request import CreateDeliveryRequest
+from smly_apps.gate_operations.dataclasses.request import CreateDeliveryRequest, ReceiveRequest
 from smly_apps.gate_operations.models import Delivery
 from smly_apps.gate_operations.views.common import (
     COMMON,
@@ -18,7 +19,9 @@ from smly_apps.gate_operations.views.common import (
     reachable,
 )
 from smly_apps.visitors.access import resident_visits, viewer_occupancies, viewers_of
-from smly_apps.visitors.views.common import audit
+from smly_apps.units.views.common import lock_society
+from smly_apps.visitors.expiry import require_current
+from smly_apps.visitors.views.common import audit, earlier_entry, request_digest
 
 Status = Delivery.Status
 
@@ -39,8 +42,14 @@ class DeliveryView(GateRecords):
         "checked_out_at": "checkedOutAt",
         "left_at_gate_at": "leftAtGateAt",
         "received_at": "receivedAt",
+        "collected_by": "collectedBy",
+        "closed_automatically": "closedAutomatically",
     }
-    staff_columns = {"registered_by__name": "registeredBy", "decided_by__name": "decidedBy"}
+    staff_columns = {
+        "registered_by__name": "registeredBy", "decided_by__name": "decidedBy",
+        "received_by__name": "confirmedBy",
+    }
+    entry_field = "checked_in_at"
     search_fields = ("person", "company", "phone", "flat__number")
     data_create = "Delivery registered"
     data_in = "Entry recorded"
@@ -52,13 +61,19 @@ class DeliveryView(GateRecords):
     kind = "delivery"
     already_decided = Constants.delivery_decided
 
-    def create_extract(self, params: CreateDeliveryRequest, scope: TenantScope, actor):
+    def create_extract(self, params: CreateDeliveryRequest, key: str, scope: TenantScope, actor):
         flat = find_flat(scope, params.flat_id)
+        digest = request_digest(key, params)
         with transaction.atomic():
+            lock_society(scope, flat.society_id)
+            earlier = earlier_entry(Delivery, flat.society, actor, key, digest)
+            if earlier:
+                return success_response(self.data_repeat, self.data(actor, earlier.pk))
             users = reachable(flat)
             values = vars(params).copy()
             values["gate"] = find_gate(flat.society_id, values.pop("gate_id"))
             del values["flat_id"]
+            values.update(idempotency_key=key, request_hash=digest if key else "")
             row = Delivery.objects.create(society=flat.society, flat=flat, registered_by=actor, **values)
             audit("delivery_registered", row, actor, {"flat_id": flat.pk, "kind": row.kind})
             body = f"A {row.kind} delivery for flat {flat.number} needs your approval"
@@ -73,6 +88,7 @@ class DeliveryView(GateRecords):
             if row.status != (Status.APPROVED if entering else Status.CHECKED_IN):
                 raise Conflict(Constants.delivery_wrong_state)
             if entering:
+                require_current(row)
                 row.status, row.checked_in_at = Status.CHECKED_IN, timezone.now()
             else:
                 row.status, row.checked_out_at = Status.CHECKED_OUT, timezone.now()
@@ -95,7 +111,7 @@ class DeliveryView(GateRecords):
             announce("delivery_left_at_gate", row, "deliveryId", viewers_of(row.flat_id), body)
         return success_response(self.data_left, self.data(actor, pk))
 
-    def received_extract(self, scope: TenantScope, actor, pk: int):
+    def received_extract(self, params: ReceiveRequest, scope: TenantScope, actor, pk: int):
         """By someone of the flat, or by the gate on their behalf. Who it was is recorded."""
         gate = scope.restrict_to_permissions((Perm.visitor_register,))
         own = resident_visits(viewer_occupancies(actor, scope.society_ids))
@@ -106,8 +122,13 @@ class DeliveryView(GateRecords):
                 raise Conflict(Constants.delivery_wrong_state)
             if row.received_at:
                 raise Conflict(Constants.delivery_received)
+            # Someone of the flat is named as their society knows them; the gate has to say who.
+            mine = viewer_occupancies(actor, scope.society_ids).filter(flat_id=row.flat_id).first()
+            row.collected_by = params.collected_by or (mine.entered_name if mine else "")
+            if not row.collected_by:
+                raise ValidationError({"collected_by": Constants.collector_needed})
             row.received_by, row.received_at = actor, timezone.now()
             row.save()
-            audit("delivery_received", row, actor, {"received_at": row.received_at})
+            audit("delivery_received", row, actor, {"received_at": row.received_at, "collected_by": row.collected_by})
             announce("delivery_received", row, "deliveryId")
         return success_response(self.data_received, self.data(actor, pk))

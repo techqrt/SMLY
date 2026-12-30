@@ -18,6 +18,7 @@ class CreateProviderRequest:
     email: str = ""
     address: str = ""
     service_area: str = ""
+    confirm: bool = False
 
 
 @dataclass
@@ -53,6 +54,12 @@ class BookingPaymentRequest:
     amount: Decimal
     method: str
     paid_on: dt.date | None = None
+    confirm: bool = False
+
+
+@dataclass
+class HideReviewRequest:
+    reason: str
 
 
 @dataclass

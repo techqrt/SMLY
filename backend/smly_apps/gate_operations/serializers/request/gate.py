@@ -7,6 +7,7 @@ from smly_apps.gate_operations.dataclasses.request import (
     CreateMovementRequest,
     CreateResidentVehicleRequest,
     CreateVehicleRequest,
+    ReceiveRequest,
     VehiclePhotoRequest,
 )
 from smly_apps.gate_operations.models import Delivery, MaterialMovement, VehicleEntry
@@ -76,6 +77,13 @@ class CreateMovementSerializer(serializers.Serializer):
 
     def create(self, validated_data: dict) -> CreateMovementRequest:
         return CreateMovementRequest(**validated_data)
+
+
+class ReceiveSerializer(serializers.Serializer):
+    collected_by = _optional(150)
+
+    def create(self, validated_data: dict) -> ReceiveRequest:
+        return ReceiveRequest(**validated_data)
 
 
 class VehiclePhotoSerializer(serializers.Serializer):
