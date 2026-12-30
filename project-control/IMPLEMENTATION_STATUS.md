@@ -1,8 +1,17 @@
 # Implementation Status
 
-**Active module:** `TEST.md` break tests, M05 tested and fixed (ADR 109), committed on `Rayyan` · **Next:** M06 when asked; open items in `STILL_OPEN.md`; M08 test-mode run still open
+**Active module:** `TEST.md` break tests, M06 tested and fixed (ADR 110), committed on `Rayyan` · **Next:** M07 when asked; open items in `STILL_OPEN.md`; M08 test-mode run still open
 
 ## Log
+### 2026-12-30 — M06 fixes (ADR 110)
+- Fixed the three approved gaps; 615 tests pass; live retest, no 500. Committed on `Rayyan`.
+- New 409 messages for the app: fund still in use, money not held on that date, opening balance
+  after other entries.
+
+### 2026-12-30 — M06 break tests
+- Tested funds, transfers and ledger live. No code changed.
+- Gaps are listed in `TEST.md` M06.
+
 ### 2026-12-30 — Open items listed
 - `STILL_OPEN.md` added, with the per-society integration requirement. No code changed.
 

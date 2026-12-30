@@ -135,6 +135,12 @@ class CashStillWorksTests(MaintenanceTestCase):
 
 
 class CheckoutTests(PaymentTestCase):
+    def test_no_order_for_a_deactivated_fund(self):
+        Fund.objects.filter(pk__in=Bill.objects.filter(pk=self.bill_row["billId"]).values("fund_id")).update(
+            is_active=False
+        )
+        self.initiate(expected=409)
+
     def test_the_server_sets_the_full_amount(self):
         order = self.initiate()
         self.assertEqual((order["amount"], order["amountPaise"], order["keyId"]), ("1000.00", 100000, "rzp_test_abc"))

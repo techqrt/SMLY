@@ -4,6 +4,7 @@ from rest_framework import status
 from rest_framework.response import Response
 
 from smly.constants import Constants
+from smly_apps.amenities.models import Amenity
 from smly_apps.audit.writer import record_audit
 from smly_apps.common.exceptions import Conflict
 from smly_apps.common.pagination import GetAll, apply_list_params, paginate
@@ -13,6 +14,7 @@ from smly_apps.finance.dataclasses.request import CreateFundRequest, OpeningBala
 from smly_apps.finance.ledger import lock_funds, post
 from smly_apps.finance.models import Fund, LedgerEntry
 from smly_apps.finance.views.common import entry_rows, money_rows
+from smly_apps.maintenance.models import Bill, MaintenancePlan
 from smly_apps.organizations.dates import past_date
 from smly_apps.organizations.views.common import apply_changes
 from smly_apps.units.views.common import lock_society
@@ -66,9 +68,15 @@ class FundView:
 
     def update_extract(self, changes: dict, scope: TenantScope, actor, fund_id: int) -> Response:
         with transaction.atomic():
+            closing = changes.get("is_active") is False
+            if closing:
+                # Bills, plans and amenities are pointed at a fund under the society's lock.
+                lock_society(scope, find_fund(scope, fund_id).society_id)
             fund = lock_funds(scope, [fund_id])[fund_id]
-            if changes.get("is_active") is False and fund.balance != 0:
+            if closing and fund.balance != 0:
                 raise Conflict(Constants.fund_has_balance)
+            if closing and fund.is_active:
+                self._require_unused(fund)
             apply_changes(
                 fund, changes, actor, "fund_updated",
                 organization_id=fund.organization_id, society_id=fund.society_id,
@@ -80,8 +88,11 @@ class FundView:
     ) -> Response:
         with transaction.atomic():
             fund = lock_funds(scope, [fund_id])[fund_id]
-            if fund.entries.filter(entry_type=LedgerEntry.Type.OPENING, reversed_by__isnull=True).exists():
+            live = fund.entries.filter(reverses__isnull=True, reversed_by__isnull=True)
+            if live.filter(entry_type=LedgerEntry.Type.OPENING).exists():
                 raise Conflict(Constants.opening_exists)
+            if live.exists():
+                raise Conflict(Constants.opening_too_late)
             on = past_date(fund.society, params.entry_date, "entry_date")
             entry = post(
                 fund, params.amount, LedgerEntry.Type.OPENING, on, actor,
@@ -89,6 +100,18 @@ class FundView:
             )
         data = entry_rows(LedgerEntry.objects.filter(pk=entry.pk))[0]
         return success_response(self.data_opening, data, status.HTTP_201_CREATED)
+
+    @staticmethod
+    def _require_unused(fund: Fund) -> None:
+        """A deactivated fund takes no money, so nothing may still be waiting to pay into it."""
+        users = (
+            ("unpaid bill(s)", Bill.objects.filter(fund=fund, status__in=(Bill.Status.UNPAID, Bill.Status.PART_PAID))),
+            ("active plan(s)", MaintenancePlan.objects.filter(fund=fund, is_active=True)),
+            ("amenity(ies) charging a fee", Amenity.objects.filter(fund=fund, is_active=True, fee__gt=0)),
+        )
+        used = [f"{rows.count()} {what}" for what, rows in users if rows.exists()]
+        if used:
+            raise Conflict(f"This fund is still used by {', '.join(used)}")
 
     @staticmethod
     def _data(fund: Fund) -> dict:

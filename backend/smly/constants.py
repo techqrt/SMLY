@@ -34,6 +34,8 @@ class Constants:
     fund_short = "The fund does not have enough money"
     fund_has_balance = "Move the money out before deactivating this fund"
     opening_exists = "This fund already has an opening balance"
+    opening_too_late = "Enter the opening balance before any other entry in the fund"
+    fund_short_then = "The fund did not have this money on that date"
     entry_not_reversible = "This entry cannot be reversed here"
     entry_reversed = "This entry is already reversed"
     key_reused = "This Idempotency-Key was used for a different transfer"

@@ -267,3 +267,13 @@ archive, with access limited and audited.
 - A person added the same day they move in sees only records made after they were added.
 - The admin corrects `lives_here` and `start_date` per flat; no one else.
 - Removal closes an open shift and notifies holders of the complaint or work permissions.
+
+## ADR 110 — Fund safeguards (2026-12-30, user approved)
+- A fund is not deactivated while unpaid bills, active plans or fee-charging amenities use it
+  (refused, no `confirm`: money would get stuck). The society is locked, then the fund.
+- Money out dated by a person (transfer, expense approval, ledger reversal) needs the fund to have
+  held it from that date until now (`ledger.require_held`). Automatic corrections, refunds and
+  gateway fees are not checked, so real payments and fixes are always recorded.
+- An opening balance comes before any other live entry. A fund that already took money cannot get
+  one; reverse the entries first where the type allows it.
+- Fund names use `LabelField`.

@@ -19,7 +19,7 @@ from smly_apps.finance.dataclasses.request import (
     CreateExpenseRequest,
     ReasonRequest,
 )
-from smly_apps.finance.ledger import lock_funds, post
+from smly_apps.finance.ledger import lock_funds, post, require_held
 from smly_apps.finance.models import Expense, ExpenseAttachment, ExpenseCategory, Fund, LedgerEntry
 from smly_apps.finance.views.common import money_rows
 from smly_apps.finance.views.fund import find_fund
@@ -211,6 +211,7 @@ class ExpenseView:
         with transaction.atomic():
             expense = self._move(scope, expense_id, (Status.SUBMITTED,), Status.APPROVED)
             fund = lock_funds(scope, [expense.fund_id])[expense.fund_id]
+            require_held(fund, expense.amount, expense.expense_date)
             expense.ledger_entry = post(
                 fund, -expense.amount, LedgerEntry.Type.EXPENSE, expense.expense_date, actor,
                 expense.description[:300],

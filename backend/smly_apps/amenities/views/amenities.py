@@ -5,10 +5,12 @@ from django.http import Http404
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
 
+from smly.constants import Constants
 from smly_apps.amenities.access import full_societies, visible_amenities
 from smly_apps.amenities.models import HELD, Amenity, AmenityBooking
 from smly_apps.amenities.slots import free_times
 from smly_apps.audit.writer import record_audit
+from smly_apps.common.exceptions import Conflict
 from smly_apps.common.pagination import GetAll, apply_list_params, paginate
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
@@ -51,8 +53,11 @@ def _check(amenity: Amenity) -> None:
     """The rules between fields, after the change has been applied."""
     if amenity.closes_at <= amenity.opens_at:
         raise ValidationError({"closes_at": "Closing must be after opening"})
-    if amenity.fund_id and not Fund.objects.filter(pk=amenity.fund_id, society_id=amenity.society_id).exists():
+    fund = Fund.objects.filter(pk=amenity.fund_id, society_id=amenity.society_id).first()
+    if amenity.fund_id and fund is None:
         raise Http404
+    if amenity.is_active and amenity.fee and fund and not fund.is_active:
+        raise Conflict(Constants.fund_inactive)
     category = ChargeCategory.objects.filter(pk=amenity.category_id, society_id=amenity.society_id)
     if amenity.category_id and not category.exists():
         raise Http404

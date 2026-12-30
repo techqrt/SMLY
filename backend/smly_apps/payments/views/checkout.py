@@ -53,6 +53,8 @@ class CheckoutView:
             bill = lock_bill(scope, bill.pk)
             if bill.status == Bill.Status.CANCELLED:
                 raise Conflict(Constants.bill_cancelled)
+            if not bill.fund.is_active:
+                raise Conflict(Constants.fund_inactive)
             apply_late_fees(bill, today(bill.society), user)
             due = bill.due
             if due == 0:

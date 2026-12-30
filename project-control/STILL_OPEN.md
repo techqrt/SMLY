@@ -32,5 +32,5 @@ To decide:
 - A deactivated society: RWP cannot read its bills or record cash until reactivating.
 - One-off bill creation and stock in/out have no idempotency key.
 - No limit on how often a guard raises an emergency. Uploaded files are not virus-scanned.
-- Break tests in `TEST.md`: M00 to M02 done; M03 done; M04 done; M05 tested and fixed; M06 onwards not started.
+- Break tests in `TEST.md`: M00 to M02 done; M03 done; M04 done; M05 tested and fixed; M06 tested and fixed; M07 onwards not started.
 - Production checks: the unticked lines in `RELEASE_CHECKLIST.md`.

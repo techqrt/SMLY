@@ -189,6 +189,7 @@ repeated stock request is recorded twice.
 - [x] M03 gaps in `TEST.md` fixed or accepted
 - [x] M04 gaps in `TEST.md` fixed or accepted
 - [x] M05 gaps in `TEST.md` fixed or accepted (ADR 109)
+- [x] M06 gaps in `TEST.md` fixed or accepted (ADR 110)
 - [ ] The proxy limits the request body size
 - [ ] After an update that adds permissions, RWP reviews the custom roles
 - [ ] Apps send `updated_at` and `confirm` (societies, settings, admins, roles, flats); the SMS provider approves the admin notice wording if it must

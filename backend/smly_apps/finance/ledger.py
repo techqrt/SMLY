@@ -2,6 +2,7 @@
 from datetime import date
 from decimal import Decimal
 
+from django.db.models import Sum
 from django.http import Http404
 from rest_framework.exceptions import ValidationError
 
@@ -21,6 +22,22 @@ def lock_funds(scope: TenantScope, fund_ids: list) -> dict:
     if len(funds) != len(set(fund_ids)):
         raise Http404
     return funds
+
+
+def require_held(fund: Fund, amount: Decimal, on: date) -> None:
+    """Money out, dated by a person: the fund must have held it from that date until now.
+
+    Call with the fund locked. A balance that is short today is left to `post` to refuse.
+    """
+    if fund.balance < amount:
+        return
+    later = fund.entries.filter(entry_date__gt=on).values("entry_date").annotate(total=Sum("amount"))
+    balance = lowest = fund.balance
+    for day in later.order_by("-entry_date"):
+        balance -= day["total"]
+        lowest = min(lowest, balance)
+    if lowest < amount:
+        raise Conflict(Constants.fund_short_then)
 
 
 def post(

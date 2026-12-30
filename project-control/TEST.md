@@ -603,11 +603,19 @@ account. An owner elsewhere with no tenant counts as vacant.
 | POST `finance/funds/{fund_id}/opening-balance/` | yes | yes | yes |
 | GET `finance/funds/{fund_id}/transactions/` | yes | yes | **no** |
 
-1. [ ] Opening balance entered twice or with a wrong zero
-2. [ ] Fund deactivated while bills and accounts point to it
-3. [ ] Two similar funds and money goes to the wrong one
-4. [ ] Negative or three-decimal amounts
-5. [ ] Opening balance set after entries exist
+1. [x] Opening balance entered twice or with a wrong zero
+2. [x] Fund deactivated while bills and accounts point to it
+3. [x] Two similar funds and money goes to the wrong one
+4. [x] Negative or three-decimal amounts
+5. [x] Opening balance set after entries exist
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Holds.** Second opening gets 409, 10 at once give one. A wrong zero is corrected by reversing and posting again; after money moved out, that movement is reversed first |
+| 2 | **Gap.** A fund with unpaid bills and an active plan is deactivated without warning. Cash payment then gets 409, generating bills for the whole society gets 409, and the daily job skips the plan and tells nobody. Online checkout does not check the fund, so the money would be held unapplied (from code, not tried live) |
+| 3 | **Gap.** Exact and case duplicates get 409. A double space, an invisible character or full-width letters make a second "Maintenance" |
+| 4 | **Holds.** Negative, zero, three decimals, JSON numbers and oversized amounts get 400. `1e2`, `1_000`, `+5` and Devanagari digits are read as numbers |
+| 5 | **Gap.** An opening balance can be added after other entries, with any date back to 1900 |
 
 ### Transfers and ledger
 
@@ -618,11 +626,36 @@ account. An owner elsewhere with no tenant counts as vacant.
 | GET `finance/ledger/{entry_id}/` | **no** | yes | **no** |
 | POST `finance/ledger/{entry_id}/reverse/` | yes | yes | yes |
 
-1. [ ] Double tap sends the transfer twice without a key
-2. [ ] Transfer between the same fund
-3. [ ] Reversing an entry that a bill payment depends on
-4. [ ] Two expenses drain a fund at the same moment
-5. [ ] Back-dated entry changes a month already reported
+1. [x] Double tap sends the transfer twice without a key
+2. [x] Transfer between the same fund
+3. [x] Reversing an entry that a bill payment depends on
+4. [x] Two expenses drain a fund at the same moment
+5. [x] Back-dated entry changes a month already reported
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Holds.** No key gets 400; 10 at once with one key make one transfer. A new key per tap makes two, so the app must reuse the key |
+| 2 | **Holds.** 400 |
+| 3 | **Holds.** Bill payment and expense entries cannot be reversed here. A transfer is reversed once, both sides, and 409 if the money is spent |
+| 4 | **Holds.** 10 transfers and 6 expense approvals at once: one succeeds, never below zero |
+| 5 | **Gap.** Money out can be dated before the fund had it: the balance sheet shows -100.00 as of that date. Past months change when back-dated entries are added (no period close, as planned) |
+
+M06 totals: about 400 live requests, no 500. Other societies get 404 and empty lists; owner, guard
+and staff get 403; no token gets 401. The database refuses ledger updates and deletes, and stored
+balances match the ledger. Finance tests pass.
+
+**Fixed 2026-12-30 (ADR 110), retested live:**
+
+- A fund with unpaid bills, an active plan or an amenity charging a fee cannot be deactivated
+  (409). Online checkout refuses a deactivated fund.
+- A transfer, expense approval or reversal cannot take money on a date when the fund did not hold
+  it (409). An opening balance is accepted only while the fund has no other live entry.
+- Fund names are cleaned like flat numbers, with single spaces.
+
+Full suite: 615 tests pass. Live retest: no 500.
+
+**Left as is:** back-dated entries change past months (no period close); money in may still be
+dated before the opening balance; names stored before this change are not rewritten.
 
 ## M07
 

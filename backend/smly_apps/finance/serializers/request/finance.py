@@ -10,6 +10,7 @@ from smly_apps.finance.dataclasses.request import (
 )
 from smly_apps.finance.models import Fund
 from smly_apps.organizations.serializers.request.organization import ChangesSerializer
+from smly_apps.units.labels import LabelField
 
 
 class MoneyField(serializers.DecimalField):
@@ -34,7 +35,7 @@ def _date() -> serializers.DateField:
 
 class CreateFundSerializer(serializers.Serializer):
     society_id = _id()
-    name = serializers.CharField(max_length=100)
+    name = LabelField(max_length=100)
     fund_type = serializers.ChoiceField(choices=Fund.Type.values)
     description = serializers.CharField(max_length=300, required=False, allow_blank=True, default="")
     opening_balance = MoneyField(required=False, default=None)
@@ -45,7 +46,7 @@ class CreateFundSerializer(serializers.Serializer):
 
 
 class UpdateFundSerializer(ChangesSerializer):
-    name = serializers.CharField(max_length=100, required=False)
+    name = LabelField(max_length=100, required=False)
     fund_type = serializers.ChoiceField(choices=Fund.Type.values, required=False)
     description = serializers.CharField(max_length=300, required=False, allow_blank=True)
     is_active = serializers.BooleanField(required=False)

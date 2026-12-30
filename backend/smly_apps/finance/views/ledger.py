@@ -10,7 +10,7 @@ from smly_apps.common.pagination import GetAll, apply_list_params, paginate
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
 from smly_apps.finance.dataclasses.request import ReverseRequest
-from smly_apps.finance.ledger import lock_funds, post
+from smly_apps.finance.ledger import lock_funds, post, require_held
 from smly_apps.finance.models import LedgerEntry
 from smly_apps.finance.views.common import ENTRY_COLUMNS, entry_rows, money_rows
 from smly_apps.finance.views.fund import find_fund
@@ -55,6 +55,9 @@ class LedgerView:
             on = past_date(funds[entry.fund_id].society, params.entry_date, "entry_date")
             if on < entry.entry_date:
                 raise ValidationError({"entry_date": "A reversal cannot be dated before the entry"})
+            for original in originals:
+                if original.amount > 0:
+                    require_held(funds[original.fund_id], original.amount, on)
             made = [
                 post(
                     funds[original.fund_id], -original.amount, LedgerEntry.Type.REVERSAL, on, actor,
