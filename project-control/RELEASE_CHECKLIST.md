@@ -150,6 +150,12 @@ archived lose access including old links, role and society isolation, file type 
 duplicate and inactive category, notification fault, schema, 454 tests. Open: no live-server
 run; files not virus-scanned; the web server's upload limit must allow 10 MB.
 
+## M17 part A record (2026-12-30)
+Passed: approval and one bill, owner and tenant both book, neighbour, guard and later occupant
+excluded, cancel with unpaid and paid bill, free amenity, hours, length and date limits, overlap
+and capacity, two at once, admin move, setup checks across societies, schema, 465 tests. Open:
+no live-server run; no online payment of an amenity bill against Razorpay.
+
 ## Before production
 - [ ] SMS provider chosen, its sender class written, `SMS_SENDER` and `OTP_SENDER` set
 - [ ] `DEBUG` off; hosts and CORS restricted; secrets from environment

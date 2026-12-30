@@ -1,8 +1,21 @@
 # Implementation Status
 
-**Active module:** M16 · built · **Next:** the M17 plan; M08 test-mode run still open
+**Active module:** M17 · part A built · **Next:** M17 part B (parking) after approval; M08 test-mode run still open
 
 ## Log
+### 2026-12-30 — M17 part A Amenities and bookings committed on `Rayyan`
+- `smly_apps/amenities` under `api/v1/amenities/`: amenities, `{id}/availability/`, `bookings/`
+  (book, move, approve, reject, cancel), `my-bookings/`. `access.0023` seeds `amenity.view` /
+  `amenity.manage` (society admin). `amenities.0001`.
+- A fee raises a one-off bill on the flat when confirmed; `BillView.add` and `BillView.cancel`
+  are now callable from other modules. An admin's own booking needs no approval.
+- Results: 465 tests and schema validation pass on PostgreSQL 16.2; dev database migrated.
+- Not tried: a live-server run, online payment of an amenity bill against Razorpay, real push.
+### 2026-12-30 — M17 plan
+- Wrote `docs/M17_PLAN.md` (part A amenities and bookings, part B parking). PMS has nothing like
+  it. Fee billed to the flat, approval
+  set per amenity, owner and tenant both book, parking free. No code. Next: approval to build
+  part A.
 ### 2026-12-30 — M16 Documents committed on `Rayyan`
 - `smly_apps/documents` under `api/v1/documents/`: categories, upload, change, archive,
   `{id}/download/` (short-lived link), `my-documents/`. `access.0022` seeds `document.view` /

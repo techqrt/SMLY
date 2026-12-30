@@ -151,6 +151,10 @@ archive, with access limited and audited.
 | ID | Status | Decision | Why |
 |---|---|---|---|
 | 090 | Accepted | Documents are society documents only, PDF/PNG/JPG up to 10 MB; admins upload (resident uploads undecided) | User, 2026-12-30 |
+| ID | Status | Decision | Why |
+|---|---|---|---|
+| 091 | Accepted | Amenity fees are one-off bills to the flat; approval is set per amenity; owner and tenant may both book; parking is not charged | User, 2026-12-30 |
+| 092 | Built in M17 | Booking writes lock the society, then the booking, then the bill; a resident sees a flat's bookings from the day they moved in; an admin's booking is approved at once | No double booking; a new occupant does not see earlier ones |
 
 ## Open questions (with the module that needs the answer)
 1. Answered 2026-12-29: see 039.
