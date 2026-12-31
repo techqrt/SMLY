@@ -461,3 +461,15 @@ archive, with access limited and audited.
 - A started meeting's title, agenda, place and times are fixed. Invitees may still change, unannounced.
 - New residents join coming meetings that are for all residents.
 - An SOS is always accepted; the reply says when no guard account was reached.
+
+## ADR 126 — Common chat safeguards (2026-12-31, user approved)
+- Chat shows people by the name the society typed (ADR 035), on messages, reports and mutes.
+- Chat photos are redrawn like other kept pictures (ADR 125).
+- `after_id` replies list, in `removedIds`, up to 500 earlier messages removed since that one.
+- A message's first report puts one alert, without its text, in each admin's inbox.
+- A person may report 10 messages an hour in a society.
+- `Idempotency-Key` on sending is optional; the same key with other content is 409.
+- Unread starts when the person first opens the room.
+- A switched-off room stays open to its admins for reading and moderating, not for sending.
+- Chat pushes have their own `chat` queue. A worker started without `-Q` takes it; production
+  should run one worker for `-Q chat` and another for `-Q celery,urgent`.

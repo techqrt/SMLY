@@ -1,5 +1,7 @@
 import shutil
 import tempfile
+from io import BytesIO
+from unittest import mock
 
 from asgiref.sync import async_to_sync, sync_to_async
 from channels.testing import WebsocketCommunicator
@@ -7,12 +9,14 @@ from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TransactionTestCase, override_settings
 from django.utils import timezone
+from PIL import Image
 
 from smly.asgi import application
 from smly.constants import Roles
 from smly_apps.accounts.models import UserSession
 from smly_apps.chat.models import ChatMessage
-from smly_apps.chat.views import PER_MINUTE
+from smly_apps.chat import views
+from smly_apps.chat.views import PER_MINUTE, REPORTS_PER_HOUR
 from smly_apps.maintenance.tests.test_maintenance import make_flats
 from smly_apps.notifications.models import Device, Notification
 from smly_apps.organizations.tests.base import OrganizationTestCase
@@ -22,7 +26,15 @@ from smly_apps.testsupport.factories import access_token_for, make_member, make_
 from smly_apps.testsupport.push import MemoryPushSender
 
 BASE = "/api/v1/chat/"
-PNG = b"\x89PNG\r\n\x1a\nface"
+
+
+def picture(kind="PNG", **options) -> bytes:
+    out = BytesIO()
+    Image.new("RGB", (4, 2), "red").save(out, kind, **options)
+    return out.getvalue()
+
+
+PNG = picture()
 
 
 class ChatTestCase(OrganizationTestCase):
@@ -63,12 +75,13 @@ class ChatTestCase(OrganizationTestCase):
 class MessageTests(ChatTestCase):
     def test_residents_and_the_admin_share_one_room(self):
         first = self.send()
-        self.assertEqual(first["sender"], "Resident (A-101)")
+        self.assertEqual(first["sender"], "R (A-101)")
+        self.page()
         second = self.send(self.admin, text="Welcome")
         self.assertEqual(second["sender"], "Admin")
         data = self.page()
         self.assertEqual([m["text"] for m in data["messages"]], ["Welcome", "Hello"])
-        self.assertEqual(data["unread"], 2)
+        self.assertEqual(data["unread"], 1)
         self.assertNotIn("9400000001", str(data))
         self.api(self.neighbour, "post", "read/", {"society_id": self.green.pk, "message_id": second["messageId"]})
         self.assertEqual(self.page()["unread"], 0)
@@ -122,7 +135,8 @@ class MessageTests(ChatTestCase):
         self.assertTrue(row["hasPhoto"])
         path = f"messages/{row['messageId']}/photo/"
         link = self.api(self.neighbour, "get", path)["url"]
-        self.assertEqual(b"".join(self.client.get(link).streaming_content), PNG)
+        saved = Image.open(BytesIO(b"".join(self.client.get(link).streaming_content)))
+        self.assertEqual((saved.format, saved.size), ("PNG", (4, 2)))
         self.api(self.resident, "delete", f"messages/{row['messageId']}/")
         self.assertEqual(self.client.get(link).status_code, 404)
         self.api(self.neighbour, "get", path, expected=404)
@@ -161,6 +175,93 @@ class ModerationTests(ChatTestCase):
         self.send()
         own = self.send(self.admin)
         self.api(self.admin, "post", "mutes/", {"message_id": own["messageId"]}, 400)
+
+
+class SafeguardTests(ChatTestCase):
+    def test_names_are_the_ones_this_society_typed(self):
+        self.resident.name = "Elsewhere Name"
+        self.resident.save(update_fields=["name"])
+        make_member(self.resident, Roles.owner, self.blue)
+        row = self.send()
+        self.assertEqual(row["sender"], "R (A-101)")
+        self.api(self.neighbour, "post", f"messages/{row['messageId']}/report/", {}, 201)
+        mine = self.send(self.neighbour)
+        self.api(self.resident, "post", f"messages/{mine['messageId']}/report/", {}, 201)
+        mute = self.api(self.admin, "post", "mutes/", {"message_id": row["messageId"]}, 201)
+        listed = self.api(self.admin, "get", "reports/")["data"] + self.api(self.admin, "get", "mutes/")["data"]
+        self.assertNotIn("Elsewhere Name", str([mute, listed]))
+
+    def test_a_photo_keeps_no_hidden_data_and_must_be_readable(self):
+        def post(data, expected):
+            with self.captureOnCommitCallbacks(execute=True):
+                response = self.client_class().post(
+                    f"{BASE}messages/", {"society_id": self.green.pk, "photo": SimpleUploadedFile("a.jpg", data)},
+                    HTTP_AUTHORIZATION=f"Bearer {access_token_for(self.resident)}",
+                )
+            return self.data(response, expected)
+
+        exif = Image.Exif()
+        exif[0x010F] = "SecretCamera"
+        row = post(picture("JPEG", exif=exif), 201)
+        link = self.api(self.neighbour, "get", f"messages/{row['messageId']}/photo/")["url"]
+        self.assertNotIn(b"SecretCamera", b"".join(self.client.get(link).streaming_content))
+        post(b"\xff\xd8\xffbroken", 400)
+
+    def test_a_phone_that_was_away_learns_of_removals(self):
+        first, second = self.send()["messageId"], self.send()["messageId"]
+        self.api(self.resident, "delete", f"messages/{first}/")
+        data = self.page(extra=f"&after_id={second}")
+        self.assertEqual((data["messages"], data["removedIds"]), ([], [first]))
+
+    def test_the_admin_hears_of_a_report_once(self):
+        row = self.send()
+        url = f"messages/{row['messageId']}/report/"
+        make_member(other := make_user("9400000007"), Roles.society_admin, self.green)
+        self.api(self.neighbour, "post", url, {}, 201)
+        self.api(other, "post", url, {}, 201)
+        told = Notification.objects.filter(title="A chat message was reported")
+        self.assertEqual(sorted(told.values_list("user_id", flat=True)), sorted([self.admin.pk, other.pk]))
+        self.assertNotIn("Hello", str(list(told.values_list("body", flat=True))))
+
+    def test_reports_have_an_hourly_limit(self):
+        with mock.patch.object(views, "PER_MINUTE", 100):
+            ids = [self.send()["messageId"] for _ in range(REPORTS_PER_HOUR + 1)]
+        for message_id in ids[:-1]:
+            self.api(self.neighbour, "post", f"messages/{message_id}/report/", {}, 201)
+        self.api(self.neighbour, "post", f"messages/{ids[-1]}/report/", {}, 429)
+
+    def test_a_retry_with_the_same_key_sends_once(self):
+        def post(text, expected, key="abc"):
+            with self.captureOnCommitCallbacks(execute=True):
+                response = self.client_class().post(
+                    f"{BASE}messages/", {"society_id": self.green.pk, "text": text},
+                    content_type="application/json", HTTP_IDEMPOTENCY_KEY=key,
+                    HTTP_AUTHORIZATION=f"Bearer {access_token_for(self.resident)}",
+                )
+            return self.data(response, expected)
+
+        self.assertEqual(post("Hi", 201)["messageId"], post("Hi", 201)["messageId"])
+        post("Other", 409)
+        post("Hi", 400, key="k" * 81)
+        self.assertEqual(ChatMessage.objects.count(), 1)
+
+    def test_a_new_member_starts_with_nothing_unread(self):
+        self.send()
+        self.assertEqual(self.page()["unread"], 0)
+        self.send()
+        self.assertEqual(self.page()["unread"], 1)
+
+    def test_the_admin_can_moderate_a_room_that_is_off(self):
+        row = self.send()
+        mute_of = self.send(self.neighbour)
+        self.green.settings = {"common_chat": False}
+        self.green.save(update_fields=["settings"])
+        self.assertEqual(len(self.page(self.admin)["messages"]), 2)
+        self.api(self.resident, "delete", f"messages/{row['messageId']}/", expected=404)
+        self.api(self.admin, "delete", f"messages/{row['messageId']}/")
+        mute = self.api(self.admin, "post", "mutes/", {"message_id": mute_of["messageId"]}, 201)
+        self.api(self.admin, "delete", f"mutes/{mute['muteId']}/")
+        self.send(self.admin, expected=409)
 
 
 class PushTests(ChatTestCase):

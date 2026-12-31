@@ -205,6 +205,7 @@ repeated stock request is recorded twice.
 - [x] M19 gaps in `TEST.md` fixed or accepted (ADR 123)
 - [x] M20 gaps in `TEST.md` fixed or accepted (ADR 124)
 - [ ] A worker takes the `urgent` queue (one without `-Q` does; a second with `-Q urgent` recommended)
+- [ ] A worker takes the `chat` queue; run it apart (`-Q chat`, the others `-Q celery,urgent`)
 - [ ] The proxy limits the request body size
 - [ ] After an update that adds permissions, RWP reviews the custom roles
 - [ ] Apps send `updated_at` and `confirm` (societies, settings, admins, roles, flats); the SMS provider approves the admin notice wording if it must

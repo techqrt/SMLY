@@ -21,12 +21,19 @@ class ChatMessage(SocietyScopedModel):
     photo = models.FileField(upload_to=photo_path, max_length=200, blank=True)
     removed_at = models.DateTimeField(null=True, blank=True)
     removed_by = _user(null=True, blank=True)
+    client_key = models.CharField(max_length=80, blank=True, default="")  # the app's Idempotency-Key
 
     class Meta:
         db_table = "chat_messages"
         indexes = [
             models.Index(fields=["society", "-id"], name="chat_messages_page"),
             models.Index(fields=["sender", "created_at"], name="chat_messages_sender"),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["society", "sender", "client_key"], condition=~Q(client_key=""),
+                name="chat_messages_key_once",
+            )
         ]
 
 

@@ -233,9 +233,9 @@ CELERY_BROKER_TRANSPORT_OPTIONS = {"socket_connect_timeout": 1, "socket_timeout"
 CELERY_TASK_ALWAYS_EAGER = Configurations.celery_eager
 CELERY_TASK_EAGER_PROPAGATES = True
 CELERY_TIMEZONE = TIME_ZONE
-# A worker started without -Q takes both.
+# A worker started without -Q takes all of them.
 CELERY_TASK_DEFAULT_QUEUE = "celery"
-CELERY_TASK_QUEUES = (Queue("celery", routing_key="celery"), Queue("urgent", routing_key="urgent"))
+CELERY_TASK_QUEUES = tuple(Queue(name, routing_key=name) for name in ("celery", "urgent", "chat"))
 CELERY_BEAT_SCHEDULE = {
     "archive-gate-records": {
         "task": "smly_apps.archive.tasks.archive_old_records",

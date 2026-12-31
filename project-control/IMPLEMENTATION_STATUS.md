@@ -4,6 +4,9 @@
 
 ## Log
 
+- 2026-12-31: M22 fixes committed on `Rayyan`. Break tests for M00–M22 are done.
+- 2026-12-31: M22 gaps fixed (ADR 126, migration `chat/0002`, `chat` Celery queue), 790 tests pass, retested live. Not committed. Next: commit when asked.
+- 2026-12-31: M22 break tests run live: 9 gaps recorded in `TEST.md`, no code changed. Gap 1: chat shows another society's name for a person. Next: the user's decision on the fixes.
 - 2026-12-31: M21 fixes committed on `Rayyan`. Next: M22 break tests.
 - 2026-12-31: M21 gaps fixed (ADR 125, migration `attendance/0002`, `pillow` pinned), 782 tests pass, retested live. Not committed. Next: commit when asked, then M22 break tests.
 - 2026-12-31: M21 break tests run live: 13 gaps recorded in `TEST.md`, no code changed. Gap 1: a worker's name and photo open to anyone who types the phone number. Next: the user's decision on the fixes.

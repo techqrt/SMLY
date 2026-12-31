@@ -2744,7 +2744,7 @@ The new operations and `DELETE meetings/{meeting_id}/files/{file_id}/` now have 
 ## M22
 
 Coverage here was recorded on 2026-12-31 from a run of all 768 automated tests. Paths are under
-`api/v1/`, except `ws/chat/`. No scenario below has been run as a break test yet.
+`api/v1/`, except `ws/chat/`. Break tests run on a local server on 2026-12-31; results are under each group.
 
 ### Messages
 
@@ -2753,11 +2753,19 @@ Coverage here was recorded on 2026-12-31 from a run of all 768 automated tests. 
 | GET `chat/messages/` | yes | yes | yes |
 | POST `chat/messages/` | yes | yes | yes |
 
-1. [ ] Abuse or rumours posted before an admin sees them
-2. [ ] Phone numbers or ID cards shared as text or photo
-3. [ ] A slow network retry posts twice (no idempotency key)
-4. [ ] A new tenant reads old disputes
-5. [ ] 20 a minute each is still a flood
+1. [x] Abuse or rumours posted before an admin sees them
+2. [x] Phone numbers or ID cards shared as text or photo
+3. [x] A slow network retry posts twice (no idempotency key)
+4. [x] A new tenant reads old disputes
+5. [x] 20 a minute each is still a flood
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | Confirmed: a message is seen as soon as it is sent; removal and muting come after. Script and markup are stored as typed, so the app must show text as plain text. |
+| 2 | Confirmed: a phone number and an ID number are accepted as typed. |
+| 3 | Confirmed: the same text sent 5 times at once made 5 messages (gap 6). |
+| 4 | As designed: a new tenant reads the whole history. |
+| 5 | The limit holds per person (40 at once: 20 accepted). There is no limit for the room: 5 people sent 100 in a minute. |
 
 ### Removing and reporting
 
@@ -2767,11 +2775,19 @@ Coverage here was recorded on 2026-12-31 from a run of all 768 automated tests. 
 | POST `chat/messages/{message_id}/report/` | yes | **no** | yes |
 | GET `chat/reports/` | yes | yes | **no** |
 
-1. [ ] Read already by everyone before removal
-2. [ ] A push keeps the text on lock screens
-3. [ ] A sender who moved out cannot remove their own
-4. [ ] No admin is alerted to a report
-5. [ ] One person reports many messages to bury real ones
+1. [x] Read already by everyone before removal
+2. [x] A push keeps the text on lock screens
+3. [x] A sender who moved out cannot remove their own
+4. [x] No admin is alerted to a report
+5. [x] One person reports many messages to bury real ones
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | Removal cannot undo reading. Live clients get a removal event; readers then see empty text, admins the original. |
+| 2 | Confirmed: the push carries the text and nothing is sent to recall it. |
+| 3 | Confirmed: after moving out, removing their own message is 403, as is reading. An admin can remove it. As designed. |
+| 4 | Confirmed: a report adds no inbox entry and sends no push (gap 4). |
+| 5 | Confirmed: one person reported 60 messages with no limit (gap 5). The same message twice is 409; five admin removals at once made one. |
 
 ### Muting
 
@@ -2781,11 +2797,19 @@ Coverage here was recorded on 2026-12-31 from a run of all 768 automated tests. 
 | POST `chat/mutes/` | yes | yes | yes |
 | DELETE `chat/mutes/{mute_id}/` | yes | **no** | **no** |
 
-1. [ ] A muted person still reads and gets pushes
-2. [ ] A family member's account posts instead
-3. [ ] The admin mutes a critic unfairly
-4. [ ] No expiry, so a mute is forgotten
-5. [ ] Admins cannot be muted
+1. [x] A muted person still reads and gets pushes
+2. [x] A family member's account posts instead
+3. [x] The admin mutes a critic unfairly
+4. [x] No expiry, so a mute is forgotten
+5. [x] Admins cannot be muted
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | Confirmed: a muted person reads, gets pushes, can report and can delete their own message. Sending is 403. |
+| 2 | Confirmed: a mute is on one account; another person of the flat can still post. |
+| 3 | A mute stores no reason, and the muted person has no way to contest it in the app. It is in the audit log. |
+| 4 | Confirmed: a mute 300 days old still holds, until an admin lifts it. |
+| 5 | As designed: muting an admin is 400. |
 
 ### Read position and chat pushes
 
@@ -2794,11 +2818,19 @@ Coverage here was recorded on 2026-12-31 from a run of all 768 automated tests. 
 | POST `chat/read/` | yes | **no** | **no** |
 | PUT `chat/notifications/` | yes | **no** | **no** |
 
-1. [ ] Unread count differs across two phones
-2. [ ] A new member shows the whole history as unread
-3. [ ] Chat pushes turned off in the phone settings also silence SOS
-4. [ ] The switch is per society, not per phone
-5. [ ] Marked read without being seen
+1. [x] Unread count differs across two phones
+2. [x] A new member shows the whole history as unread
+3. [x] Chat pushes turned off in the phone settings also silence SOS
+4. [x] The switch is per society, not per phone
+5. [x] Marked read without being seen
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | Holds: the read position is kept per account, so two phones agree. An older id does not move it back. |
+| 2 | Confirmed: a new member had 199 unread (gap 7). |
+| 3 | The server sends chat and SOS as different events, and SOS still reached a person with chat pushes off. What the phone settings do depends on the app. |
+| 4 | As designed: the switch is per person per society and covers all their phones. |
+| 5 | The server accepts whatever message id the app sends as read; marking without seeing is up to the app. |
 
 ### Chat photos
 
@@ -2807,11 +2839,19 @@ Coverage here was recorded on 2026-12-31 from a run of all 768 automated tests. 
 | GET `chat/messages/{message_id}/photo/` | yes | yes | **no** |
 | GET `chat/files/{token}/` | yes | yes | **no** |
 
-1. [ ] Offensive photo seen before removal
-2. [ ] Over 5 MB or HEIC refused
-3. [ ] Location data inside the photo is not stripped
-4. [ ] Screenshots outlive removal
-5. [ ] Link shared within five minutes
+1. [x] Offensive photo seen before removal
+2. [x] Over 5 MB or HEIC refused
+3. [x] Location data inside the photo is not stripped
+4. [x] Screenshots outlive removal
+5. [x] Link shared within five minutes
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | Confirmed: visible as soon as sent. After removal residents' links stop at once; admins still open it. |
+| 2 | As designed: HEIC, over 5 MB, PDF and empty files are 400. |
+| 3 | Confirmed: camera data is served unchanged to other flats, and a broken JPG is accepted (gap 2). |
+| 4 | Cannot be prevented by the server. |
+| 5 | Works without sign-in for five minutes; stops on removal or moving out; a changed link is 400. |
 
 ### Live delivery and push
 
@@ -2819,8 +2859,42 @@ Coverage here was recorded on 2026-12-31 from a run of all 768 automated tests. 
 |---|---|---|---|
 | WS `ws/chat/` | yes | **no** | **no** |
 
-1. [ ] A dropped socket misses messages unless the app fetches `after_id`
-2. [ ] A busy room checks access for every socket on every message
-3. [ ] Thousands of pushes queue behind other jobs
-4. [ ] Redis down means no live delivery
-5. [ ] An admin switches the chat off while people are typing
+1. [x] A dropped socket misses messages unless the app fetches `after_id`
+2. [x] A busy room checks access for every socket on every message
+3. [x] Thousands of pushes queue behind other jobs
+4. [x] Redis down means no live delivery
+5. [x] An admin switches the chat off while people are typing
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | `after_id` returns the missed messages, but not the removal of an older one, so it stays on that phone (gap 3). |
+| 2 | Holds in this test: 100 sockets all received one message in 0.4 s. |
+| 3 | 20 messages to about 200 phones took the one worker 112 s at an assumed 20 ms a push, on the queue other alerts use (gap 9). An SOS push went out after 7 s on its own queue. |
+| 4 | Confirmed: without Redis the message is saved (201 in 0.4 s), but no socket gets it and no push is queued. |
+| 5 | Sending is 409 and open sockets get nothing; the same socket works again when switched on. While off, admins cannot remove or mute (gap 8). |
+
+M22 totals: all 12 HTTP operations and `ws/chat/` called on a running server (PostgreSQL, Daphne, a
+Celery worker, `fakeredis`, a file in place of Firebase), no 500. Another society, guards and
+signed-out or moved-out people were kept out, also on open sockets. No product code changed.
+
+**Gaps found:**
+
+1. Chat shows a person's account name, which can be the one another society typed (`BlueOnlyName` shown in Green instead of Green's name): on messages, in "reported by" and in the mute list.
+2. A chat photo keeps its camera data, including location, and a broken picture is accepted.
+3. A phone that was offline is never told that a message was removed.
+4. An admin is not told about a report.
+5. No limit on how many messages one person can report.
+6. A repeated send makes two messages.
+7. A new member sees the whole history as unread.
+8. While chat is switched off an admin cannot remove messages or mute, though the history comes back when it is switched on.
+9. Chat pushes share the default queue, so visitor and other alerts wait behind them.
+
+**Fixed (ADR 126, 2026-12-31):** all nine; 790 tests pass; retested live, no 5xx or traceback.
+The result tables above describe the behaviour before the fixes. 1: chat shows the name this
+society typed. 2: a photo is redrawn without its hidden data; an unreadable one is 400. 3: with
+`after_id` the reply carries `removedIds`. 4: admins get one inbox alert on a message's first
+report. 5: 10 reports an hour per person. 6: a repeat with the same `Idempotency-Key` returns the
+first message. 7: unread is counted from when the person first opens the chat. 8: while the chat is
+off admins can read, remove, mute and unmute; nobody can send. 9: chat pushes use a `chat` queue.
+With a worker for it, during 20 messages to about 200 phones at an assumed 20 ms a push, an SOS
+push left after 0.3 s and a meeting notice after 6 s, while chat pushes ran for 98 s.

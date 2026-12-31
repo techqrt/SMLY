@@ -1,6 +1,6 @@
 from django.http import FileResponse
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.decorators import (
     api_view,
     authentication_classes,
@@ -37,7 +37,8 @@ def _messages(request: Request) -> Response:
 
 @SerializerValidations(serializer=shapes.SendSerializer).validate
 def _send(request: Request) -> Response:
-    return MessageView().send_extract(request.params, request.scope, request.user)
+    key = request.headers.get("Idempotency-Key", "")
+    return MessageView().send_extract(request.params, key, request.scope, request.user)
 
 
 @SerializerValidations(serializer=shapes.ReadSerializer).validate
@@ -75,6 +76,7 @@ class MessageController:
     @extend_schema(
         methods=["POST"], responses=One, tags=TAGS,
         request={"application/json": shapes.SendSerializer, "multipart/form-data": shapes.SendSerializer},
+        parameters=[OpenApiParameter("Idempotency-Key", OpenApiTypes.STR, OpenApiParameter.HEADER)],
     )
     @api_view(["GET", "POST"])
     @parser_classes([JSONParser, MultiPartParser])

@@ -15,6 +15,8 @@ from smly_apps.residents.models import Occupancy
 
 logger = logging.getLogger(__name__)
 
+QUEUE = "chat"  # many and slow to send, so other alerts do not wait behind them
+
 
 def recipients(message: ChatMessage) -> set:
     residents = Occupancy.objects.filter(
