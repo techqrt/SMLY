@@ -427,3 +427,15 @@ archive, with access limited and audited.
 - Stock-in and stock-out require an `Idempotency-Key`. A count is a separate admin adjustment
   with a reason. An item's unit is fixed once stock has moved.
 - Overdue jobs are reminded weekly.
+
+## ADR 123 — Dashboard and report limits (2026-12-31, user approved)
+- A PDF table cell of typed text is one run, cut to what its column holds (`common/pdf.fitted`), in
+  reports and bills; stored text, CSV and Excel keep all of it.
+- Report dates are between 2000 and 2100.
+- The occupancy report takes a `building_id`, and says "As on" today instead of a period.
+- RWP reads a deactivated society's dashboards and reports. It is counted as inactive and left out
+  of totals and summaries; the consolidated report keeps its row, marked inactive.
+- 10 report files a minute per user, counted with an atomic `incr`. This bounds the rate, not how
+  many are built at once.
+- `lives_here` is required when adding, assigning or inviting an owner; clients must send it.
+- RWP rows say their timezone and date or period; files say who exported them and when.

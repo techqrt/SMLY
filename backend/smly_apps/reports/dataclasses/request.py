@@ -5,6 +5,7 @@ from dataclasses import dataclass
 @dataclass
 class ReportQuery:
     society_id: int | None = None
+    building_id: int | None = None
     from_date: dt.date | None = None
     to_date: dt.date | None = None
     group_by: str = "month"

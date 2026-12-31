@@ -7,3 +7,9 @@ class LocalDateTimeField(serializers.DateTimeField):
 
     def enforce_timezone(self, value):
         return value if timezone.is_naive(value) else super().enforce_timezone(value)
+
+
+class SentBooleanField(serializers.BooleanField):
+    """A multipart form otherwise reads a missing field as false; this one stays missing."""
+
+    default_empty_html = serializers.empty

@@ -1,3 +1,6 @@
+import datetime as dt
+
+from django.core.validators import MaxValueValidator, MinValueValidator
 from rest_framework import serializers
 
 from smly.config import Configurations
@@ -8,8 +11,19 @@ LONGEST = 365
 """Days between the two dates: one year, both ends included."""
 
 
+YEARS = (dt.date(2000, 1, 1), dt.date(2100, 12, 31))
+"""Outside these, adding a day or changing timezone can leave the calendar."""
+
+
 def _date():
-    return serializers.DateField(input_formats=["%Y-%m-%d"], required=False, default=None)
+    return serializers.DateField(
+        input_formats=["%Y-%m-%d"], required=False, default=None,
+        validators=[MinValueValidator(YEARS[0]), MaxValueValidator(YEARS[1])],
+    )
+
+
+def _building():
+    return serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False, default=None)
 
 
 class PeriodSerializer(serializers.Serializer):
@@ -44,12 +58,14 @@ class PageSerializer(PeriodSerializer):
 class ReportSerializer(PageSerializer):
     society_id = serializers.IntegerField(min_value=1)
     group_by = serializers.ChoiceField(choices=["month", "quarter", "year"], required=False, default="month")
+    building_id = _building()
 
 
 class ExportSerializer(PeriodSerializer):
     report = serializers.ChoiceField(choices=[*REPORTS, CONSOLIDATED])
     society_id = serializers.IntegerField(min_value=1, required=False, default=None)
     group_by = serializers.ChoiceField(choices=["month", "quarter", "year"], required=False, default="month")
+    building_id = _building()
 
     def validate(self, attrs: dict) -> dict:
         attrs = super().validate(attrs)

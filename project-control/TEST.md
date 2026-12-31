@@ -2265,46 +2265,83 @@ stay; a low item is told once until topped up.
 
 | API | OK | Refused | Invalid |
 |---|---|---|---|
-| GET `reports/dashboard/` | yes | yes | **no** |
-| GET `societies/{society_id}/dashboard/` | yes | yes | **no** |
-| GET `societies/{society_id}/statistics/` | yes | yes | **no** |
-| GET `super-admin/dashboard/` | yes | yes | **no** |
-| GET `super-admin/dashboard/financial-summary/` | yes | yes | **no** |
-| GET `super-admin/dashboard/operational-summary/` | yes | yes | **no** |
-| GET `super-admin/societies/{society_id}/dashboard/` | yes | yes | **no** |
-| GET `super-admin/societies/{society_id}/financial-summary/` | yes | yes | **no** |
+| GET `reports/dashboard/` | yes | yes | yes |
+| GET `societies/{society_id}/dashboard/` | yes | yes | yes |
+| GET `societies/{society_id}/statistics/` | yes | yes | yes |
+| GET `super-admin/dashboard/` | yes | yes | yes |
+| GET `super-admin/dashboard/financial-summary/` | yes | yes | yes |
+| GET `super-admin/dashboard/operational-summary/` | yes | yes | yes |
+| GET `super-admin/societies/{society_id}/dashboard/` | yes | yes | yes |
+| GET `super-admin/societies/{society_id}/financial-summary/` | yes | yes | yes |
 
-1. [ ] Hundreds of societies make the RWP page slow
-2. [ ] Numbers compared across different timezones
-3. [ ] User with two roles sees mixed sections
-4. [ ] Refresh hammered
-5. [ ] Occupancy wrong because lives-here was never set
+1. [x] Hundreds of societies make the RWP page slow
+2. [x] Numbers compared across different timezones
+3. [x] User with two roles sees mixed sections
+4. [x] Refresh hammered
+5. [x] Occupancy wrong because lives-here was never set
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | Holds with empty societies. At 501 societies the RWP summaries took 0.13 s or less, `reports/dashboard/` 0.56 s (308 KB, not paged) and a consolidated page 0.53 s. Societies with real data were not tried at this count. |
+| 2 | Each society uses its own day and month, and currencies stay apart. The summaries and the consolidated report do not say which dates or timezone a society's row covers (gap 8). |
+| 3 | Holds. Guard plus resident and admin plus resident see their own sections; an admin of another society who lives here sees only `home`, and the admin dashboard and reports stay 404. |
+| 4 | Holds. 120 requests, 40 at a time, on each of the admin, resident and RWP dashboards: all 200, slowest 0.4 s. |
+| 5 | Confirmed. An owner added without `lives_here` counts as owner occupied, even if they live elsewhere (gap 7). With `lives_here=false` and no tenant the flat is vacant. |
 
 ### Reports and exports
 
 | API | OK | Refused | Invalid |
 |---|---|---|---|
-| GET `reports/amenities/` | yes | **no** | **no** |
-| GET `reports/complaints/` | yes | **no** | **no** |
-| GET `reports/expenses/` | yes | **no** | **no** |
+| GET `reports/amenities/` | yes | yes | yes |
+| GET `reports/complaints/` | yes | yes | yes |
+| GET `reports/expenses/` | yes | yes | yes |
 | GET `reports/export/csv/` | yes | yes | yes |
-| GET `reports/export/excel/` | yes | **no** | **no** |
-| GET `reports/export/pdf/` | yes | **no** | **no** |
-| GET `reports/financial/` | yes | **no** | **no** |
-| GET `reports/income/` | yes | **no** | **no** |
-| GET `reports/maintenance/` | yes | **no** | **no** |
-| GET `reports/occupancy/` | yes | **no** | **no** |
-| GET `reports/security/` | yes | **no** | **no** |
-| GET `reports/service-providers/` | yes | **no** | **no** |
-| GET `reports/staff-attendance/` | yes | **no** | **no** |
+| GET `reports/export/excel/` | yes | yes | yes |
+| GET `reports/export/pdf/` | yes | yes | yes |
+| GET `reports/financial/` | yes | yes | yes |
+| GET `reports/income/` | yes | yes | yes |
+| GET `reports/maintenance/` | yes | yes | yes |
+| GET `reports/occupancy/` | yes | yes | yes |
+| GET `reports/security/` | yes | yes | yes |
+| GET `reports/service-providers/` | yes | yes | yes |
+| GET `reports/staff-attendance/` | yes | yes | yes |
 | GET `reports/visitors/` | yes | yes | yes |
-| GET `super-admin/reports/` | yes | yes | **no** |
+| GET `super-admin/reports/` | yes | yes | yes |
 
-1. [ ] One-year export repeated in parallel exhausts the server
-2. [ ] Over 10,000 rows and the user cannot split further
-3. [ ] Exported file with names shared on WhatsApp
-4. [ ] Formula text reaching Excel
-5. [ ] Hindi shows broken in an old Excel
+1. [x] One-year export repeated in parallel exhausts the server
+2. [x] Over 10,000 rows and the user cannot split further
+3. [x] Exported file with names shared on WhatsApp
+4. [x] Formula text reaching Excel
+5. [x] Hindi shows broken in an old Excel
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | Partly confirmed. 10,000 visits: CSV 0.3 s, Excel 0.7 s, PDF 1.3 s. 10 PDFs at once all succeeded but took up to 13.7 s, the server grew from 164 MB to 613 MB and another user's call took up to 3.5 s. Exports have no rate limit (gap 5). |
+| 2 | Confirmed. 10,001 rows gets 400 "Choose a shorter period". The occupancy report ignores the period, so a society with more than 10,000 flats can never export it (gap 3). |
+| 3 | No phone, email or account name is added by any report; typed free text is exported as typed. Each export is audited. The file itself does not say who exported it or when (gap 9). |
+| 4 | Holds. Text starting `=`, `+`, `-` or `@` is quoted in CSV and Excel; no cell became a formula. |
+| 5 | Holds for CSV (byte order mark) and for PDF (looked at one page). Not opened in a real old Excel. |
+
+M19 totals: all 23 APIs called live for OK, refused and invalid cases. No cross-society access found, and the dashboard, the finance dashboard and the reports agreed on the money. The 22 report tests pass. No product code changed.
+
+**Gaps found:**
+
+1. Line breaks in typed text break PDF export (500). A guard's visit purpose, a resident's complaint title or an expense description with many line breaks fails every PDF of a period that holds it. CSV and Excel still work.
+2. `to_date=9999-12-31` gives 500 on the amenities, complaints, security, service-provider, staff-attendance and visitor reports, their exports, the consolidated export and `super-admin/reports/`.
+3. The occupancy report cannot be exported above 10,000 flats, and the error tells the user to shorten a period that does not apply.
+4. A deactivated society disappears from RWP's dashboards and reports: 404 on its own pages, missing from the consolidated report, and the `inactive` count is always 0.
+5. Exports have no rate limit (see reports scenario 1).
+6. The occupancy export is headed with a period (for example January 2020) but always lists who is there today.
+7. `lives_here` defaults to true, so an absent owner added without it counts as owner occupied.
+8. The consolidated report and RWP summaries do not show the dates or timezone behind each society's row.
+9. An exported file does not say who exported it or when.
+
+**Fixed (ADR 123, 2026-12-31):** all nine; 756 tests pass; retested live, no 5xx or traceback from dashboards or reports.
+1: a PDF cell is one run of text cut to what its column holds (CSV and Excel keep everything). 2: dates must be in 2000–2100. 3: `building_id` on the occupancy report and its exports. 4: RWP opens a deactivated society's dashboards and reports; it is counted and kept out of totals, and has a row marked inactive in the consolidated report. 5: 10 exports a minute per user (`THROTTLE_REPORT_EXPORT`), counted atomically; 10 may still run at once. 6: the occupancy report says "As on". 7: `lives_here` is required for an owner (add, assign-flat, invitation). 8: each RWP row carries its timezone and date or period. 9: files say who exported them and when.
+
+**Also fixed (found in the retest):** the maintenance bill PDF (`bills/{id}/receipt/`) gave 500 when a line description had many line breaks. It now uses the same cell rule; 757 tests pass, retested live.
+
+Also seen, not counted: a visit that lapsed after 12 hours still reads `pending` in the visitor report and the visit list, while the dashboard no longer counts it as waiting.
 
 ## M20
 

@@ -65,6 +65,7 @@ class Configurations:
     throttle_webhook: str = config("THROTTLE_WEBHOOK", default="600/minute")
 
     throttle_visit_code: str = config("THROTTLE_VISIT_CODE", default="20/minute")
+    throttle_report_export: str = config("THROTTLE_REPORT_EXPORT", default="10/minute")
 
     firebase_credentials: str = config("FIREBASE_CREDENTIALS", default="")
 

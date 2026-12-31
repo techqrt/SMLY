@@ -161,6 +161,7 @@ REST_FRAMEWORK = {
         "payment": Configurations.throttle_payment,
         "webhook": Configurations.throttle_webhook,
         "visit_code": Configurations.throttle_visit_code,
+        "report_export": Configurations.throttle_report_export,
     },
 }
 

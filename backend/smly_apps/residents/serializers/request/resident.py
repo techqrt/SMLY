@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from smly_apps.accounts.serializers.request.auth import IdentifierSerializer
+from smly_apps.common.fields import SentBooleanField
 from smly_apps.organizations.serializers.request.organization import PHONE_PATTERN, ChangesSerializer
 from smly_apps.residents.dataclasses.request import (
     AddFamilyRequest,
@@ -23,16 +24,23 @@ class EmergencyFields(serializers.Serializer):
     emergency_contact_phone = serializers.RegexField(PHONE_PATTERN, required=False, allow_blank=True)
 
 
+def check_lives_here(attrs: dict, relation: str | None) -> None:
+    """An owner may live elsewhere, so it has to be said. Everyone else lives in the flat."""
+    if relation == "owner" and "lives_here" not in attrs:
+        raise serializers.ValidationError({"lives_here": "Say whether the owner lives in this flat"})
+    if not attrs.setdefault("lives_here", True) and relation == "tenant":
+        raise serializers.ValidationError({"lives_here": "A tenant lives in the flat"})
+
+
 class AssignFlatSerializer(serializers.Serializer):
     flat_id = _id()
     relation = serializers.ChoiceField(choices=["owner", "tenant"])
-    lives_here = serializers.BooleanField(required=False, default=True)
+    lives_here = SentBooleanField(required=False)
     start_date = serializers.DateField(required=False, default=None)
 
     def validate(self, attrs: dict) -> dict:
         attrs = super().validate(attrs)
-        if attrs["relation"] == "tenant" and not attrs["lives_here"]:
-            raise serializers.ValidationError({"lives_here": "A tenant lives in the flat"})
+        check_lives_here(attrs, attrs["relation"])
         return attrs
 
     def create(self, validated_data: dict) -> AssignFlatRequest:

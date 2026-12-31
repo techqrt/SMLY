@@ -4,6 +4,10 @@
 
 ## Log
 
+- 2026-12-31: M19 fixes and the bill PDF fix committed on `Rayyan`. Next: M20 break tests.
+- 2026-12-31: Bill PDF 500 on line breaks fixed, 757 tests pass, retested live. Not committed. Next: commit when asked, then M20 break tests.
+- 2026-12-31: M19 gaps fixed (ADR 123), 756 tests pass, retested live. Not committed. The app must send `lives_here` for owners. Open: bill PDF 500 on line breaks. Next: commit when asked, then M20 break tests.
+- 2026-12-31: M19 break tests run: 9 gaps recorded in `TEST.md`, 22 report tests pass, no code changed. Next: the user's decision on the fixes.
 - 2026-12-31: M18 gaps fixed (ADR 122, migration `assets/0003`), 747 tests pass, retested live. Committed on `Rayyan`. Next: M19 break tests.
 - 2026-12-31: M18 break tests run live: 13 gaps recorded in `TEST.md`, no code changed. Gap 1: stock-in can return 500. Next: the user's decision on the fixes.
 - 2026-12-31: M17 gaps fixed (ADR 121, migrations `amenities/0002`, `gate_operations/0003`), 741 tests pass, retested live. Committed on `Rayyan`. Next: M18 break tests.

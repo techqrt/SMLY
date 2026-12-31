@@ -39,6 +39,8 @@ class Report:
     """Turns one of `rows` into values in column order."""
     summary: list = field(default_factory=list)
     """(key, label, value)"""
+    as_on: dt.date | None = None
+    """Set for a report of how things stand, which no period changes."""
 
 
 @dataclass(frozen=True)
@@ -46,6 +48,7 @@ class Period:
     society: object
     start: dt.date
     end: dt.date
+    building_id: int | None = None
 
     @property
     def moments(self) -> tuple:
@@ -203,6 +206,10 @@ def occupancy_report(period: Period, group_by: str = "month") -> Report:
     society = period.society
     names: dict = {}
     current = Occupancy.objects.filter(society=society, end_date__isnull=True, resident__is_active=True)
+    flats = Flat.objects.filter(society=society, is_active=True)
+    if period.building_id:
+        current = current.filter(flat__building_id=period.building_id)
+        flats = flats.filter(building_id=period.building_id)
     for row in current.order_by("entered_name", "pk"):
         names.setdefault(row.flat_id, {}).setdefault(row.relation, []).append(row)
 
@@ -220,7 +227,7 @@ def occupancy_report(period: Period, group_by: str = "month") -> Report:
             ", ".join(t.entered_name for t in tenants),
         )
 
-    counts = flat_counts({society.pk: society})[society.pk]
+    counts = flat_counts({society.pk: society}, period.building_id)[society.pk]
     labels = {"total": "Flats", "ownerOccupied": "Owner occupied", "rented": "Rented", "vacant": "Vacant"}
     return Report(
         title="Occupancy report",
@@ -228,11 +235,11 @@ def occupancy_report(period: Period, group_by: str = "month") -> Report:
             ("flat", "Flat", 2), ("type", "Type", 1), ("status", "Status", 2), ("owners", "Owners", 3),
             ("tenants", "Tenants", 3),
         ),
-        rows=Flat.objects.filter(society=society, is_active=True)
-        .select_related("building", "wing")
+        rows=flats.select_related("building", "wing")
         .order_by("building__name", "wing__name", "number", "pk"),
         row=row,
         summary=[(key, label, counts[key]) for key, label in labels.items()],
+        as_on=today(society),
     )
 
 
@@ -453,7 +460,10 @@ CONSOLIDATED = "consolidated"
 
 
 def consolidated_report(societies: dict, start: dt.date | None, end: dt.date | None) -> Report:
-    """One row per society for RWP. Money is totalled per currency, never across."""
+    """One row per society for RWP. Money is totalled per currency, never across.
+
+    A deactivated society keeps its row but is left out of the totals. Each row says its own dates
+    and timezone, because "this month" can differ between societies."""
     rows, totals = [], {}
     dues = financial(societies)
     for pk, society in sorted(societies.items(), key=lambda item: (item[1].name, item[0])):
@@ -474,20 +484,24 @@ def consolidated_report(societies: dict, start: dt.date | None, end: dt.date | N
             "Collected on those bills": collected,
             "Outstanding dues": Decimal(dues[pk]["outstandingDues"]),
         }
-        total = totals.setdefault(currency, dict.fromkeys(row, ZERO))
-        for name, value in row.items():
-            total[name] += value
+        if society.is_active:
+            total = totals.setdefault(currency, dict.fromkeys(row, ZERO))
+            for name, value in row.items():
+                total[name] += value
         during = {"society_id": pk, **period.during("created_at")}
         rows.append(
             (
-                society.name, currency, *row.values(), Complaint.objects.filter(**during).count(),
+                society.name, "active" if society.is_active else "inactive", currency,
+                period.start, period.end, zone_of(society).key, *row.values(), Complaint.objects.filter(**during).count(),
                 Visit.objects.filter(**during).count(),
             )
         )
     return Report(
         title="Consolidated report",
         columns=(
-            ("society", "Society", 3), ("currency", "Currency", 1), ("collections", "Collections", 1.5),
+            ("society", "Society", 3), ("state", "State", 1), ("currency", "Currency", 1),
+            ("fromDate", "From", 1.5), ("toDate", "To", 1.5), ("timezone", "Timezone", 2),
+            ("collections", "Collections", 1.5),
             ("otherIncome", "Other income", 1.5), ("expenses", "Expenses", 1.5), ("billed", "Billed", 1.5),
             ("collectedOnBills", "Collected on those bills", 1.5), ("outstandingDues", "Outstanding dues", 1.5),
             ("complaints", "Complaints", 1), ("visitors", "Visitors", 1),

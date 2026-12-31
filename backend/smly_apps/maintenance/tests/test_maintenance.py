@@ -396,6 +396,14 @@ class LateFeeTests(MaintenanceTestCase):
         self.assertEqual(self.get("adjustments/")["totalCount"], 2)
         self.assertEqual(self.get("penalties/")["totalCount"], 1)
 
+    def test_bill_pdf_survives_line_breaks_in_typed_text(self):
+        lines = [{"category_id": self.upkeep["categoryId"], "amount": "100.00", "description": "a\n" * 149 + "a"}]
+        bill = self.bill(lines=lines)
+        body = {"bill_id": bill["billId"], "amount": "1.00", "kind": "charge", "reason": "b\n" * 29 + "b"}
+        self.post("adjustments/", body)
+        response = self.call(self.admin, "get", f"{BASE}bills/{bill['billId']}/receipt/")
+        self.assertEqual(response.status_code, 200)
+
     def test_fully_waived_bill_is_paid(self):
         bill = self.bill()
         self.assertEqual(self.adjust(bill, "-1000.00", "discount")["status"], "paid")

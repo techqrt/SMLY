@@ -71,11 +71,13 @@ def _current(societies: dict):
     return Occupancy.objects.filter(society_id__in=societies, end_date__isnull=True, resident__is_active=True)
 
 
-def flat_counts(societies: dict) -> dict:
+def flat_counts(societies: dict, building_id: int | None = None) -> dict:
     """A flat is rented with a current tenant, else owner occupied with an owner living in it, else vacant."""
     active = Flat.objects.filter(society_id__in=societies, is_active=True)
-    total = _counts(active)
     here = _current(societies).filter(flat__is_active=True)
+    if building_id:
+        active, here = active.filter(building_id=building_id), here.filter(flat__building_id=building_id)
+    total = _counts(active)
     rented = here.filter(relation=Occupancy.Relation.TENANT)
     owned = here.filter(relation=Occupancy.Relation.OWNER, lives_here=True).exclude(
         flat_id__in=rented.values("flat_id")

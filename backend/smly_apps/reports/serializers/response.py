@@ -30,6 +30,8 @@ class Operations(serializers.Serializer):
 class SocietyOperations(Operations):
     societyId = serializers.IntegerField()
     name = serializers.CharField()
+    timezone = serializers.CharField()
+    date = serializers.DateField(help_text="Today where the society is")
 
 
 class DashboardFund(serializers.Serializer):
@@ -78,6 +80,8 @@ class Money(serializers.Serializer):
 class SocietyMoney(Money):
     societyId = serializers.IntegerField()
     name = serializers.CharField()
+    timezone = serializers.CharField()
+    date = serializers.DateField(help_text="Today where the society is")
 
 
 class Management(Operations):
@@ -87,11 +91,15 @@ class Management(Operations):
 class SocietyDashboard(Management):
     societyId = serializers.IntegerField()
     name = serializers.CharField()
+    timezone = serializers.CharField()
+    date = serializers.DateField(help_text="Today where the society is")
 
 
 class SocietyStatistics(serializers.Serializer):
     societyId = serializers.IntegerField()
     name = serializers.CharField()
+    timezone = serializers.CharField()
+    date = serializers.DateField(help_text="Today where the society is")
     flats = FlatCounts()
     residentsByRelation = CountsField()
     complaintsByStatus = CountsField()

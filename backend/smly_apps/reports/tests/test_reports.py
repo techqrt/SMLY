@@ -3,6 +3,7 @@ import datetime as dt
 import io
 from unittest import mock
 
+from django.core.cache import cache
 from openpyxl import load_workbook
 
 from smly_apps.audit.models import AuditLog
@@ -10,6 +11,7 @@ from smly_apps.finance.models import Fund
 from smly_apps.organizations.dates import today
 from smly_apps.reports.catalog import REPORTS
 from smly_apps.reports.tests.test_dashboards import SUPER, DashboardTestCase
+from smly_apps.reports.throttles import ReportExportThrottle
 from smly_apps.security.models import Gate, GuardShift
 from smly_apps.staff.models import Staff
 from smly_apps.visitors.models import Visit
@@ -19,6 +21,13 @@ HINDI = "कूरियर कुमार"
 
 
 class ReportTestCase(DashboardTestCase):
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+        unlimited = mock.patch.object(ReportExportThrottle, "rate", "1000/minute", create=True)
+        unlimited.start()
+        self.addCleanup(unlimited.stop)
+
     def report(self, name, user=None, expected=200, **query):
         return self.get(user or self.admin, self.url(f"{name}/", **query), expected)
 

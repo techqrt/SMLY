@@ -21,6 +21,8 @@ class ResidentTestCase(UnitTestCase):
     def add(self, phone: str, flat=None, relation: str = "owner", user=None, expected: int = 201, **extra):
         body = {"flat_id": (flat or self.flat).pk, "name": f"Person {phone}", "phone": phone,
                 "relation": relation, **extra}
+        if relation == "owner":
+            body.setdefault("lives_here", True)
         return self.data(self.call(user or self.admin, "post", f"{USERS}residents/", body), expected)
 
     def family(self, resident_id: int, phone: str, user=None, expected: int = 201, **extra):

@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from smly_apps.common.fields import SentBooleanField
 from smly_apps.documents.dataclasses.request import CreateCategoryRequest, UploadDocumentRequest
 from smly_apps.organizations.serializers.request.organization import ChangesSerializer
 
@@ -22,12 +23,6 @@ def _wings(**kwargs) -> serializers.ListField:
 
 class DefaultTrueField(serializers.BooleanField):
     """In a multipart form a missing checkbox reads as false; this one keeps its default."""
-
-    default_empty_html = serializers.empty
-
-
-class SentBooleanField(serializers.BooleanField):
-    """Has to be sent: a multipart form otherwise reads a missing field as false."""
 
     default_empty_html = serializers.empty
 
