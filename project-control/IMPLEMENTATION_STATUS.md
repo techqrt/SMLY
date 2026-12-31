@@ -4,6 +4,7 @@
 
 ## Log
 
+- 2026-12-31: API guide built at `docs/smly-api-guide.html` (548 operations, 480 with recorded samples), generator in `docs/tools/`. No app code changed. The guide and its generator stay uncommitted (user). Next: rebuild the guide after any API change.
 - 2026-12-31: M22 fixes committed on `Rayyan`. Break tests for M00–M22 are done.
 - 2026-12-31: M22 gaps fixed (ADR 126, migration `chat/0002`, `chat` Celery queue), 790 tests pass, retested live. Not committed. Next: commit when asked.
 - 2026-12-31: M22 break tests run live: 9 gaps recorded in `TEST.md`, no code changed. Gap 1: chat shows another society's name for a person. Next: the user's decision on the fixes.
