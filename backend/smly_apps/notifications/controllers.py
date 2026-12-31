@@ -1,3 +1,4 @@
+from django.http import Http404
 from drf_spectacular.utils import extend_schema
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
@@ -53,6 +54,29 @@ def _save_platform(request: Request) -> Response:
     return AccountView().platform_save_extract(request.params, organization_id, request.user)
 
 
+@SerializerValidations(serializer=shapes.AccountTestSerializer).validate
+def _test_account(request: Request) -> Response:
+    params = request.params
+    if params["society_id"] not in request.scope.society_ids:
+        raise Http404
+    return AccountView().test_extract(params["channel"], params["society_id"], request.user)
+
+
+@SerializerValidations(serializer=shapes.PlatformTestSerializer).validate
+def _test_platform(request: Request) -> Response:
+    return AccountView().test_extract(request.params["channel"], None, request.user)
+
+
+@SerializerValidations(serializer=shapes.ReadAllSerializer).validate
+def _read_all(request: Request) -> Response:
+    return InboxView().read_all_extract(request.scope, request.user, request.params["up_to"])
+
+
+@SerializerValidations(serializer=shapes.WithdrawSerializer).validate
+def _withdraw(request: Request, broadcast_id: int) -> Response:
+    return BroadcastView().withdraw_extract(request.params, request.scope, request.user, broadcast_id)
+
+
 @SerializerValidations(serializer=shapes.BroadcastList).validate
 def _broadcasts(request: Request) -> Response:
     return BroadcastView().get_all_extract(request.params, request.scope)
@@ -103,6 +127,12 @@ class BroadcastController:
     @permission_classes([CanBroadcast])
     def collection(request: Request) -> Response:
         return _broadcast(request) if request.method == "POST" else _broadcasts(request)
+
+    @extend_schema(request=shapes.WithdrawSerializer, responses=Sent, tags=TAGS)
+    @api_view(["POST"])
+    @permission_classes([has_permission(Perm.notification_broadcast, Perm.notification_emergency)])
+    def withdraw(request: Request, broadcast_id: int) -> Response:
+        return _withdraw(request, broadcast_id=broadcast_id)
 
     @extend_schema(request=shapes.EmergencySerializer, responses=Sent, tags=TAGS)
     @api_view(["POST"])
@@ -166,11 +196,23 @@ class NotificationController:
     def read(request: Request, notification_id: int) -> Response:
         return InboxView().read_extract(request.scope, request.user, notification_id)
 
-    @extend_schema(request=None, responses=Done, tags=TAGS)
+    @extend_schema(request=shapes.ReadAllSerializer, responses=Done, tags=TAGS)
     @api_view(["POST"])
     @permission_classes([IsMember])
     def mark_all_read(request: Request) -> Response:
-        return InboxView().read_all_extract(request.scope, request.user)
+        return _read_all(request)
+
+    @extend_schema(request=shapes.AccountTestSerializer, responses=envelope("ChannelAccountTest"), tags=TAGS)
+    @api_view(["POST"])
+    @permission_classes([CanManage])
+    def test_account(request: Request) -> Response:
+        return _test_account(request)
+
+    @extend_schema(request=shapes.PlatformTestSerializer, responses=envelope("PlatformAccountTest"), tags=TAGS)
+    @api_view(["POST"])
+    @permission_classes([CanPlatform])
+    def test_platform(request: Request) -> Response:
+        return _test_platform(request)
 
     @extend_schema(responses=Unread, tags=TAGS)
     @api_view(["GET"])

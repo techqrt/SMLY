@@ -25,6 +25,7 @@ CATEGORIES = {
     "meeting": Category.SOCIETY,
     "asset": Category.WORK,
     "backup": Category.SOCIETY,
+    "sender": Category.SOCIETY,
 }
 
 

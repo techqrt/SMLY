@@ -1740,66 +1740,139 @@ expense without `Idempotency-Key` is still made twice.
 
 | API | OK | Refused | Invalid |
 |---|---|---|---|
-| GET `notifications/` | yes | **no** | **no** |
-| GET `notifications/{notification_id}/` | **no** | yes | **no** |
-| DELETE `notifications/{notification_id}/` | yes | yes | **no** |
-| POST `notifications/{notification_id}/read/` | yes | yes | **no** |
-| POST `notifications/mark-all-read/` | **no** | **no** | **no** |
-| GET `notifications/preferences/` | **no** | **no** | **no** |
-| PATCH `notifications/preferences/` | yes | **no** | yes |
-| GET `notifications/unread-count/` | yes | **no** | **no** |
+| GET `notifications/` | yes | yes | yes |
+| GET `notifications/{notification_id}/` | yes | yes | yes |
+| DELETE `notifications/{notification_id}/` | yes | yes | yes |
+| POST `notifications/{notification_id}/read/` | yes | yes | yes |
+| POST `notifications/mark-all-read/` | yes | yes | yes |
+| GET `notifications/preferences/` | yes | yes | yes |
+| PATCH `notifications/preferences/` | yes | yes | yes |
+| GET `notifications/unread-count/` | yes | yes | yes |
 
-1. [ ] Thousands of unread rows slow the app
-2. [ ] Everything turned off then user complains of missed bills
-3. [ ] Another user's notification id guessed
-4. [ ] Unread badge out of step across two phones
-5. [ ] Phone set to another language or timezone
+1. [x] Thousands of unread rows slow the app
+2. [x] Everything turned off then user complains of missed bills
+3. [x] Another user's notification id guessed
+4. [x] Unread badge out of step across two phones
+5. [x] Phone set to another language or timezone
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | Pass: with 30,000 rows the list, count and search answer under 0.02 s; mark-all-read 0.2 s. |
+| 2 | Accepted by design: the inbox keeps every message whatever is turned off. |
+| 3 | Pass: 404 for another resident, an admin and another society. |
+| 4 | Pass for the count, read from the server each time. **Gap 12:** no live update, and mark-all also reads unseen ones. |
+| 5 | Pass: times are UTC with a zone for the app to convert. Messages are in English only. |
 
 ### Devices and push
 
 | API | OK | Refused | Invalid |
 |---|---|---|---|
-| POST `notifications/devices/` | yes | **no** | **no** |
-| DELETE `notifications/devices/` | yes | **no** | **no** |
+| POST `notifications/devices/` | yes | yes | yes |
+| DELETE `notifications/devices/` | yes | yes | yes |
 
-1. [ ] Shared family phone receives another person's alerts
-2. [ ] Token not removed on logout
-3. [ ] Stale tokens pile up
-4. [ ] App reinstalled creates many devices
-5. [ ] Battery saver blocks push
+1. [x] Shared family phone receives another person's alerts
+2. [x] Token not removed on logout
+3. [x] Stale tokens pile up
+4. [x] App reinstalled creates many devices
+5. [x] Battery saver blocks push
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | Pass: a token moves to whoever registered it last. |
+| 2 | Pass: nothing is pushed after sign-out. The row stays (**gap 11**). |
+| 3 | Pass for tokens Firebase reports gone. **Gap 11** for ended sign-ins. |
+| 4 | **Gap 11.** 60 tokens for one person were all kept. |
+| 5 | Not testable here: it depends on the phone. The inbox still has the message. |
 
 ### Sending accounts and templates
 
 | API | OK | Refused | Invalid |
 |---|---|---|---|
-| GET `notifications/accounts/` | **no** | yes | **no** |
+| GET `notifications/accounts/` | yes | yes | yes |
 | POST `notifications/accounts/` | yes | yes | yes |
-| GET `notifications/platform-accounts/` | **no** | **no** | **no** |
-| POST `notifications/platform-accounts/` | yes | yes | **no** |
-| GET `notifications/templates/` | **no** | yes | **no** |
-| POST `notifications/templates/` | yes | **no** | yes |
-| PATCH `notifications/templates/{template_id}/` | **no** | yes | **no** |
-| DELETE `notifications/templates/{template_id}/` | yes | **no** | **no** |
+| GET `notifications/platform-accounts/` | yes | yes | yes |
+| POST `notifications/platform-accounts/` | yes | yes | yes |
+| GET `notifications/templates/` | yes | yes | yes |
+| POST `notifications/templates/` | yes | yes | yes |
+| PATCH `notifications/templates/{template_id}/` | yes | yes | yes |
+| DELETE `notifications/templates/{template_id}/` | yes | yes | yes |
 
-1. [ ] Wrong SMTP or host saved, all mail fails silently
-2. [ ] Host pointed at an internal server (SSRF)
-3. [ ] Template placeholder misspelled
-4. [ ] Password pasted into the sender field
-5. [ ] Provider suspends the account for spam
+1. [x] Wrong SMTP or host saved, all mail fails silently
+2. [x] Host pointed at an internal server (SSRF)
+3. [x] Template placeholder misspelled
+4. [x] Password pasted into the sender field
+5. [x] Provider suspends the account for spam
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Gap 9.** Saved without a try; delivery fails and no admin is told. **Gap 2** for sign-in codes. |
+| 2 | Pass: internal addresses are never connected to. They are accepted on save (**gap 9**). **Gap 14.** |
+| 3 | Pass for `{nmae}` and `{ name }`. **Gap 10** for the rest. |
+| 4 | Pass for the password: never returned. **Gap 13** for a key typed as SMS sender. |
+| 5 | Failures are counted on the broadcast only (**gap 9**); sends are not limited (**gap 6**). |
 
 ### Broadcast and emergency
 
 | API | OK | Refused | Invalid |
 |---|---|---|---|
-| GET `notifications/broadcast/` | yes | **no** | **no** |
+| GET `notifications/broadcast/` | yes | yes | yes |
 | POST `notifications/broadcast/` | yes | yes | yes |
-| POST `notifications/emergency/` | yes | yes | **no** |
+| POST `notifications/emergency/` | yes | yes | yes |
 
-1. [ ] Guard presses emergency repeatedly (no limit)
-2. [ ] Sent to the wrong wing
-3. [ ] Double tap sends to everyone twice
-4. [ ] False alarm cannot be recalled
-5. [ ] Huge society times out or delays the send
+1. [x] Guard presses emergency repeatedly (no limit)
+2. [x] Sent to the wrong wing
+3. [x] Double tap sends to everyone twice
+4. [x] False alarm cannot be recalled
+5. [x] Huge society times out or delays the send
+
+| # | Result (tested 2026-12-30) |
+|---|---|
+| 1 | **Gap 6.** Ten in a row by one guard all went to everyone. |
+| 2 | **Gap 7.** No recall or correction. An empty wing answers `Sent` to 0 people. |
+| 3 | Pass with the same `request_id`, also six at once. **Gap 5** for a reused id. |
+| 4 | **Gap 7.** No way to withdraw or mark it false. |
+| 5 | 2,006 residents took 1.7 s. **Gap 8:** an emergency sent meanwhile waited for it. |
+
+M14 totals: 380 live requests, no 500. Another society's admin and residents got 403 or 404, and
+account passwords were never returned. Push used a file-based stand-in; real Firebase, SMTP, SMS,
+Celery and sockets were not tested. SOS is in M21.
+
+**Gaps found:**
+
+1. **Account takeover.** Sign-in codes go through the person's oldest society's mail server. A
+   society admin who adds someone with no society (the RWP super admin) or another society's admin
+   receives their codes. Shown by which account is chosen; no mail was sent. Needs the society
+   account sender (`notifications/otp.AccountOtpSender`) in use.
+2. A society's broken sender stops its members' sign-in codes; RWP's is not tried (from the code).
+3. `sentBy` and the emergency text show the account name another society typed.
+4. Guards are not told of an emergency.
+5. A reused `request_id` answers `Already sent` for a different message, even an emergency, which
+   is then not sent.
+6. No limit on emergencies or broadcasts.
+7. A false alarm or a send to the wrong wing cannot be withdrawn or corrected.
+8. A large broadcast holds the society lock, so an emergency waits; both also share one send queue
+   (the queue from the code).
+9. A sender account is saved untried (also with an internal address); failures tell no one.
+10. Templates accept an unclosed `{name`, an unknown event, and a placeholder the event lacks (then
+    skipped silently).
+11. Device rows of ended sign-ins stay, and one person can register any number.
+12. Mark-all-read also reads messages not yet seen; other phones are not updated live.
+13. A key typed as the SMS or WhatsApp sender is accepted, shown back and audited.
+14. The mail host is checked, then looked up again to connect, so a changing DNS answer could reach
+    an internal address (from the code, not tried).
+
+**Fixed (ADR 118, 2026-12-30), all fourteen:** sign-in codes go from RWP's account only; senders
+are named as this society typed them; guards are told of emergencies; a reused `request_id` for a
+different message gets 409; a repeat emergency within 2 minutes needs `confirm=true` and a society
+sends 20 broadcasts a day; `broadcast/{id}/withdraw/`; emergencies skip the society lock and use the
+`urgent` queue; `accounts/test/`, `platform-accounts/test/` and a notice to admins when sending
+fails; templates checked against known events; devices end with the sign-in, 10 a person; mark-all
+takes `up_to`; SMS and WhatsApp senders have a fixed shape; mail connects to the checked address.
+
+Checks after the fix: 710 tests pass. Live retest with no 500 and no traceback; a real Celery
+worker without `-Q` took both queues. On 2,000 residents an emergency took 1.6 s alone and 2.0 s
+with a broadcast running. Not tried live: delivery through a real mail or SMS provider, TLS to a
+real mail server on the pinned address, the socket badge update.
 
 ## M15
 

@@ -11,6 +11,7 @@ from smly_apps.access.holders import holders_of
 from smly_apps.access.permission_registry import Perm
 from smly_apps.audit.models import AuditLog
 from smly_apps.audit.writer import record_audit
+from smly_apps.common.names import known_as
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
 from smly_apps.notifications.events import GUARD, publish, society_group
@@ -51,7 +52,8 @@ class SosView:
             told = set(holders_of(flat.society_id, Perm.notification_emergency)) | set(household)
             told.discard(actor.pk)
             place = f"{flat.wing.name if flat.wing else flat.building.name}-{flat.number}"
-            body = f"{actor.name or 'A resident'} in flat {place} needs help."
+            who = known_as(flat.society_id, [actor.pk])[actor.pk][0]
+            body = f"{who or 'A resident'} in flat {place} needs help."
             if params["note"]:
                 body = f"{body} {params['note']}"
             publish(

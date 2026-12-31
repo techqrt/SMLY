@@ -2,6 +2,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from celery.schedules import crontab
+from kombu import Queue
 
 from smly.config import Configurations
 
@@ -200,6 +201,7 @@ OTP_RESEND_SECONDS = Configurations.otp_resend_seconds
 OTP_MAX_SENDS_PER_HOUR = Configurations.otp_max_sends_per_hour
 OTP_MAX_REGISTRATIONS_PER_HOUR = Configurations.otp_max_registrations_per_hour
 COMPLAINT_MAX_PER_DAY = Configurations.complaint_max_per_day
+BROADCAST_MAX_PER_DAY = Configurations.broadcast_max_per_day
 # The reply must not wait for the SMS, or its timing shows which numbers have an account.
 OTP_SEND_IN_BACKGROUND = Configurations.otp_send_in_background
 
@@ -230,6 +232,9 @@ CELERY_BROKER_TRANSPORT_OPTIONS = {"socket_connect_timeout": 1, "socket_timeout"
 CELERY_TASK_ALWAYS_EAGER = Configurations.celery_eager
 CELERY_TASK_EAGER_PROPAGATES = True
 CELERY_TIMEZONE = TIME_ZONE
+# A worker started without -Q takes both.
+CELERY_TASK_DEFAULT_QUEUE = "celery"
+CELERY_TASK_QUEUES = (Queue("celery", routing_key="celery"), Queue("urgent", routing_key="urgent"))
 CELERY_BEAT_SCHEDULE = {
     "archive-gate-records": {
         "task": "smly_apps.archive.tasks.archive_old_records",

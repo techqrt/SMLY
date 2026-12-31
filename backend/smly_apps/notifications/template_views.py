@@ -7,6 +7,7 @@ from smly_apps.common.mapper import map_rows
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
 from smly_apps.notifications.models import NotificationTemplate
+from smly_apps.notifications.templates import missing_for
 from smly_apps.organizations.views.common import apply_changes
 from smly_apps.units.views.common import lock_society
 
@@ -57,7 +58,12 @@ class TemplateView:
             lock_society(scope, row.society_id)
             body = changes.get("body", row.body)
             template_id_ = changes.get("provider_template_id", row.provider_template_id)
-            self._check(NotificationTemplate(channel=row.channel, body=body, provider_template_id=template_id_))
+            # Switching off a template made before these checks must still work.
+            if set(changes) - {"is_active"}:
+                self._check(NotificationTemplate(
+                    event=row.event, channel=row.channel, body=body, provider_template_id=template_id_,
+                    subject=changes.get("subject", row.subject),
+                ))
             apply_changes(
                 row, changes, actor, "notification_template_updated",
                 organization_id=row.organization_id, society_id=row.society_id,
@@ -66,6 +72,10 @@ class TemplateView:
 
     @staticmethod
     def _check(row: NotificationTemplate) -> None:
+        missing = missing_for(row.event, f"{row.subject} {row.body}")
+        if missing:
+            names = ", ".join(f"{{{name}}}" for name in missing)
+            raise ValidationError({"body": f"This message has no {names}"})
         if row.channel != "email" and not row.provider_template_id:
             raise ValidationError({"provider_template_id": "The provider's id for the approved text"})
 

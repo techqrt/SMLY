@@ -177,6 +177,10 @@ class Constants:
     document_category_inactive = "This category is no longer in use"
     work_wrong_state = "This cannot be done in the work order's present state"
     work_complaint_closed = "This complaint is already closed"
+    broadcast_id_reused = "This request_id was used for a different message"
+    broadcast_too_many = "This society has sent too many broadcasts today. Try again tomorrow"
+    broadcast_withdrawn = "This was already withdrawn"
+    emergency_repeat = "You sent an alert a moment ago. Send confirm=true to send another"
     work_key_reused = "This Idempotency-Key was used for something else"
     work_cancel_reason = "Work has started: say why it is being cancelled, as `reason`"
     work_over_budget = (

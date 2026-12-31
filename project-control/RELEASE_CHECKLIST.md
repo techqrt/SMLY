@@ -197,6 +197,8 @@ repeated stock request is recorded twice.
 - [x] M11 gaps in `TEST.md` fixed or accepted (ADR 115)
 - [x] M12 gaps in `TEST.md` fixed or accepted (ADR 116)
 - [x] M13 gaps in `TEST.md` fixed or accepted (ADR 117)
+- [x] M14 gaps in `TEST.md` fixed or accepted (ADR 118)
+- [ ] A worker takes the `urgent` queue (one without `-Q` does; a second with `-Q urgent` recommended)
 - [ ] The proxy limits the request body size
 - [ ] After an update that adds permissions, RWP reviews the custom roles
 - [ ] Apps send `updated_at` and `confirm` (societies, settings, admins, roles, flats); the SMS provider approves the admin notice wording if it must

@@ -131,7 +131,7 @@ archive, with access limited and audited.
 
 | ID | Status | Decision | Why |
 |---|---|---|---|
-| 079 | Accepted | Each society sends from its own accounts; OTP uses the person's society account, else RWP's. Emergency and visitor approval messages cannot be turned off; admins and guards raise emergencies; each society sets its reminder days | User, 2026-12-29 |
+| 079 | Accepted, OTP part replaced by 118 | Each society sends from its own accounts; OTP uses the person's society account, else RWP's. Emergency and visitor approval messages cannot be turned off; admins and guards raise emergencies; each society sets its reminder days | User, 2026-12-29 |
 | 080 | Built in M14 | `publish` stores the inbox entry and a delivery per channel; a delivery is claimed (`sending`) before it is sent, swept every 5 minutes, tried 4 times in all, and dropped after a day | No lost or double sends |
 | 081 | Built in M14 | A society's mail server must resolve to public addresses and use port 25, 465, 587 or 2525; a saved password is not reused for a changed server | A typed host must not reach our network or leak the password |
 | 082 | Built in M14 | Bulk bill and reminder messages wait for the sweep | One broker call per bill would stall a large run when the broker is down |
@@ -371,3 +371,16 @@ archive, with access limited and audited.
   `COMPLAINT_MAX_PER_DAY` (20) complaints in 24 hours.
 - A daily task chases complaints in review for over a day and overdue orders.
 
+## ADR 118 — Notification and broadcast safeguards (2026-12-30, user approved)
+- Sign-in codes go from RWP's account only. A society's mail server is its admin's to run, so a
+  code sent through it could be read there. This replaces that part of ADR 079; a society's
+  `otp_template_id` is now unused.
+- Guards are told of emergencies, and senders are named as the society typed them.
+- A repeat emergency within 2 minutes needs `confirm=true`; 20 broadcasts a society a day
+  (`BROADCAST_MAX_PER_DAY`).
+- A sent message can be withdrawn with a reason; a guard only their own alarm.
+- Emergencies take their sender's lock, not the society's, and go to the `urgent` queue. A worker
+  started without `-Q` takes it too; a second worker with `-Q urgent` is recommended.
+- Accounts have a test send, and admins are told once a day when sending fails.
+- Templates name a known event and only its placeholders. Devices are removed at sign-out.
+- Mail connects to the address that was checked, with TLS still verifying the host name.
