@@ -398,3 +398,11 @@ archive, with access limited and audited.
 - A mistaken poll is withdrawn with a reason; closing early takes a reason and is announced.
 - A poll needs 3 flats that may vote, and counts stay hidden until 3 have voted. This limits the
   live results the M15 plan accepted.
+
+## ADR 120 — Document safeguards (2026-12-31, user approved)
+- Hiding, archiving or redirecting a document stops unsent messages and hides the inbox entry.
+- `admins_only` is required on upload: a misspelt field must not publish to everyone.
+- A resident sees a category only when it holds a document they can see.
+- A new version names the old one (`replaces_id`), which is archived in the same step. An
+  archived document can be restored. Nothing is deleted.
+- Edits are announced only with `notify=true`; optional `Idempotency-Key` on upload.

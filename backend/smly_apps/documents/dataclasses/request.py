@@ -16,4 +16,5 @@ class UploadDocumentRequest:
     wing_ids: list
     admins_only: bool
     notify: bool
+    replaces_id: int | None
     file: object

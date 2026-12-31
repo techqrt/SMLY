@@ -26,6 +26,12 @@ class DefaultTrueField(serializers.BooleanField):
     default_empty_html = serializers.empty
 
 
+class SentBooleanField(serializers.BooleanField):
+    """Has to be sent: a multipart form otherwise reads a missing field as false."""
+
+    default_empty_html = serializers.empty
+
+
 class CreateDocumentCategorySerializer(serializers.Serializer):
     society_id = _id()
     name = serializers.CharField(max_length=100)
@@ -45,9 +51,17 @@ class UploadDocumentSerializer(serializers.Serializer):
     title = _title()
     description = _description(required=False, default="")
     wing_ids = _wings(required=False, default=list)
-    admins_only = serializers.BooleanField(required=False, default=False)
+    # Required, so that a misspelt field never publishes a document to every resident.
+    admins_only = SentBooleanField()
     notify = DefaultTrueField(required=False, default=True)
+    replaces_id = _id(required=False, default=None)
     file = serializers.FileField()
+
+    def validate(self, attrs: dict) -> dict:
+        sent = self.initial_data
+        if hasattr(sent, "getlist") and len(sent.getlist("admins_only")) > 1:
+            raise serializers.ValidationError({"admins_only": "Send this once"})
+        return attrs
 
     def create(self, validated_data: dict) -> UploadDocumentRequest:
         return UploadDocumentRequest(**validated_data)
@@ -59,3 +73,4 @@ class UpdateDocumentSerializer(ChangesSerializer):
     description = _description(required=False)
     wing_ids = _wings(required=False)
     admins_only = serializers.BooleanField(required=False)
+    notify = serializers.BooleanField(required=False)

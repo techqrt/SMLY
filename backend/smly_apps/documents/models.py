@@ -37,6 +37,15 @@ class Document(SocietyScopedModel):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
 
+    idempotency_key = models.CharField(max_length=80, blank=True, default="")
+    request_hash = models.CharField(max_length=64, blank=True, default="")
+
     class Meta:
         db_table = "documents"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["society", "uploaded_by", "idempotency_key"],
+                condition=~models.Q(idempotency_key=""), name="documents_key",
+            )
+        ]
         indexes = [models.Index(fields=["society", "-created_at"], name="documents_list")]

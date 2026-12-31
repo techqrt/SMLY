@@ -27,7 +27,7 @@ class DocumentTestCase(CommunityTestCase):
     def upload(self, user=None, content=PDF, expected=201, **changes):
         body = {
             "society_id": self.green.pk, "category_id": self.category, "title": "Bylaws 2026",
-            "file": SimpleUploadedFile("bylaws.pdf", content), **changes,
+            "file": SimpleUploadedFile("bylaws.pdf", content), "admins_only": "false", **changes,
         }
         with self.captureOnCommitCallbacks(execute=True):
             response = client_for(access_token_for(user or self.admin)).post(BASE, body, format="multipart")

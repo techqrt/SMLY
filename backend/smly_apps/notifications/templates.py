@@ -26,7 +26,7 @@ _FAMILIES = {
     "notice": "published cancelled updated",
     "event": "published cancelled updated",
     "poll": "published closed withdrawn",
-    "document": "published",
+    "document": "published updated",
     "meeting": "reminder invited changed cancelled minutes",
     "asset": "maintenance_due stock_low",
     "backup": "failed",

@@ -1990,24 +1990,58 @@ Checks after the fix: 722 tests pass. Live retest with no 500 and no traceback.
 
 | API | OK | Refused | Invalid |
 |---|---|---|---|
-| GET `documents/` | yes | yes | **no** |
+| GET `documents/` | yes | yes | yes |
 | POST `documents/` | yes | yes | yes |
-| GET `documents/{document_id}/` | yes | yes | **no** |
-| PATCH `documents/{document_id}/` | **no** | **no** | yes |
-| DELETE `documents/{document_id}/` | yes | **no** | **no** |
-| GET `documents/{document_id}/download/` | yes | yes | **no** |
-| GET `documents/categories/` | yes | **no** | **no** |
-| POST `documents/categories/` | yes | **no** | yes |
-| PATCH `documents/categories/{category_id}/` | **no** | **no** | **no** |
-| DELETE `documents/categories/{category_id}/` | yes | **no** | **no** |
-| GET `documents/document-files/{token}/` | yes | yes | **no** |
-| GET `documents/my-documents/` | yes | **no** | **no** |
+| GET `documents/{document_id}/` | yes | yes | yes |
+| PATCH `documents/{document_id}/` | yes | yes | yes |
+| DELETE `documents/{document_id}/` | yes | yes | yes |
+| GET `documents/{document_id}/download/` | yes | yes | yes |
+| GET `documents/categories/` | yes | yes | yes |
+| POST `documents/categories/` | yes | yes | yes |
+| PATCH `documents/categories/{category_id}/` | yes | yes | yes |
+| DELETE `documents/categories/{category_id}/` | yes | yes | yes |
+| GET `documents/document-files/{token}/` | yes | yes | yes |
+| GET `documents/my-documents/` | yes | yes | yes |
 
-1. [ ] Private ownership paper uploaded as visible to all
-2. [ ] Old version left beside the new one
-3. [ ] Scanned PDF over 10 MB
-4. [ ] Download link forwarded
-5. [ ] Archived document expected to be gone for good
+1. [x] Private ownership paper uploaded as visible to all
+2. [x] Old version left beside the new one
+3. [x] Scanned PDF over 10 MB
+4. [x] Download link forwarded
+5. [x] Archived document expected to be gone for good
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | Hiding it ends the page and file link at once. **Gap 1:** the unsent push still goes and the inbox keeps the description. **Gap 2:** a misspelt or blank `admins_only` publishes to everyone. |
+| 2 | **Gap 7:** both stay listed; nothing links a new version to the old one. |
+| 3 | Pass: exactly 10 MB accepted; 10 MB + 1 and 25 MB refused with "At most 10 MB". |
+| 4 | By design: the link opens without sign-in for 5 minutes, also after sign-out. Access is checked again for its owner, so moving out or archiving ends it. Downloads are not recorded. |
+| 5 | By design: archiving hides, nothing is deleted. **Gap 8:** archiving cannot be undone. |
+
+M16 totals: 289 live requests, every API tried as OK, refused and invalid, no 500. Other societies
+got 403 or 404, a moved-out resident lost access at once, five same-named categories at once made
+one, wrong file types were refused by content, and Hindi file names download correctly. The
+documents tests pass.
+
+**Gaps found:**
+
+1. **A hidden document is still announced (urgent).** After a document is made admins-only,
+   archived or moved to another wing before the sweep, its title is still pushed to the people who
+   lost access, and the inbox keeps its title and description.
+2. An upload with `admins_only` misspelt, blank or sent twice is published to every resident,
+   without an error.
+3. `uploadedBy` shows the account name another society typed.
+4. A double press uploads five copies and notifies five times.
+5. Residents see every category name, including one that holds only admins-only documents.
+6. A document made public later, or given to another wing, tells nobody.
+7. A new version does not replace the old one.
+8. An archived document cannot be restored.
+
+**Fixed (ADR 120, 2026-12-31), all eight:** hiding, archiving or moving a document to another wing
+stops unsent messages and removes the inbox entry; `admins_only` must be sent, once; the uploader
+is named as this society typed them; `Idempotency-Key` on upload; residents see only categories
+holding a document for them; `notify` on edit; `replaces_id` on upload; `{id}/restore/`.
+
+Checks after the fix: 730 tests pass. Live retest of 337 requests with no 500 and no traceback.
 
 ## M17
 

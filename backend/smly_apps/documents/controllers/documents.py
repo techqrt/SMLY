@@ -1,5 +1,5 @@
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.decorators import api_view, parser_classes, permission_classes
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny
@@ -51,7 +51,7 @@ def _write(request, response, status_code: int = 200, method: str = "POST"):
 
 @SerializerValidations(serializer=CategoryList).validate
 def _categories(request: Request) -> Response:
-    return CategoryView().get_all_extract(request.params, request.scope)
+    return CategoryView().get_all_extract(request.params, request.scope, request.user)
 
 
 @SerializerValidations(serializer=request_of.CreateDocumentCategorySerializer).validate
@@ -77,7 +77,8 @@ _all, _mine = _listing(False), _listing(True)
 
 @SerializerValidations(serializer=request_of.UploadDocumentSerializer).validate
 def _upload(request: Request) -> Response:
-    return DocumentView().create_extract(request.params, request.scope, request.user)
+    key = request.headers.get("Idempotency-Key", "")
+    return DocumentView().create_extract(request.params, key, request.scope, request.user)
 
 
 @SerializerValidations(serializer=request_of.UpdateDocumentSerializer).validate
@@ -110,6 +111,7 @@ class DocumentController:
     @_list_schema("documents_list", SORT, FILTERS, DocumentListResponse)
     @extend_schema(
         methods=["POST"], request={"multipart/form-data": request_of.UploadDocumentSerializer},
+        parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER, required=False)],
         responses=SwaggerPage.response(response=DocumentResponse, status_code=201), tags=TAGS,
     )
     @api_view(["GET", "POST"])
@@ -135,6 +137,12 @@ class DocumentController:
         if request.method == "DELETE":
             return DocumentView().archive_extract(request.scope, request.user, document_id)
         return DocumentView().get_extract(request.scope, request.user, document_id)
+
+    @extend_schema(methods=["POST"], request=None, responses=DocumentResponse, tags=TAGS)
+    @api_view(["POST"])
+    @permission_classes([CanManage])
+    def restore(request: Request, document_id: int) -> Response:
+        return DocumentView().restore_extract(request.scope, request.user, document_id)
 
     @extend_schema(methods=["GET"], responses=LinkResponse, tags=TAGS)
     @api_view(["GET"])

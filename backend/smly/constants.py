@@ -176,6 +176,7 @@ class Constants:
     amenity_inactive = "This amenity is not open for booking"
     amenity_booking_state = "This cannot be done in the booking's present state"
     document_archived = "This document has been archived"
+    document_not_archived = "This document is not archived"
     document_category_inactive = "This category is no longer in use"
     work_wrong_state = "This cannot be done in the work order's present state"
     work_complaint_closed = "This complaint is already closed"
