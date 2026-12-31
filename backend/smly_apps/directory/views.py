@@ -4,6 +4,7 @@ from rest_framework import status
 
 from smly_apps.access.permission_registry import Perm
 from smly_apps.audit.writer import record_audit
+from smly_apps.common.exceptions import Conflict
 from smly_apps.common.mapper import map_rows
 from smly_apps.common.pagination import GetAll, apply_list_params, paginate
 from smly_apps.common.responses import success_response
@@ -54,6 +55,15 @@ class DirectoryView:
         })
 
 
+def _require_new(row: EmergencyContact) -> None:
+    """The same name and number twice is a repeated press, not a second contact."""
+    same = EmergencyContact.objects.filter(
+        society_id=row.society_id, name__iexact=row.name, phone=row.phone, is_active=True
+    ).exclude(pk=row.pk)
+    if row.is_active and same.exists():
+        raise Conflict("This contact is already listed")
+
+
 class ContactView:
     data_get = "Data fetched successfully"
     data_create = "Contact added successfully"
@@ -74,6 +84,7 @@ class ContactView:
         society_id = values.pop("society_id")
         with transaction.atomic():
             society = lock_society(allowed, society_id)
+            _require_new(EmergencyContact(society=society, **values))
             row = EmergencyContact.objects.create(society=society, **values)
             record_audit(
                 action="emergency_contact_added", entity=row, actor=actor,
@@ -90,6 +101,9 @@ class ContactView:
             )
             if row is None:
                 raise Http404
+            if {"name", "phone", "is_active"} & set(changes):
+                after = {n: changes.get(n, getattr(row, n)) for n in ("name", "phone", "is_active")}
+                _require_new(EmergencyContact(pk=row.pk, society_id=row.society_id, **after))
             apply_changes(
                 row, changes, actor, "emergency_contact_updated",
                 organization_id=row.organization_id, society_id=row.society_id,

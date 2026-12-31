@@ -9,6 +9,7 @@ python-decouple==3.8
 openpyxl==3.1.5
 defusedxml==0.7.1
 reportlab==5.2.0
+pillow==13.0.0
 # Shapes Hindi text in PDFs.
 uharfbuzz==0.57.0
 cryptography==51.0.1

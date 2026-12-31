@@ -119,7 +119,62 @@ class InviteTests(MeetingTestCase):
         self.api(self.admin, "patch", url, {"place": "Hall"}, 409)
 
 
+class ChangeTests(MeetingTestCase):
+    def test_a_repeated_press_calls_one_meeting(self):
+        when = self.clock(days=3)
+        self.meet(starts_at=when)
+        self.meet(starts_at=when, title="agm", expected=409)
+        self.meet(starts_at=when, title="Other")
+
+    def test_a_started_meeting_keeps_its_details(self):
+        row = self.meet()
+        url = self.start(row)
+        for change in ({"title": "New"}, {"place": "Hall"}, {"starts_at": self.clock(days=2)}):
+            self.api(self.admin, "patch", url, change, 409)
+        self.api(self.admin, "patch", url, {"resident_ids": [self.other_one.pk]})
+        self.assertEqual(self.told("Meeting"), {self.resident.pk})
+        self.assertEqual(self.told("Meeting invitation withdrawn"), set())
+
+    def test_a_removed_person_is_told(self):
+        row = self.meet()
+        self.api(self.admin, "patch", f"{row['meetingId']}/", {"resident_ids": [self.other_one.pk]})
+        self.assertEqual(self.told("Meeting invitation withdrawn"), {self.resident.pk})
+
+    def test_a_new_resident_is_asked_to_coming_meetings_for_all(self):
+        row = self.meet(resident_ids=[], all_residents=True)
+        named = self.meet(title="Committee")
+        third = make_flats(self.green, ["103"])[0]
+        body = {"flat_id": third.pk, "relation": "owner", "name": "New", "phone": "9400000009", "lives_here": True}
+        with self.captureOnCommitCallbacks(execute=True):
+            self.data(self.call(self.admin, "post", "/api/v1/users/residents/", body), 201)
+        newcomer = Resident.objects.get(user__phone="+919400000009").user
+        self.assertIn(newcomer.pk, self.told("Meeting"))
+        self.api(newcomer, "get", f"{row['meetingId']}/")
+        self.api(newcomer, "get", f"{named['meetingId']}/", expected=404)
+
+
 class MinutesTests(MeetingTestCase):
+    def test_a_file_added_after_publishing_is_announced_and_can_go(self):
+        row = self.meet()
+        url = f"{row['meetingId']}/"
+
+        def upload():
+            with self.captureOnCommitCallbacks(execute=True):
+                response = self.client_class().post(
+                    f"{BASE}{url}files/", {"file": SimpleUploadedFile("a.pdf", PDF)},
+                    HTTP_AUTHORIZATION=f"Bearer {access_token_for(self.admin)}",
+                )
+            return response.json()["data"]["fileId"]
+
+        before = upload()
+        self.start(row)
+        self.api(self.admin, "put", f"{url}minutes/", {"minutes": "Done"})
+        self.api(self.admin, "post", f"{url}minutes/publish/", {})
+        late = upload()
+        self.assertEqual(self.told("Meeting file added"), {self.resident.pk})
+        self.api(self.admin, "delete", f"{url}files/{before}/", expected=409)
+        self.api(self.admin, "delete", f"{url}files/{late}/")
+
     def test_draft_publish_then_only_amend(self):
         row = self.meet()
         url = f"{row['meetingId']}/"

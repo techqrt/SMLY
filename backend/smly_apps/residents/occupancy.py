@@ -10,6 +10,7 @@ from smly_apps.attendance.release import release_empty_flat
 from smly_apps.access.models import Membership, Role
 from smly_apps.audit.writer import record_audit
 from smly_apps.common.exceptions import Conflict
+from smly_apps.meetings.joining import join_upcoming
 from smly_apps.residents.models import Occupancy, Resident
 from smly_apps.service_providers.models import ServiceBooking
 from smly_apps.service_providers.release import MOVED_OUT, cancel_open
@@ -36,6 +37,7 @@ def occupy(resident: Resident, flat: Flat, actor, **fields) -> Occupancy:
     occupancy = Occupancy.objects.create(society=resident.society, resident=resident, flat=flat, **fields)
     _audit("occupancy_started", occupancy, actor, {"flat_id": flat.pk, "relation": occupancy.relation})
     sync_roles(resident)
+    join_upcoming(resident)
     return occupancy
 
 

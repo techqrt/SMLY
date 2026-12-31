@@ -6,6 +6,7 @@ from smly_apps.access.holders import holders_of
 from smly_apps.access.models import Membership, Role
 from smly_apps.access.permission_registry import Perm
 from smly_apps.accounts.models import UserSession
+from smly_apps.attendance.release import close_staff_attendance
 from smly_apps.audit.writer import record_audit
 from smly_apps.complaints.release import release
 from smly_apps.notifications.events import publish
@@ -27,6 +28,7 @@ def leave(staff: Staff, on: date, actor) -> None:
     audit("staff_left", staff, actor, {"left_on": staff.left_on})
     cancel_future_shifts(staff, actor)
     close_open_shifts(staff, actor)
+    close_staff_attendance(staff, actor)
     # Work orders first: finishing one also touches its complaint, in that order.
     orders = release_orders(actor, assigned_staff=staff)
     complaints = release(actor, assigned_staff=staff)

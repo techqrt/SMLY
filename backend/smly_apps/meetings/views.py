@@ -12,6 +12,7 @@ from smly_apps.accounts.models import User
 from smly_apps.audit.writer import record_audit
 from smly_apps.common.exceptions import Conflict
 from smly_apps.common.files import IMAGES, LINK_SECONDS, PDF, PNG, check_upload, download, make_token, read_token
+from smly_apps.common.images import without_metadata
 from smly_apps.common.mapper import map_rows
 from smly_apps.common.pagination import GetAll, apply_list_params, paginate
 from smly_apps.common.responses import success_response
@@ -149,6 +150,11 @@ class MeetingView:
             _local(values, zone_of(society))
             _check_times(values["starts_at"], values["ends_at"], new_start=True)
             invited = _invited(society.pk, values["all_residents"], resident_ids)
+            if Meeting.objects.filter(
+                society=society, title__iexact=values["title"], starts_at=values["starts_at"],
+                cancelled_at__isnull=True,
+            ).exists():
+                raise Conflict("This meeting is already called for that time")
             meeting = Meeting.objects.create(
                 society=society, created_by=actor, reminded_at=_reminded(values["starts_at"]), **values
             )
@@ -167,26 +173,34 @@ class MeetingView:
             meeting = _open(_locked(scope, meeting_id))
             _local(changes, zone_of(meeting.society))
             changed = [n for n, v in changes.items() if getattr(meeting, n) != v]
+            started = meeting.starts_at <= timezone.now()
+            if started and set(changed) & set(NEWS):
+                raise Conflict("This meeting has started. Its details can no longer change")
             for name in changed:
                 setattr(meeting, name, changes[name])
             _check_times(meeting.starts_at, meeting.ends_at, new_start="starts_at" in changed)
             if "starts_at" in changed:
                 meeting.reminded_at = _reminded(meeting.starts_at)
-            added, removed = set(), 0
+            added, removed = set(), []
             if resident_ids is not None or changes.get("all_residents"):
                 invited = _invited(meeting.society_id, meeting.all_residents, resident_ids or [])
                 already = set(meeting.invitees.values_list("resident_id", flat=True))
                 added = invited - already
-                removed, _ = meeting.invitees.exclude(resident_id__in=invited).delete()
+                gone = meeting.invitees.exclude(resident_id__in=invited)
+                removed = list(gone.values_list("resident_id", flat=True))
+                gone.delete()
                 _add_invitees(meeting, added)
             meeting.save()
             if changed or added or removed:
-                _audit("changed", meeting, actor, {"fields": changed, "added": len(added), "removed": removed})
+                _audit("changed", meeting, actor, {"fields": changed, "added": len(added), "removed": len(removed)})
             if set(changed) & set(NEWS):
                 before = set(meeting.invitees.values_list("resident_id", flat=True)) - added
                 tell(meeting, "changed", "Meeting changed", before)
-            if added:
+            # Nobody is called to, or withdrawn from, a meeting that has already started.
+            if added and not started:
                 tell(meeting, "invited", "Meeting", added)
+            if removed and not started:
+                tell(meeting, "removed", "Meeting invitation withdrawn", removed)
         return success_response(self.data_update, self._data(meeting, scope))
 
     def cancel_extract(self, scope: TenantScope, actor, meeting_id: int):
@@ -269,23 +283,28 @@ class MeetingFileView:
             if meeting.files.filter(removed_at__isnull=True).count() >= MAX_FILES:
                 raise Conflict(f"A meeting can have at most {MAX_FILES} files")
             upload.name = f"{uuid.uuid4().hex}{suffix}"
+            if content_type in IMAGES:
+                stored = without_metadata(upload)
+                stored.name, upload = upload.name, stored
             row = MeetingFile.objects.create(
                 society_id=meeting.society_id, organization_id=meeting.organization_id, meeting=meeting,
                 file=upload, name=name, content_type=content_type, size=upload.size, uploaded_by=actor,
             )
             _audit("file_added", meeting, actor, {"file": name})
+            if meeting.minutes_published_at:
+                tell(meeting, "minutes", "Meeting file added")
         data = {"fileId": row.pk, "name": name, "contentType": content_type, "size": row.size}
         return success_response(self.data_add, data, status.HTTP_201_CREATED)
 
     def remove_extract(self, scope: TenantScope, actor, meeting_id: int, file_id: int):
         with transaction.atomic():
             meeting = _locked(scope, meeting_id)
-            # Published minutes are the record, so their papers stay with them.
-            if meeting.minutes_published_at:
-                raise Conflict("The minutes are published, so files stay")
             row = meeting.files.filter(pk=file_id, removed_at__isnull=True).first()
             if row is None:
                 raise Http404
+            # Published minutes are the record, so the papers they were published with stay.
+            if meeting.minutes_published_at and row.created_at <= meeting.minutes_published_at:
+                raise Conflict("The minutes are published, so files stay")
             row.removed_at = timezone.now()
             row.save(update_fields=["removed_at", "updated_at"])
             _audit("file_removed", meeting, actor, {"file": row.name})

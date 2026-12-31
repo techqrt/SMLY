@@ -449,3 +449,15 @@ archive, with access limited and audited.
 - A stopped run's complete set is kept and marked completed (a restored database shows the run it
   came from as unfinished); a partial set is removed.
 - A wrong sign-in code is recorded as `login_failed`, once per counted try.
+
+## ADR 125 — Directory, attendance and meeting safeguards (2026-12-31, user approved)
+- A worker's phone number joins a flat to a profile only when the typed name matches the stored
+  one. A refusal shows nothing about the worker.
+- Worker photos and meeting pictures are redrawn with Pillow (now pinned), dropping hidden data.
+  Unreadable pictures and those over 50 megapixels are refused.
+- A forgotten check-out is closed with a given time between entry and now, also with the feature
+  off. A mistaken staff mark is cancelled, never deleted; only an admin corrects times.
+- Only an admin edits a worker's name or kind, or removes a photo. A phone is not edited.
+- A started meeting's title, agenda, place and times are fixed. Invitees may still change, unannounced.
+- New residents join coming meetings that are for all residents.
+- An SOS is always accepted; the reply says when no guard account was reached.

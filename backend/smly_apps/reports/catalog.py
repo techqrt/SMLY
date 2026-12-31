@@ -385,7 +385,9 @@ def attendance_report(period: Period, group_by: str = "month") -> Report:
     shifts = GuardShift.objects.filter(
         society=period.society, cancelled_at__isnull=True, **period.during("starts_at")
     )
-    stays = StaffAttendance.objects.filter(society=period.society, **period.dated("day"))
+    stays = StaffAttendance.objects.filter(
+        society=period.society, cancelled_at__isnull=True, **period.dated("day")
+    )
     now = dt.datetime.now(dt.UTC)
 
     def state(shift) -> str:

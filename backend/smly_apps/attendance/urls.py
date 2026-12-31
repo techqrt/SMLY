@@ -10,6 +10,7 @@ from smly_apps.attendance.controllers import (
 urlpatterns = [
     path("staff/", StaffAttendanceController.collection),
     path("staff/roster/", StaffAttendanceController.roster),
+    path("staff/<int:attendance_id>/", StaffAttendanceController.detail),
     path("staff/<int:attendance_id>/check-out/", StaffAttendanceController.check_out),
     path("workers/", WorkerController.collection),
     path("workers/<int:worker_id>/", WorkerController.detail),

@@ -17,13 +17,14 @@ from smly_apps.attendance import serializers as shapes
 from smly_apps.attendance.views.files import WorkerPhotoView
 from smly_apps.attendance.views.staff import StaffAttendanceView
 from smly_apps.attendance.views.workers import WorkerView
-from smly_apps.common.permissions import IsMember, has_permission
+from smly_apps.common.permissions import IsMember, by_method, has_permission
 from smly_apps.common.serializer_validations import SerializerValidations
 from smly_apps.common.swagger import SwaggerPage, envelope, page_of
 
 TAGS = ["attendance"]
 CanMarkStaff = has_permission(Perm.attendance_record, Perm.attendance_manage)
 CanRunGate = has_permission(Perm.attendance_record)
+CanCorrect = has_permission(Perm.attendance_manage)
 
 Attendance = envelope("StaffAttendance", shapes.AttendanceData())
 Roster = envelope("StaffRoster", shapes.RosterData(many=True))
@@ -55,6 +56,28 @@ def _attendance(request: Request) -> Response:
 @SerializerValidations(serializer=shapes.MarkInSerializer).validate
 def _mark_in(request: Request) -> Response:
     return StaffAttendanceView().mark_in_extract(request.params, request.scope, request.user)
+
+
+@SerializerValidations(serializer=shapes.CheckOutSerializer).validate
+def _mark_out(request: Request, attendance_id: int) -> Response:
+    return StaffAttendanceView().mark_out_extract(request.params, request.scope, request.user, attendance_id)
+
+
+@SerializerValidations(serializer=shapes.CorrectAttendanceSerializer).validate
+def _correct(request: Request, attendance_id: int) -> Response:
+    return StaffAttendanceView().correct_extract(
+        request.params.changes, request.scope, request.user, attendance_id
+    )
+
+
+@SerializerValidations(serializer=shapes.CheckOutSerializer).validate
+def _worker_out(request: Request, worker_id: int) -> Response:
+    return WorkerView().check_out_extract(request.params, request.scope, request.user, worker_id)
+
+
+@SerializerValidations(serializer=shapes.UpdateWorkerSerializer).validate
+def _edit_worker(request: Request, worker_id: int) -> Response:
+    return WorkerView().edit_extract(request.params.changes, request.scope, request.user, worker_id)
 
 
 @SerializerValidations(serializer=shapes.WorkerList).validate
@@ -107,11 +130,20 @@ class StaffAttendanceController:
     def roster(request: Request) -> Response:
         return _roster(request)
 
-    @extend_schema(request=None, responses=Attendance, tags=TAGS)
+    @extend_schema(request=shapes.CheckOutSerializer, responses=Attendance, tags=TAGS)
     @api_view(["POST"])
     @permission_classes([CanMarkStaff])
     def check_out(request: Request, attendance_id: int) -> Response:
-        return StaffAttendanceView().mark_out_extract(request.scope, request.user, attendance_id)
+        return _mark_out(request, attendance_id=attendance_id)
+
+    @extend_schema(methods=["PATCH"], request=shapes.CorrectAttendanceSerializer, responses=Attendance, tags=TAGS)
+    @extend_schema(methods=["DELETE"], responses=Attendance, tags=TAGS)
+    @api_view(["PATCH", "DELETE"])
+    @permission_classes([by_method(PATCH=CanCorrect, DELETE=CanMarkStaff)])
+    def detail(request: Request, attendance_id: int) -> Response:
+        if request.method == "PATCH":
+            return _correct(request, attendance_id=attendance_id)
+        return StaffAttendanceView().cancel_extract(request.scope, request.user, attendance_id)
 
 
 class WorkerController:
@@ -123,10 +155,13 @@ class WorkerController:
     def collection(request: Request) -> Response:
         return _add_worker(request) if request.method == "POST" else _workers(request)
 
-    @extend_schema(parameters=[shapes.RemoveWorkerSerializer], responses=Removed, tags=TAGS)
-    @api_view(["DELETE"])
-    @permission_classes([IsMember])
+    @extend_schema(methods=["DELETE"], parameters=[shapes.RemoveWorkerSerializer], responses=Removed, tags=TAGS)
+    @extend_schema(methods=["PATCH"], request=shapes.UpdateWorkerSerializer, responses=Worker, tags=TAGS)
+    @api_view(["PATCH", "DELETE"])
+    @permission_classes([by_method(PATCH=CanCorrect, DELETE=IsMember)])
     def detail(request: Request, worker_id: int) -> Response:
+        if request.method == "PATCH":
+            return _edit_worker(request, worker_id=worker_id)
         return _remove_worker(request, worker_id=worker_id)
 
     @extend_schema(request=shapes.BlockWorkerSerializer, responses=Worker, tags=TAGS)
@@ -147,11 +182,11 @@ class WorkerController:
     def check_in(request: Request, worker_id: int) -> Response:
         return WorkerView().check_in_extract(request.scope, request.user, worker_id)
 
-    @extend_schema(request=None, responses=Entry, tags=TAGS)
+    @extend_schema(request=shapes.CheckOutSerializer, responses=Entry, tags=TAGS)
     @api_view(["POST"])
-    @permission_classes([CanRunGate])
+    @permission_classes([CanMarkStaff])
     def check_out(request: Request, worker_id: int) -> Response:
-        return WorkerView().check_out_extract(request.scope, request.user, worker_id)
+        return _worker_out(request, worker_id=worker_id)
 
     @_list_schema("attendance_workers_history", "WorkerEntry", shapes.WorkerEntryData, shapes.ENTRY_SORT, {})
     @api_view(["GET"])
@@ -165,10 +200,13 @@ class WorkerPhotoController:
         methods=["POST"], request={"multipart/form-data": shapes.PhotoSerializer}, responses=Saved, tags=TAGS
     )
     @extend_schema(methods=["GET"], responses=Link, tags=TAGS)
-    @api_view(["GET", "POST"])
+    @extend_schema(methods=["DELETE"], responses=Saved, tags=TAGS)
+    @api_view(["GET", "POST", "DELETE"])
     @parser_classes([MultiPartParser])
-    @permission_classes([IsMember])
+    @permission_classes([by_method(GET=IsMember, POST=IsMember, DELETE=CanCorrect)])
     def photo(request: Request, worker_id: int) -> Response:
+        if request.method == "DELETE":
+            return WorkerPhotoView().remove_extract(request.scope, request.user, worker_id)
         if request.method == "POST":
             return _photo(request, worker_id=worker_id)
         return WorkerPhotoView().link_extract(request.scope, request.user, worker_id)

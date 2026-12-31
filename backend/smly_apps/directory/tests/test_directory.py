@@ -4,6 +4,7 @@ from unittest import mock
 from django.utils import timezone
 
 from smly.constants import Roles
+from smly_apps.access.models import Membership
 from smly_apps.audit.models import AuditLog
 from smly_apps.directory.models import EmergencyContact
 from smly_apps.maintenance.tests.test_maintenance import make_flats
@@ -71,7 +72,18 @@ class ContactTests(DirectoryTestCase):
         self.assertTrue(AuditLog.objects.filter(action="emergency_contact_updated").exists())
 
     def test_a_phone_needs_digits(self):
-        self.contact(expected=400, phone="call me")
+        for phone in ("call me", "+++", "(((", "- - 1"):
+            self.contact(expected=400, phone=phone)
+
+    def test_the_same_contact_is_not_listed_twice(self):
+        row = self.contact()
+        self.contact(expected=409, name="ambulance")
+        other = self.contact(name="Police", kind="police", phone="108")
+        url = f"{CONTACTS}{other['contactId']}/"
+        self.data(self.call(self.admin, "patch", url, {"name": "Ambulance"}), 409)
+        self.data(self.call(self.admin, "delete", f"{CONTACTS}{row['contactId']}/"))
+        self.contact()
+        self.data(self.call(self.admin, "patch", f"{CONTACTS}{row['contactId']}/", {"is_active": True}), 409)
 
 
 class DirectoryTests(DirectoryTestCase):
@@ -118,6 +130,14 @@ class DirectoryTests(DirectoryTestCase):
 
 
 class SosTests(DirectoryTestCase):
+    def test_says_when_no_guard_was_reached(self):
+        self.assertEqual(self.sos(self.resident)["guardsTold"], 1)
+        Membership.objects.filter(society=self.green, role__code=Roles.guard).update(is_active=False)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.call(self.neighbour, "post", SOS, {"flat_id": self.second.pk})
+        self.assertEqual(response.json()["data"]["guardsTold"], 0)
+        self.assertIn("No guard", response.json()["message"])
+
     def sos(self, user, flat=None, expected=201, **changes):
         with self.captureOnCommitCallbacks(execute=True):
             response = self.call(user, "post", SOS, {"flat_id": (flat or self.flat).pk, **changes})

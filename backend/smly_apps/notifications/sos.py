@@ -7,7 +7,9 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.exceptions import Throttled
 
+from smly.constants import Roles
 from smly_apps.access.holders import holders_of
+from smly_apps.access.models import Membership
 from smly_apps.access.permission_registry import Perm
 from smly_apps.audit.models import AuditLog
 from smly_apps.audit.writer import record_audit
@@ -24,6 +26,7 @@ WAIT = dt.timedelta(minutes=1)
 
 class SosView:
     data_sent = "Help has been called"
+    data_no_guard = "No guard could be alerted. Call the emergency numbers now"
 
     def raise_extract(self, params: dict, scope: TenantScope, actor):
         home = current_occupancies(actor, scope.society_ids).filter(lives_here=True, flat_id=params["flat_id"])
@@ -61,4 +64,12 @@ class SosView:
                 [society_group(flat.society_id, GUARD)], users=sorted(told), title=f"SOS: flat {place}",
                 body=body[:300], required=True, strict=True,
             )
-        return success_response(self.data_sent, {"flatId": flat.pk, "told": len(told)}, status.HTTP_201_CREATED)
+        guards = (
+            Membership.objects.filter(
+                society_id=flat.society_id, role__code=Roles.guard, is_active=True, user__is_active=True
+            ).exclude(user_id=actor.pk).values("user_id").distinct().count()
+        )
+        return success_response(
+            self.data_sent if guards else self.data_no_guard,
+            {"flatId": flat.pk, "told": len(told), "guardsTold": guards}, status.HTTP_201_CREATED,
+        )

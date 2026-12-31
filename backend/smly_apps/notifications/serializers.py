@@ -145,6 +145,7 @@ class SosSerializer(serializers.Serializer):
 class SosData(serializers.Serializer):
     flatId = serializers.IntegerField()
     told = serializers.IntegerField()
+    guardsTold = serializers.IntegerField()
 
 
 def _known_placeholders(value: str) -> str:

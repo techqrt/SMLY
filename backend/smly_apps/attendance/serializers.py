@@ -4,6 +4,8 @@ from rest_framework import serializers
 from smly_apps.accounts.identifiers import normalize_phone
 from smly_apps.attendance.models import DomesticWorker
 from smly_apps.common.pagination import get_all_serializer
+from smly_apps.community.serializers.request.posts import WallClockField
+from smly_apps.organizations.serializers.request.organization import ChangesSerializer
 
 STAFF_SORT = {"inAt": "in_at", "name": "staff__name"}
 STAFF_FILTERS = {"societyId": "society_id__exact", "staffId": "staff_id__exact"}
@@ -51,6 +53,20 @@ class RemoveWorkerSerializer(_Plain):
 
 class BlockWorkerSerializer(_Plain):
     flat_id = _id(required=False, allow_null=True, default=None)
+
+
+class CheckOutSerializer(_Plain):
+    out_at = WallClockField(required=False, allow_null=True, default=None)
+
+
+class CorrectAttendanceSerializer(ChangesSerializer):
+    in_at = WallClockField(required=False)
+    out_at = WallClockField(required=False, allow_null=True)  # null marks them in again
+
+
+class UpdateWorkerSerializer(ChangesSerializer):
+    name = serializers.CharField(max_length=150, required=False)
+    kind = serializers.ChoiceField(choices=DomesticWorker.Kind.values, required=False)
 
 
 class PhotoSerializer(_Plain):

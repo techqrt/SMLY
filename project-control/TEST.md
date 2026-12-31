@@ -52,51 +52,8 @@ Still not tested: real Redis, Razorpay, Firebase, SMS and email; 171 write opera
 not called with success; load; a mobile or web client; handover acknowledged by a second guard; a
 webhook from the gateway.
 
-## Added after the measurement: M21 part A
-Covered by 12 tests in `directory/tests`; not in the counts above.
-
-| API | Five ways real users may break it |
-|---|---|
-| `GET directory/` | Asks for another society's id; keeps reading after moving out; a provider's personal number is listed as the business number; staff who left are not marked as left and stay listed; a very large society returns every staff member and provider in one unpaged response |
-| `emergency-contacts/` GET, POST | A wrong number is typed and nobody verifies it; the same contact is added twice (no uniqueness); no contacts are ever added; a double tap creates duplicates (no idempotency key); text of only symbols such as `+++` passes the phone rule |
-| `emergency-contacts/{id}/` PATCH, DELETE | Two admins edit at once and the later one wins; the only ambulance number is removed; a removed contact is re-added as new instead of reactivated; a guard tries to correct a wrong number and cannot; a phone app shows a cached old number |
-| `POST notifications/sos/` | Pressed by a child or by mistake, with no cancel; pressed every minute as a prank; a tenant not marked as living in the flat is refused when it matters; no guard has the app open and push is not set up, so nobody sees it; the phone has no network and nothing tells the resident to call instead |
-
-## Added after the measurement: M21 part B
-Covered by 18 tests in `attendance/tests`; not in the counts above. `attendance/` is `api/v1/attendance/`.
-
-| API | Five ways real users may break it |
-|---|---|
-| `staff/` GET, POST; `staff/roster/` | Guard forgets to mark out and the person stays "in" for days; wrong person marked with no way to cancel; marking is done later from memory; an overnight stay counts only on the day it began; the roster is unpaged |
-| `staff/{id}/check-out/` | Double tap returns an error the app shows as a failure; never pressed; pressed for the wrong row; no way to correct the time; the staff member left the job while still marked in |
-| `workers/` GET, POST | Same person added under two phone numbers; a mistyped phone joins another worker's profile; no way to edit a wrong name or kind; a resident tries phone numbers to learn workers' names; a worker without a phone cannot be added |
-| `workers/{id}/` DELETE; `block/`, `unblock/` | Resident expects "block" to stop the worker society-wide; an admin's block is forgotten; a family member undoes another's block; the worker is removed while inside; no reason is recorded for a block |
-| `workers/{id}/check-in/`, `check-out/` | Guard picks the wrong worker with the same name; lets someone in without the app; forgets check-out, so the next check-in is refused; presses twice on a slow network; the switch is turned off while workers are inside |
-| `workers/{id}/photo/`, `files/{token}/` | A wrong face is uploaded and the flat cannot replace it; a large camera photo exceeds 5 MB; iPhone HEIC is refused; the link is shared within its five minutes; no photo at all, so identity is not checked |
-| `workers/{id}/history/` | Read as proof of hours for pay although check-outs are missed; a resident expects visits from before they added the worker; dates read in the wrong timezone; a removed flat expects its old history; the admin reads a very long unfiltered list |
-
-## Added after the measurement: M21 part C
-Covered by 11 tests in `meetings/tests`; not in the counts above. `meetings/` is `api/v1/meetings/`.
-
-| API | Five ways real users may break it |
-|---|---|
-| `meetings/` GET, POST | Double tap calls two meetings (no idempotency key); "all residents" chosen by mistake and everyone is told; the wrong year is typed; a new resident never sees an all-residents meeting; two meetings booked in the same hall at once |
-| `meetings/{id}/` GET, PATCH, DELETE | Every small edit notifies everyone; removed invitees are not told; two admins edit and the later wins; cancelled by mistake with no undo; details changed after the meeting took place |
-| `{id}/minutes/`, `publish/`, `amend/` | Published too early with mistakes; a long draft lost because saving replaces all of it; minutes never published; amendments pile up and contradict; private matters written where all invitees read |
-| `{id}/files/`, `meeting-files/{token}/` | A file with personal data attached to an all-residents meeting; over 10 MB or a Word or Excel file is refused; a file added after publishing without notice; a link shared within its five minutes; a wrong file not removable after publishing |
-| Reminder job | Beat is not running and nobody is reminded; a resident muted society notices; a meeting moved twice reminds twice; the server is down through the 24 hours; the society timezone is set wrong so the shown time is off |
-
-## Added after the measurement: M22 common chat
-Covered by 12 tests in `chat/tests`; not in the counts above. `chat/` is `api/v1/chat/`.
-
-| API | Five ways real users may break it |
-|---|---|
-| `messages/` GET, POST | Abuse or rumours posted before an admin sees them; phone numbers or ID cards shared as text or photo; a slow network retry posts twice (no idempotency key); a new tenant reads old disputes; 20 a minute each is still a flood |
-| `messages/{id}/` DELETE; `report/` | Read already by everyone before removal; a push keeps the text on lock screens; a sender who moved out cannot remove their own; no admin is alerted to a report; one person reports many messages to bury real ones |
-| `mutes/` | A muted person still reads and gets pushes; a family member's account posts instead; the admin mutes a critic unfairly; no expiry, so a mute is forgotten; admins cannot be muted |
-| `read/`, `notifications/` | Unread count differs across two phones; a new member shows the whole history as unread; chat pushes turned off in the phone settings also silence SOS; the switch is per society, not per phone; marked read without being seen |
-| `messages/{id}/photo/`, `files/{token}/` | Offensive photo seen before removal; over 5 MB or HEIC refused; location data inside the photo is not stripped; screenshots outlive removal; link shared within five minutes |
-| `ws/chat/`, push task | A dropped socket misses messages unless the app fetches `after_id`; a busy room checks access for every socket on every message; thousands of pushes queue behind other jobs; Redis down means no live delivery; an admin switches the chat off while people are typing |
+## Added after the measurement: M21 and M22
+Not in the counts above. Their APIs, coverage and scenarios are under [M21](#m21) and [M22](#m22).
 
 ## Every API and how users may break it
 Columns: OK = a test got success, Refused = a test was refused, Invalid = a test sent bad input. The five scenarios are things to try; they are not confirmed bugs, and some may already be handled.
@@ -2408,3 +2365,462 @@ M20 totals: all 5 APIs called live for OK, refused and invalid cases, plus a bac
 
 Also seen, not counted: a society admin sees the address and device of an RWP admin on entries about their society.
 
+## M21
+
+Coverage here was recorded on 2026-12-31 from a run of all 768 automated tests. Paths are under
+`api/v1/`, except `ws/chat/`. Break tests run on a local server on 2026-12-31; results are under each group.
+
+### Directory
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `directory/` | yes | yes | **no** |
+
+1. [x] Asks for another society's id
+2. [x] Keeps reading after moving out
+3. [x] A provider's personal number is listed as the business number
+4. [x] Staff who left are not marked as left and stay listed
+5. [x] A very large society returns every staff member and provider in one unpaged response
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | Holds. Another or a missing society gets 404, junk ids 400. |
+| 2 | Holds. After moving out the same session gets 403. |
+| 3 | As designed: the number listed is the one the provider signs in with. The contact person's name is not shown. |
+| 4 | Holds for someone marked as left: they drop off at once. Someone never marked as left stays listed. |
+| 5 | Not paged. With 5,000 staff the reply was 259 KB and came back at once. |
+
+### Emergency contacts: list and add
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `directory/emergency-contacts/` | yes | **no** | **no** |
+| POST `directory/emergency-contacts/` | yes | yes | yes |
+
+1. [x] A wrong number is typed and nobody verifies it
+2. [x] The same contact is added twice (no uniqueness)
+3. [x] No contacts are ever added
+4. [x] A double tap creates duplicates (no idempotency key)
+5. [x] Text of only symbols such as `+++` passes the phone rule
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | Confirmed limit: any 3 to 20 digits and symbols are stored; nothing verifies a number. |
+| 2 | Confirmed: the same contact is stored twice (gap 7). |
+| 3 | The list is empty; nothing seeds it or reminds an admin. |
+| 4 | Confirmed: 5 simultaneous requests made 5 contacts (gap 7). |
+| 5 | Confirmed: `+++`, `(((` and `---` are accepted as phone numbers (gap 6). |
+
+### Emergency contacts: change and remove
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| PATCH `directory/emergency-contacts/{contact_id}/` | yes | yes | **no** |
+| DELETE `directory/emergency-contacts/{contact_id}/` | yes | yes | **no** |
+
+1. [x] Two admins edit at once and the later one wins
+2. [x] The only ambulance number is removed
+3. [x] A removed contact is re-added as new instead of reactivated
+4. [x] A guard tries to correct a wrong number and cannot
+5. [x] A phone app shows a cached old number
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | Confirmed: both edits succeed and the later one stays. |
+| 2 | Allowed with no warning. |
+| 3 | Adding again makes a new row. The old one can be reactivated with PATCH. |
+| 4 | As designed: guards, residents and another society are refused. |
+| 5 | Not testable on the server. The reply carries no cache header. |
+
+### Resident SOS
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| POST `notifications/sos/` | yes | yes | yes |
+
+1. [x] Pressed by a child or by mistake, with no cancel
+2. [x] Pressed every minute as a prank
+3. [x] A tenant not marked as living in the flat is refused when it matters
+4. [x] No guard has the app open and push is not set up, so nobody sees it
+5. [x] The phone has no network and nothing tells the resident to call instead
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | Confirmed: there is no way to cancel. |
+| 2 | One alert per flat per minute and no other cap; each one alerts guards and admins. A second press within the minute is 429, also for a family member. |
+| 3 | Confirmed: a resident not marked as living in the flat gets 404. |
+| 4 | Guards, admins and the household get an inbox entry. With no guard account the reply is still "Help has been called" (`told: 1`, gap 12). Real push not tried. |
+| 5 | Not testable on the server. With Redis down the alert was still accepted in under half a second. |
+
+### Staff attendance: mark in and lists
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `attendance/staff/` | yes | **no** | yes |
+| POST `attendance/staff/` | yes | yes | yes |
+| GET `attendance/staff/roster/` | yes | **no** | **no** |
+
+1. [x] Guard forgets to mark out and the person stays "in" for days
+2. [x] Wrong person marked with no way to cancel
+3. [x] Marking is done later from memory
+4. [x] An overnight stay counts only on the day it began
+5. [x] The roster is unpaged
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | Confirmed: still "in" three days later, and cannot be marked in again (gap 3). |
+| 2 | Confirmed: a mark cannot be cancelled or deleted (gap 4). |
+| 3 | The time is always the moment of the request; a time sent with it is ignored (gap 4). |
+| 4 | Confirmed: an overnight stay is in the report on the day it began only. |
+| 5 | Confirmed in code: the roster is not paged. Not tried at volume. |
+
+### Staff attendance: mark out
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| POST `attendance/staff/{attendance_id}/check-out/` | yes | **no** | yes |
+
+1. [x] Double tap returns an error the app shows as a failure
+2. [x] Never pressed
+3. [x] Pressed for the wrong row
+4. [x] No way to correct the time
+5. [x] The staff member left the job while still marked in
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | The second press gets 409 "already marked out"; the app should treat it as done. |
+| 2 | The row stays open with no limit (gap 3). |
+| 3 | A wrong mark-out cannot be undone (gap 4). |
+| 4 | Confirmed: no correction of either time (gap 4). |
+| 5 | The row stays open and the person leaves the roster, so the gate cannot find it there (gap 13). Marking out by id still works. |
+
+### Domestic workers: list and add
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `attendance/workers/` | yes | **no** | yes |
+| POST `attendance/workers/` | yes | yes | yes |
+
+1. [x] Same person added under two phone numbers
+2. [x] A mistyped phone joins another worker's profile
+3. [x] No way to edit a wrong name or kind
+4. [x] A resident tries phone numbers to learn workers' names
+5. [x] A worker without a phone cannot be added
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | Confirmed: two phone numbers make two profiles. |
+| 2 | Confirmed: the flat gets the other worker under the stored name, not the typed one (gap 1). |
+| 3 | Confirmed: no edit route (405) (gap 5). |
+| 4 | Confirmed: adding a known number returns that worker's name and kind, and opens the photo (gap 1). |
+| 5 | As designed: a phone is required. Five simultaneous adds made one link. |
+
+### Domestic workers: remove and block
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| DELETE `attendance/workers/{worker_id}/` | yes | yes | **no** |
+| POST `attendance/workers/{worker_id}/block/` | yes | yes | **no** |
+| POST `attendance/workers/{worker_id}/unblock/` | yes | **no** | **no** |
+
+1. [x] Resident expects "block" to stop the worker society-wide
+2. [x] An admin's block is forgotten
+3. [x] A family member undoes another's block
+4. [x] The worker is removed while inside
+5. [x] No reason is recorded for a block
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | As designed: one flat's block does not stop entry for the others. |
+| 2 | An admin's block stays until lifted; nothing expires or reminds. |
+| 3 | Confirmed: any resident of the flat can lift it. |
+| 4 | Allowed. The worker stays "inside" with no flat, and check-out still works. |
+| 5 | Confirmed: no reason is stored; the flat sees only `blocked: true`. |
+
+### Worker gate entry
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| POST `attendance/workers/{worker_id}/check-in/` | yes | yes | yes |
+| POST `attendance/workers/{worker_id}/check-out/` | yes | **no** | yes |
+
+1. [x] Guard picks the wrong worker with the same name
+2. [x] Lets someone in without the app
+3. [x] Forgets check-out, so the next check-in is refused
+4. [x] Presses twice on a slow network
+5. [x] The switch is turned off while workers are inside
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | Two workers with one name differ by phone and flat in the guard's list. |
+| 2 | Not testable on the server. |
+| 3 | Confirmed: five days later check-in is 409 "already inside" (gap 3). |
+| 4 | Six simultaneous check-ins made one entry, the other five 409. Same for check-out. |
+| 5 | Confirmed: check-out is refused while switched off, and they are still inside when it is switched on (gap 3). |
+
+### Worker photo
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| POST `attendance/workers/{worker_id}/photo/` | yes | yes | yes |
+| GET `attendance/workers/{worker_id}/photo/` | yes | **no** | **no** |
+| GET `attendance/files/{token}/` | yes | **no** | **no** |
+
+1. [x] A wrong face is uploaded and the flat cannot replace it
+2. [x] A large camera photo exceeds 5 MB
+3. [x] IPhone HEIC is refused
+4. [x] The link is shared within its five minutes
+5. [x] No photo at all, so identity is not checked
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | Confirmed: the flat gets 409 on a second photo. An admin can replace it; nobody can remove it (gap 5). |
+| 2 | As designed: 400 over 5 MB. |
+| 3 | As designed: HEIC, PDF, text and empty files are 400. |
+| 4 | The link works without sign-in for five minutes, stops when the flat's link ends, and a changed link is 400. Location data inside a JPG is served unchanged (gap 2). |
+| 5 | Confirmed: check-in works with no photo. |
+
+### Worker history
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `attendance/workers/{worker_id}/history/` | yes | yes | **no** |
+
+1. [x] Read as proof of hours for pay although check-outs are missed
+2. [x] A resident expects visits from before they added the worker
+3. [x] Dates read in the wrong timezone
+4. [x] A removed flat expects its old history
+5. [x] The admin reads a very long unfiltered list
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | A missed check-out leaves `outAt` empty or a days-long visit (gap 3). |
+| 2 | Holds: a flat added later sees none of the earlier visits. |
+| 3 | Holds: an entry at 20:00 UTC is found under the next day in India. |
+| 4 | Holds: a removed flat gets 404. |
+| 5 | Holds: paged, 10 by default and 100 at most. |
+
+### Meetings: list and create
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `meetings/` | yes | **no** | **no** |
+| POST `meetings/` | yes | yes | yes |
+
+1. [x] Double tap calls two meetings (no idempotency key)
+2. [x] "all residents" chosen by mistake and everyone is told
+3. [x] The wrong year is typed
+4. [x] A new resident never sees an all-residents meeting
+5. [x] Two meetings booked in the same hall at once
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | Confirmed: two meetings (gap 7). Four simultaneous requests made four. |
+| 2 | Everyone is told at once. If `resident_ids` are sent along with `all_residents`, the ids are silently ignored. |
+| 3 | A past year or one after 2100 is refused; 2036 and 2099 are accepted. |
+| 4 | Confirmed: a new resident gets 404 on an upcoming all-residents meeting (gap 10). |
+| 5 | Accepted; places are free text and nothing checks them. |
+
+### Meetings: read, change and cancel
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `meetings/{meeting_id}/` | yes | yes | **no** |
+| PATCH `meetings/{meeting_id}/` | yes | **no** | yes |
+| DELETE `meetings/{meeting_id}/` | yes | yes | yes |
+
+1. [x] Every small edit notifies everyone
+2. [x] Removed invitees are not told
+3. [x] Two admins edit and the later wins
+4. [x] Cancelled by mistake with no undo
+5. [x] Details changed after the meeting took place
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | Adding a full stop to the title notified everyone. |
+| 2 | Confirmed: a removed invitee gets no notice and can no longer open it (gap 9). |
+| 3 | Confirmed: both edits succeed and the later one stays. |
+| 4 | Confirmed: cancel cannot be undone. |
+| 5 | Confirmed: place, title and invitees of a past meeting can be changed, with a "Meeting changed" notice (gap 8). |
+
+### Minutes
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| PUT `meetings/{meeting_id}/minutes/` | yes | yes | yes |
+| POST `meetings/{meeting_id}/minutes/publish/` | yes | **no** | yes |
+| POST `meetings/{meeting_id}/minutes/amend/` | yes | **no** | yes |
+
+1. [x] Published too early with mistakes
+2. [x] A long draft lost because saving replaces all of it
+3. [x] Minutes never published
+4. [x] Amendments pile up and contradict
+5. [x] Private matters written where all invitees read
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | Publishing before the start is 409. After publishing, only amendments. |
+| 2 | Confirmed: saving replaces the whole draft. |
+| 3 | The draft stays hidden from invitees; nothing reminds the admin. |
+| 4 | 110 amendments were accepted, each with a notice, and the meeting reply grew to 206 KB. Ten at once were all kept. |
+| 5 | As designed: every invitee reads published minutes; the draft is not shown to them. |
+
+### Meeting files
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| POST `meetings/{meeting_id}/files/` | yes | yes | **no** |
+| GET `meetings/{meeting_id}/files/{file_id}/` | yes | yes | **no** |
+| DELETE `meetings/{meeting_id}/files/{file_id}/` | **no** | **no** | **no** |
+| GET `meetings/meeting-files/{token}/` | yes | yes | **no** |
+
+1. [x] A file with personal data attached to an all-residents meeting
+2. [x] Over 10 MB or a Word or Excel file is refused
+3. [x] A file added after publishing without notice
+4. [x] A link shared within its five minutes
+5. [x] A wrong file not removable after publishing
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | Allowed with no warning; every invitee can download it. |
+| 2 | As designed: Word, Excel and files over 10 MB are 400. Eight simultaneous uploads stopped at five. |
+| 3 | Confirmed: accepted with no notice (gap 11). |
+| 4 | Works without sign-in for five minutes; a removed file's link stops at once. |
+| 5 | Confirmed: after publishing it cannot be removed, including one added after publishing (gap 11). |
+
+### Meeting reminders
+
+A scheduled job, not an API; `ReminderTests` covers it.
+
+1. [x] Beat is not running and nobody is reminded
+2. [x] A resident muted society notices
+3. [x] A meeting moved twice reminds twice
+4. [x] The server is down through the 24 hours
+5. [x] The society timezone is set wrong so the shown time is off
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | Not tried with a real beat. The task run by hand reminds once. |
+| 2 | A resident can turn society push off; the inbox entry is still made. |
+| 3 | Moving it to a new time sends a new reminder, as designed. |
+| 4 | Confirmed: a meeting whose start passed is never reminded. |
+| 5 | The notice shows the time in the society's set timezone, so a wrong setting shows a wrong time. |
+
+M21 totals: all 33 APIs called on a running server (PostgreSQL, Daphne, `fakeredis`), about 800
+requests, no 500 and no traceback. Another society could not read or change any of it, staff and
+provider sign-ins got no directory, and odd list input (including year 0001 and 9999) gave 400 or 200.
+The reminder job was run by hand. No product code changed.
+
+**Gaps found:**
+
+1. Adding a worker by phone number returns the stored worker's name and kind and opens their photo, to any flat that types the number. A mistyped number silently joins a stranger's profile.
+2. A worker photo keeps the data inside the file, including GPS location, and serves it to every flat that employs the worker.
+3. A missed check-out (worker or staff) stays open with no limit and blocks the next check-in. Switching the feature off makes check-out impossible.
+4. A staff attendance mark cannot be cancelled or corrected.
+5. A worker's name and kind cannot be edited, and a photo cannot be removed.
+6. `+++`, `(((` and `---` are accepted as emergency phone numbers.
+7. A repeated request makes a second emergency contact or a second meeting.
+8. A meeting that has already happened can be changed, and the invited are told it changed.
+9. A person removed from a meeting is not told.
+10. A resident who joins later does not see an upcoming meeting called for all residents.
+11. A file can be added after the minutes are published, with no notice, and then never removed.
+12. An SOS in a society with no guard account still answers "Help has been called" with no warning.
+13. A staff member who leaves while marked in keeps an open attendance row that the roster no longer shows.
+
+**Fixed (ADR 125, 2026-12-31):** all thirteen; 782 tests pass; retested live, no 500 or traceback.
+The result tables above describe the behaviour before the fixes. 1: a number registered under
+another name is refused with 409 and shows nothing. 2: worker photos and meeting pictures are
+redrawn without their hidden data. 3: a guard or admin can give the real `out_at` when closing an
+entry, also while the feature is off. 4: `DELETE attendance/staff/{id}/` cancels a mark (a guard
+only their own open one) and `PATCH` lets an admin correct the times. 5: an admin has `PATCH
+attendance/workers/{id}/` and `DELETE …/photo/`. 6: a phone needs three digits. 7: a repeated
+contact or meeting is 409. 8: a started meeting's details are fixed. 9: a removed person is told.
+10: a new resident is added to coming meetings for all residents. 11: a file added after
+publishing is announced and can be removed. 12: the SOS reply carries `guardsTold` and says when
+it is zero. 13: leaving marks the person out.
+
+The new operations and `DELETE meetings/{meeting_id}/files/{file_id}/` now have automated tests.
+
+## M22
+
+Coverage here was recorded on 2026-12-31 from a run of all 768 automated tests. Paths are under
+`api/v1/`, except `ws/chat/`. No scenario below has been run as a break test yet.
+
+### Messages
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `chat/messages/` | yes | yes | yes |
+| POST `chat/messages/` | yes | yes | yes |
+
+1. [ ] Abuse or rumours posted before an admin sees them
+2. [ ] Phone numbers or ID cards shared as text or photo
+3. [ ] A slow network retry posts twice (no idempotency key)
+4. [ ] A new tenant reads old disputes
+5. [ ] 20 a minute each is still a flood
+
+### Removing and reporting
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| DELETE `chat/messages/{message_id}/` | yes | yes | yes |
+| POST `chat/messages/{message_id}/report/` | yes | **no** | yes |
+| GET `chat/reports/` | yes | yes | **no** |
+
+1. [ ] Read already by everyone before removal
+2. [ ] A push keeps the text on lock screens
+3. [ ] A sender who moved out cannot remove their own
+4. [ ] No admin is alerted to a report
+5. [ ] One person reports many messages to bury real ones
+
+### Muting
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `chat/mutes/` | yes | **no** | **no** |
+| POST `chat/mutes/` | yes | yes | yes |
+| DELETE `chat/mutes/{mute_id}/` | yes | **no** | **no** |
+
+1. [ ] A muted person still reads and gets pushes
+2. [ ] A family member's account posts instead
+3. [ ] The admin mutes a critic unfairly
+4. [ ] No expiry, so a mute is forgotten
+5. [ ] Admins cannot be muted
+
+### Read position and chat pushes
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| POST `chat/read/` | yes | **no** | **no** |
+| PUT `chat/notifications/` | yes | **no** | **no** |
+
+1. [ ] Unread count differs across two phones
+2. [ ] A new member shows the whole history as unread
+3. [ ] Chat pushes turned off in the phone settings also silence SOS
+4. [ ] The switch is per society, not per phone
+5. [ ] Marked read without being seen
+
+### Chat photos
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| GET `chat/messages/{message_id}/photo/` | yes | yes | **no** |
+| GET `chat/files/{token}/` | yes | yes | **no** |
+
+1. [ ] Offensive photo seen before removal
+2. [ ] Over 5 MB or HEIC refused
+3. [ ] Location data inside the photo is not stripped
+4. [ ] Screenshots outlive removal
+5. [ ] Link shared within five minutes
+
+### Live delivery and push
+
+| API | OK | Refused | Invalid |
+|---|---|---|---|
+| WS `ws/chat/` | yes | **no** | **no** |
+
+1. [ ] A dropped socket misses messages unless the app fetches `after_id`
+2. [ ] A busy room checks access for every socket on every message
+3. [ ] Thousands of pushes queue behind other jobs
+4. [ ] Redis down means no live delivery
+5. [ ] An admin switches the chat off while people are typing

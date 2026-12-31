@@ -4,6 +4,10 @@
 
 ## Log
 
+- 2026-12-31: M21 fixes committed on `Rayyan`. Next: M22 break tests.
+- 2026-12-31: M21 gaps fixed (ADR 125, migration `attendance/0002`, `pillow` pinned), 782 tests pass, retested live. Not committed. Next: commit when asked, then M22 break tests.
+- 2026-12-31: M21 break tests run live: 13 gaps recorded in `TEST.md`, no code changed. Gap 1: a worker's name and photo open to anyone who types the phone number. Next: the user's decision on the fixes.
+- 2026-12-31: M21 and M22 break-test lists written in `TEST.md` (110 scenarios); 768 tests pass; no code changed. Not committed. Next: M21 break tests when asked.
 - 2026-12-31: M20 fixes committed on `Rayyan`. M21 and M22 have no break-test list.
 - 2026-12-31: M20 gaps fixed (ADR 124), 768 tests pass, retested live. Not committed. Next: commit when asked; M21 and M22 have no break-test list.
 - 2026-12-31: M20 break tests run: 10 gaps recorded in `TEST.md`, backup and restore drill passed, 19 system tests pass, no code changed. Next: the user's decision on the fixes.

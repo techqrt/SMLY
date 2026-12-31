@@ -1,9 +1,11 @@
 """Domestic workers: their one profile, the flats they serve, and the gate."""
+import unicodedata
+
 from django.db import transaction
 from django.http import Http404
 from django.utils import timezone
 from rest_framework import status
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from smly_apps.attendance.access import (
     WORKERS,
@@ -21,6 +23,8 @@ from smly_apps.common.pagination import GetAll, apply_list_params, paginate
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
 from smly_apps.notifications.events import publish
+from smly_apps.organizations.dates import local_time
+from smly_apps.organizations.views.common import apply_changes
 from smly_apps.residents.models import Occupancy
 from smly_apps.units.models import Flat
 from smly_apps.units.views.common import lock_society
@@ -37,6 +41,19 @@ def audit(action: str, worker: DomesticWorker, actor, values: dict | None = None
     )
 
 
+def _plain(name: str) -> str:
+    return " ".join(unicodedata.normalize("NFKC", name).split()).casefold()
+
+
+def left_at(entry, given, society):
+    """When they left: now, or the real time given for an entry nobody closed."""
+    now = timezone.now()
+    when = local_time(given, society) or now
+    if not entry.in_at <= when <= now:
+        raise ValidationError({"out_at": "Give a time after they came in and not in the future"})
+    return when
+
+
 def _flat_name(flat: Flat) -> str:
     return f"{flat.wing.name if flat.wing else flat.building.name}-{flat.number}"
 
@@ -49,6 +66,17 @@ class WorkerView:
     data_unblock = "Worker unblocked"
     data_in = "Checked in"
     data_out = "Checked out"
+    data_edit = "Worker updated"
+
+    def edit_extract(self, changes: dict, scope: TenantScope, actor, worker_id: int):
+        with transaction.atomic():
+            allowed = open_societies(managed(scope), WORKERS)
+            worker = self._locked(DomesticWorker.objects.filter(society_id__in=allowed), worker_id)
+            apply_changes(
+                worker, changes, actor, "worker_updated",
+                organization_id=worker.organization_id, society_id=worker.society_id,
+            )
+        return success_response(self.data_edit, self._data(worker, scope, actor))
 
     def get_all_extract(self, params: GetAll, scope: TenantScope, user):
         queryset = apply_list_params(
@@ -76,6 +104,9 @@ class WorkerView:
                 worker = DomesticWorker.objects.create(
                     society=society, name=params["name"], phone=params["phone"], kind=params["kind"]
                 )
+            elif _plain(worker.name) != _plain(params["name"]):
+                # A phone number alone must not show who it belongs to, or join a flat to a stranger.
+                raise Conflict("This phone number is registered under another name. Check both, or ask your admin")
             if WorkerFlat.objects.filter(worker=worker, flat=flat, ended_at__isnull=True).exists():
                 raise Conflict("This worker is already added to the flat")
             WorkerFlat.objects.create(society=society, worker=worker, flat=flat, added_by=actor)
@@ -136,15 +167,18 @@ class WorkerView:
             )
         return success_response(self.data_in, self._entry(row), status.HTTP_201_CREATED)
 
-    def check_out_extract(self, scope: TenantScope, actor, worker_id: int):
+    def check_out_extract(self, params: dict, scope: TenantScope, actor, worker_id: int):
         with transaction.atomic():
-            worker = self._locked(self._at_gate(scope), worker_id)
+            # Open even when the feature is switched off: someone inside must be able to leave.
+            at_gate = DomesticWorker.objects.filter(society_id__in=recorded(scope) | managed(scope))
+            worker = self._locked(at_gate, worker_id)
             row = WorkerEntry.objects.filter(worker=worker, out_at__isnull=True).first()
             if row is None:
                 raise Conflict("This worker is not inside")
-            row.out_at, row.checked_out_by = timezone.now(), actor
+            row.out_at = left_at(row, params["out_at"], worker.society)
+            row.checked_out_by = actor
             row.save(update_fields=["out_at", "checked_out_by", "updated_at"])
-            audit("worker_checked_out", worker, actor)
+            audit("worker_checked_out", worker, actor, {"out_at": row.out_at.isoformat()})
         return success_response(self.data_out, self._entry(row))
 
     def history_extract(self, params: GetAll, scope: TenantScope, user, worker_id: int):
