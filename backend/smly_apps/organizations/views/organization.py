@@ -8,8 +8,8 @@ from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
 from smly_apps.finance.currency import check_organization_currency
 from smly_apps.organizations.models import Organization
-from smly_apps.organizations.settings_registry import effective_settings
-from smly_apps.organizations.views.common import apply_changes
+from smly_apps.organizations.settings_registry import effective_settings, merged_settings
+from smly_apps.organizations.views.common import apply_changes, check_version
 
 ORGANIZATION_COLUMNS = {
     "id": "organizationId",
@@ -17,6 +17,7 @@ ORGANIZATION_COLUMNS = {
     "address": "address",
     "contact_phone": "contactPhone",
     "contact_email": "contactEmail",
+    "updated_at": "updatedAt",
 }
 
 
@@ -40,23 +41,29 @@ class OrganizationView:
     def update_extract(self, changes: dict, scope: TenantScope, actor, organization_id: int) -> Response:
         with transaction.atomic():
             organization = self._locked(scope, organization_id)
+            check_version(organization, changes)
             apply_changes(organization, changes, actor, "organization_updated", organization_id=organization.pk)
         return self.get_extract(scope, organization_id)
 
     def get_settings_extract(self, scope: TenantScope) -> Response:
         organization = self._own(scope).order_by("pk").first()
-        return success_response(self.data_get, effective_settings(organization.settings))
+        return success_response(self.data_get, self._settings(organization))
 
     def update_settings_extract(self, changes: dict, scope: TenantScope, actor) -> Response:
         with transaction.atomic():
             organization = self._locked(scope, min(scope.organization_ids))
-            merged = {**organization.settings, **changes}
+            check_version(organization, changes)
+            merged = merged_settings(organization.settings, changes)
             check_organization_currency(organization, merged)
             apply_changes(
                 organization, {"settings": merged}, actor, "organization_settings_updated",
                 organization_id=organization.pk,
             )
-        return success_response(self.data_settings, effective_settings(organization.settings))
+        return success_response(self.data_settings, self._settings(organization))
+
+    @staticmethod
+    def _settings(organization: Organization) -> dict:
+        return {**effective_settings(organization.settings), "updatedAt": organization.updated_at}
 
     @staticmethod
     def _own(scope: TenantScope):

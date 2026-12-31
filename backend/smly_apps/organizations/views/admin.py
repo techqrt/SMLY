@@ -9,12 +9,14 @@ from smly.constants import Constants, Roles
 from smly_apps.access.models import Membership, Role
 from smly_apps.accounts.models import User
 from smly_apps.accounts.provisioning import find_or_create_user
+from smly_apps.accounts.sender import deliver
 from smly_apps.audit.writer import record_audit
 from smly_apps.common.exceptions import Conflict
 from smly_apps.common.mapper import map_rows
 from smly_apps.common.pagination import GetAll, apply_list_params, paginate
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
+from smly_apps.complaints.release import release_admin
 from smly_apps.organizations.dataclasses.request import CreateAdminRequest
 from smly_apps.organizations.models import Society
 from smly_apps.organizations.views.common import apply_changes
@@ -60,13 +62,24 @@ class AdminView:
             role = self._assignable_role(params.role_id, society.organization_id)
             user = find_or_create_user(params.identifier, params.name)
             membership = self._assign(user, society, role, actor)
+            membership.entered_name = params.name
+            membership.save(update_fields=["entered_name", "updated_at"])
+        self._tell(user, society, role)
         return success_response(self.data_create, self._data(scope, membership.pk), status.HTTP_201_CREATED)
 
-    def status_extract(self, is_active: bool, scope: TenantScope, actor, admin_id: int) -> Response:
+    def status_extract(
+        self, is_active: bool, confirmed: bool, scope: TenantScope, actor, admin_id: int
+    ) -> Response:
         with transaction.atomic():
-            membership = self._admins(scope).select_for_update(of=("self",)).filter(pk=admin_id).first()
-            if membership is None:
+            found = self._admins(scope).filter(pk=admin_id).first()
+            if found is None:
                 raise Http404
+            # Locked first, so two removals cannot each count the other as the one that stays.
+            Society.objects.select_for_update(no_key=True).get(pk=found.society_id)
+            membership = self._admins(scope).select_for_update(of=("self",)).get(pk=admin_id)
+            added = is_active and not membership.is_active
+            if not is_active and not confirmed:
+                self._require_another_admin(membership)
             if is_active:
                 self._require_active_society(membership.society)
                 self._require_active_user(membership.user)
@@ -76,9 +89,33 @@ class AdminView:
                 membership, {"is_active": is_active}, actor, action,
                 organization_id=membership.organization_id, society_id=membership.society_id,
             )
+            if not is_active:
+                release_admin(actor, membership.user_id, membership.society_id)
+        if added:
+            self._tell(membership.user, membership.society, membership.role)
         if not is_active:
             return success_response(self.data_delete)
         return success_response(self.data_update, self._data(scope, admin_id))
+
+    @staticmethod
+    def _require_another_admin(membership: Membership) -> None:
+        if not (membership.is_active and membership.society.is_active and membership.role.code == Roles.society_admin):
+            return
+        others = Membership.objects.filter(
+            society_id=membership.society_id, role__code=Roles.society_admin, is_active=True, user__is_active=True
+        ).exclude(pk=membership.pk)
+        if not others.exists():
+            raise Conflict("This is the society's last admin. Send confirm=true to remove them anyway")
+
+    @staticmethod
+    def _tell(user: User, society: Society, role: Role) -> None:
+        """So a mistyped number or address learns of the access it was given. Call after commit."""
+        identifier, what = (user.phone, "phone number") if user.phone else (user.email, "email")
+        deliver(
+            identifier,
+            f"You now have the {role.name} role for {society.name} on SMLY. Sign in with this {what}. "
+            "If you did not expect this, do not sign in and ignore this.",
+        )
 
     @staticmethod
     def _admins(scope: TenantScope) -> QuerySet:

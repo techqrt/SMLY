@@ -100,7 +100,8 @@ def _pending(request: Request) -> Response:
 
 @SerializerValidations(serializer=request_of.CreateVisitSerializer).validate
 def _create(request: Request) -> Response:
-    return VisitView().create_extract(request.params, request.scope, request.user)
+    key = request.headers.get("Idempotency-Key", "")
+    return VisitView().create_extract(request.params, key, request.scope, request.user)
 
 
 @SerializerValidations(serializer=request_of.UpdateVisitSerializer).validate
@@ -126,6 +127,18 @@ def _photo(request: Request, visit_id: int) -> Response:
 @SerializerValidations(serializer=request_of.VisitUploadSerializer).validate
 def _document(request: Request, visit_id: int) -> Response:
     return VisitFileView().add_document_extract(request.params.file, request.scope, request.user, visit_id)
+
+
+@SerializerValidations(serializer=request_of.HideSerializer).validate
+def _hide_photo(request: Request, visit_id: int) -> Response:
+    return VisitFileView().hide_photo_extract(request.params, request.scope, request.user, visit_id)
+
+
+@SerializerValidations(serializer=request_of.HideSerializer).validate
+def _hide_document(request: Request, visit_id: int, document_id: int) -> Response:
+    return VisitFileView().hide_document_extract(
+        request.params, request.scope, request.user, visit_id, document_id
+    )
 
 
 @SerializerValidations(serializer=PassList).validate
@@ -227,6 +240,18 @@ class OcrNotConfigured(APIException):
 
 
 class VisitFileController:
+    @_write("POST", request_of.HideSerializer, envelope("VisitPhotoHidden"))
+    @api_view(["POST"])
+    @permission_classes([CanManage])
+    def hide_photo(request: Request, visit_id: int) -> Response:
+        return _hide_photo(request, visit_id=visit_id)
+
+    @_write("POST", request_of.HideSerializer, envelope("VisitDocumentHidden"))
+    @api_view(["POST"])
+    @permission_classes([CanManage])
+    def hide_document(request: Request, visit_id: int, document_id: int) -> Response:
+        return _hide_document(request, visit_id=visit_id, document_id=document_id)
+
     @_upload_schema("VisitPhoto", None)
     @api_view(["POST"])
     @parser_classes([MultiPartParser])

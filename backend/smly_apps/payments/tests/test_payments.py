@@ -51,7 +51,7 @@ class PaymentTestCase(MaintenanceTestCase):
     def save_account(self, expected=200, user=None, **changes):
         body = {
             "society_id": self.green.pk, "key_id": "rzp_test_abc", "key_secret": KEY_SECRET,
-            "webhook_secret": HOOK_SECRET, **changes,
+            "webhook_secret": HOOK_SECRET, "confirm": True, **changes,
         }
         return self.api(user or self.rwp, "put", "account/", body, expected)
 
@@ -135,6 +135,12 @@ class CashStillWorksTests(MaintenanceTestCase):
 
 
 class CheckoutTests(PaymentTestCase):
+    def test_no_order_for_a_deactivated_fund(self):
+        Fund.objects.filter(pk__in=Bill.objects.filter(pk=self.bill_row["billId"]).values("fund_id")).update(
+            is_active=False
+        )
+        self.initiate(expected=409)
+
     def test_the_server_sets_the_full_amount(self):
         order = self.initiate()
         self.assertEqual((order["amount"], order["amountPaise"], order["keyId"]), ("1000.00", 100000, "rzp_test_abc"))
@@ -459,11 +465,11 @@ class PaymentConcurrencyTests(TransactionTestCase):
         bill = self.send(self.rwp, BASE + "bills/", {
             "flat_id": flat.pk, "fund_id": fund.pk,
             "lines": [{"category_id": category["categoryId"], "amount": "100.00"}],
-        })[1]
+        }, HTTP_IDEMPOTENCY_KEY="race-bill")[1]
         client = self.client_for(self.rwp)
         client.put(PAY + "account/", {
             "society_id": self.society.pk, "key_id": "rzp_test_abc", "key_secret": KEY_SECRET,
-            "webhook_secret": HOOK_SECRET,
+            "webhook_secret": HOOK_SECRET, "confirm": True,
         }, format="json")
         self.order = self.send(self.resident, PAY + "initiate/", {"bill_id": bill["billId"]})[1]
 

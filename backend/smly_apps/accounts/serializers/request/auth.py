@@ -1,3 +1,5 @@
+import unicodedata
+
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from rest_framework import serializers
@@ -19,6 +21,10 @@ from smly_apps.accounts.models import User
 class PasswordField(serializers.CharField):
     def __init__(self, **kwargs) -> None:
         super().__init__(max_length=128, trim_whitespace=False, write_only=True, **kwargs)
+
+    def to_internal_value(self, data) -> str:
+        # Keyboards differ in how they type accents and Hindi marks; store and compare one form.
+        return unicodedata.normalize("NFC", super().to_internal_value(data))
 
 
 def check_password_strength(password: str, user: User | None = None) -> None:

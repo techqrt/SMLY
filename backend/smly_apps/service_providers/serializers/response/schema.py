@@ -29,6 +29,7 @@ class ProviderData(serializers.Serializer):
     isActive = serializers.BooleanField()
     averageRating = _text(allow_null=True)
     reviewCount = _int()
+    hiddenReviewCount = _int()
 
 
 class ProviderServiceData(serializers.Serializer):
@@ -81,6 +82,7 @@ class ReviewData(serializers.Serializer):
     createdAt = _time()
     bookingId = _int(required=False)
     hiddenAt = _time(required=False, allow_null=True)
+    hiddenReason = _text(required=False)
 
 
 class InvoiceData(serializers.Serializer):

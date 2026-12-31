@@ -55,6 +55,11 @@ class Broadcast(SocietyScopedModel):
     sent_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
     request_id = models.UUIDField()
     """Chosen by the client, so that sending a request twice sends once."""
+    withdrawn_at = models.DateTimeField(null=True, blank=True)
+    withdrawn_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    withdraw_reason = models.CharField(max_length=300, blank=True, default="")
 
     class Meta:
         db_table = "broadcasts"

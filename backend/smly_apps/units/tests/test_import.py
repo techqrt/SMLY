@@ -1,11 +1,17 @@
+import datetime as dt
 import io
+import re
 import zipfile
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.utils import timezone
 from openpyxl import Workbook
 from rest_framework.test import APIClient
 
 from smly_apps.audit.models import AuditLog
+from smly_apps.finance.models import Fund
+from smly_apps.maintenance.models import Bill
+from smly_apps.parking.models import ParkingAllocation, ParkingSlot
 from smly_apps.testsupport.factories import access_token_for
 from smly_apps.units.models import Building, Flat, Floor, Wing
 from smly_apps.units.tests.base import UNITS, UnitTestCase
@@ -113,3 +119,85 @@ class ExcelImportTests(ImportTestCase):
             archive.writestr("xl/worksheets/sheet1.xml", b"0" * (21 * 1024 * 1024))
         body = self.upload(buffer.getvalue(), name="units.xlsx", expected=400)
         self.assertIn("too large when unzipped", body["error"][0]["file"][0])
+
+
+class SpreadsheetDamageTests(ImportTestCase):
+    def test_dates_times_errors_and_fractions_are_refused(self):
+        rows = [("Court", "", 1, value, "", "") for value in (
+            dt.datetime(2026, 1, 12), dt.time(10, 30), True, "#REF!", 101.5, "12-Jan", "1.01E+03", "101.0", "Jan-12"
+        )]
+        body = self.xlsx(*rows, expected=400)
+        self.assertEqual(len(self.reasons(body)), len(rows))
+        self.assertEqual(self.counts(), (1, 1, 1, 1))
+
+    def test_usual_numbers_still_import(self):
+        rows = [("Court", "", 1, value, "", 950.5) for value in (101.0, "007", "12-1", "A-101", "G1", "१०१")]
+        self.assertEqual(self.xlsx(*rows)["data"]["flats"], 6)
+
+    def test_lost_letters_are_refused(self):
+        self.assertIn("CSV UTF-8", self.reasons(self.csv("????? ???,,1,101,,", expected=400))[0])
+        self.csv("Court,,1,101,?? ????,", expected=400)
+
+    def test_rows_past_the_declared_size_are_read(self):
+        body = self.upload(
+            _declared(b'<dimension ref="A1:F2"/>', [("Court", "", 1, n, "", "") for n in ("1", "2", "3")]),
+            name="units.xlsx",
+        )
+        self.assertEqual(body["data"]["flats"], 3)
+
+    def test_a_row_past_excels_limit_is_refused(self):
+        far = b'<row r="1048577"><c r="A1048577" t="inlineStr"><is><t>x</t></is></c></row></sheetData>'
+        content = _declared(b"", [("Court", "", 1, "1", "", "")], (b"</sheetData>", far))
+        self.assertIn("goes beyond row", self.upload(content, name="units.xlsx", expected=400)["error"][0]["file"][0])
+
+
+def _declared(dimension: bytes, rows: list, swap: tuple | None = None) -> bytes:
+    """A workbook whose sheet declares a size of our choosing."""
+    workbook = Workbook()
+    for row in (HEADER.split(","), *rows):
+        workbook.active.append(row)
+    made, out = io.BytesIO(), io.BytesIO()
+    workbook.save(made)
+    with zipfile.ZipFile(made) as source, zipfile.ZipFile(out, "w") as target:
+        for entry in source.infolist():
+            data = source.read(entry)
+            if entry.filename == "xl/worksheets/sheet1.xml":
+                data = re.sub(rb'<dimension ref="[^"]*"\s*/>', dimension, data)
+                data = data.replace(*swap) if swap else data
+            target.writestr(entry.filename, data)
+    return out.getvalue()
+
+
+class LookAlikeTests(ImportTestCase):
+    def test_look_alikes_are_the_same_flat(self):
+        for number in ("10\u200b1", "\ufeff101", "１０１", "101\u00ad", "101\u200d"):
+            with self.subTest(number=number):
+                self.post("flats/", {"floor_id": self.floor.pk, "number": number}, expected=409)
+        self.post("buildings/", {"society_id": self.green.pk, "name": "Ｔower\u200b"}, expected=409)
+        self.csv("Tower,A,1,１０１,,", expected=400)
+        self.post("flats/", {"floor_id": self.floor.pk, "number": "\u200b"}, expected=400)
+
+    def test_hindi_keeps_its_joiners(self):
+        name = "क्\u200dष भवन"
+        self.assertEqual(self.post("buildings/", {"society_id": self.green.pk, "name": name})["name"], name)
+
+
+class DeactivateFlatTests(UnitTestCase):
+    def test_parking_blocks_and_unpaid_bills_need_confirmation(self):
+        slot = ParkingSlot.objects.create(society=self.green, number="P1", slot_type="car")
+        parked = ParkingAllocation.objects.create(
+            society=self.green, slot=slot, flat=self.flat, starts_on=dt.date.today(), allocated_by=self.admin
+        )
+        path = f"flats/{self.flat.pk}/"
+        self.delete(path + "?confirm=true", expected=409)
+        ParkingAllocation.objects.filter(pk=parked.pk).update(ended_at=timezone.now())
+        fund = Fund.objects.create(society=self.green, name="Main", fund_type="maintenance")
+        Bill.objects.create(
+            society=self.green, number=1, flat=self.flat, fund=fund, period=dt.date.today().replace(day=1),
+            issue_date=dt.date.today(), due_date=dt.date.today(), charges_total=100,
+        )
+        self.delete(path, expected=409)
+        self.patch(path, {"is_active": False}, expected=409)
+        self.patch(path, {"is_active": False, "confirm": True})
+        self.patch(path, {"is_active": True})
+        self.delete(path + "?confirm=true")

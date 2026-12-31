@@ -79,6 +79,8 @@ class SlotView:
             held = ParkingAllocation.objects.filter(slot=slot, ended_at__isnull=True)
             if changes.get("is_active") is False and held.exists():
                 raise Conflict(Constants.parking_slot_held)
+            if changes.get("slot_type", slot.slot_type) != slot.slot_type and held.exists():
+                raise Conflict(Constants.slot_type_held)
             apply_changes(
                 slot, changes, actor, "parking_slot_updated",
                 organization_id=slot.organization_id, society_id=slot.society_id,

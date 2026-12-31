@@ -41,6 +41,7 @@ class CommunityPostData(serializers.Serializer):
     place = _text()
     createdAt = _time()
     removedAt = _time(allow_null=True)
+    editedAt = _time(allow_null=True)
     publishedBy = _text(required=False)
     files = CommunityFileData(many=True)
     myReplies = OwnReplyData(many=True)
@@ -76,7 +77,10 @@ class PollData(serializers.Serializer):
     voters = _text()
     closesAt = _time()
     closedAt = _time(allow_null=True)
+    closeReason = _text()
     createdAt = _time()
+    withdrawnAt = _time(required=False, allow_null=True)
+    withdrawReason = _text(required=False)
     isOpen = serializers.BooleanField()
     publishedBy = _text(required=False)
     options = PollOptionData(many=True)
@@ -86,11 +90,12 @@ class PollData(serializers.Serializer):
 class PollResultData(serializers.Serializer):
     optionId = _int()
     text = _text()
-    votes = _int()
+    votes = _int(allow_null=True)
 
 
 class PollResultsData(serializers.Serializer):
     pollId = _int()
     isOpen = serializers.BooleanField()
     totalVotes = _int()
+    countsHidden = serializers.BooleanField()
     options = PollResultData(many=True)

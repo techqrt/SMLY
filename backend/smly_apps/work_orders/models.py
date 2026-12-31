@@ -46,11 +46,17 @@ class WorkOrder(SocietyScopedModel):
     approved_by = _user(null=True, blank=True)
     started_at = models.DateTimeField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
+    idempotency_key = models.CharField(max_length=80, blank=True, default="")
+    request_hash = models.CharField(max_length=64, blank=True, default="")
 
     class Meta:
         db_table = "work_orders"
         constraints = [
             models.UniqueConstraint(fields=["society", "number"], name="work_orders_number_unique"),
+            models.UniqueConstraint(
+                fields=["society", "created_by", "idempotency_key"], condition=~Q(idempotency_key=""),
+                name="work_orders_key_unique",
+            ),
             models.CheckConstraint(condition=Q(budget__gt=0), name="work_orders_budget"),
         ]
 
@@ -70,6 +76,14 @@ class WorkOrderEvent(SocietyScopedModel):
 class WorkOrderExpense(SocietyScopedModel):
     work_order = models.ForeignKey(WorkOrder, on_delete=models.PROTECT, related_name="+")
     expense = models.OneToOneField("finance.Expense", on_delete=models.PROTECT, related_name="+")
+    idempotency_key = models.CharField(max_length=80, blank=True, default="")
+    request_hash = models.CharField(max_length=64, blank=True, default="")
 
     class Meta:
         db_table = "work_order_expenses"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["work_order", "idempotency_key"], condition=~Q(idempotency_key=""),
+                name="work_order_expenses_key_unique",
+            ),
+        ]

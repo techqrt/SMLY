@@ -11,4 +11,5 @@ urlpatterns = [
     path("document-files/<str:token>/", DocumentController.download),
     path("<int:document_id>/", DocumentController.detail),
     path("<int:document_id>/download/", DocumentController.link),
+    path("<int:document_id>/restore/", DocumentController.restore),
 ]

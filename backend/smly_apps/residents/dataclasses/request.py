@@ -26,12 +26,14 @@ class TransferFlatRequest:
     from_flat_id: int
     flat_id: int
     date: dt.date | None = None
+    confirm: bool = False
 
 
 @dataclass
 class LeaveFlatRequest:
     flat_id: int
     date: dt.date | None = None
+    confirm: bool = False
 
 
 @dataclass

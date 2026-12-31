@@ -14,6 +14,9 @@ from smly_apps.common.swagger import envelope
 from smly_apps.notifications.models import Device
 
 
+PER_PERSON = 10
+
+
 class RegisterDeviceSerializer(serializers.Serializer):
     token = serializers.CharField(max_length=300)
     platform = serializers.ChoiceField(choices=Device.Platform.values)
@@ -41,6 +44,9 @@ def _register(request: Request) -> Response:
                 "platform": request.params["platform"],
             },
         )
+        # The newest few; reinstalls and old phones drop off.
+        kept = Device.objects.filter(user=request.user).order_by("-updated_at", "-pk")
+        Device.objects.filter(pk__in=list(kept.values_list("pk", flat=True)[PER_PERSON:])).delete()
     return success_response("Device registered")
 
 

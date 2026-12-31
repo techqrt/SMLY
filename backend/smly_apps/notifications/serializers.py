@@ -1,9 +1,11 @@
+import re
+
 from rest_framework import serializers
 
 from smly_apps.common.pagination import get_all_serializer
 from smly_apps.notifications.email import PORTS
 from smly_apps.notifications.models import Broadcast, Category, Channel
-from smly_apps.notifications.templates import PLACEHOLDERS, unknown
+from smly_apps.notifications.templates import EVENTS, PLACEHOLDERS, unclosed, unknown
 from smly_apps.organizations.serializers.request.organization import ChangesSerializer
 
 SORT = {"createdAt": "created_at"}
@@ -11,6 +13,42 @@ FILTERS = {"category": "category__iexact", "societyId": "society_id__exact"}
 NotificationList = get_all_serializer("NotificationListSerializer", SORT, FILTERS)
 BROADCAST_FILTERS = {"societyId": "society_id__exact"}
 BroadcastList = get_all_serializer("BroadcastListSerializer", SORT, BROADCAST_FILTERS)
+
+
+# So that a key typed in the wrong box is not kept in the open.
+SENDERS = {
+    "sms": (r"[A-Za-z0-9-]{3,11}|\+?[0-9]{5,15}", "Give the SMS sender ID or number"),
+    "whatsapp": (r"\+?[0-9]{8,15}", "Give the WhatsApp number"),
+}
+
+
+class AccountTestSerializer(serializers.Serializer):
+    society_id = serializers.IntegerField(min_value=1)
+    channel = serializers.ChoiceField(choices=Channel.values[1:])
+
+    def create(self, validated_data: dict) -> dict:
+        return validated_data
+
+
+class PlatformTestSerializer(serializers.Serializer):
+    channel = serializers.ChoiceField(choices=["email", "sms"])
+
+    def create(self, validated_data: dict) -> dict:
+        return validated_data
+
+
+class ReadAllSerializer(serializers.Serializer):
+    up_to = serializers.IntegerField(min_value=1, required=False, default=None)
+
+    def create(self, validated_data: dict) -> dict:
+        return validated_data
+
+
+class WithdrawSerializer(serializers.Serializer):
+    reason = serializers.CharField(max_length=300)
+
+    def create(self, validated_data: dict) -> dict:
+        return validated_data
 
 
 class PreferenceSerializer(serializers.Serializer):
@@ -49,6 +87,10 @@ class PlatformSenderSerializer(serializers.Serializer):
             serializers.EmailField().run_validation(attrs["sender"])
         elif attrs.get("host") or attrs.get("port"):
             raise serializers.ValidationError("A mail server is for email only")
+        else:
+            pattern, wanted = SENDERS[attrs["channel"]]
+            if not re.fullmatch(pattern, attrs["sender"]):
+                raise serializers.ValidationError({"sender": wanted})
         return attrs
 
     def create(self, validated_data: dict) -> dict:
@@ -86,6 +128,7 @@ class EmergencySerializer(serializers.Serializer):
     title = serializers.CharField(max_length=150)
     body = serializers.CharField(max_length=300)
     request_id = serializers.UUIDField()
+    confirm = serializers.BooleanField(required=False, default=False)
 
     def create(self, validated_data: dict) -> dict:
         return validated_data
@@ -102,6 +145,7 @@ class SosSerializer(serializers.Serializer):
 class SosData(serializers.Serializer):
     flatId = serializers.IntegerField()
     told = serializers.IntegerField()
+    guardsTold = serializers.IntegerField()
 
 
 def _known_placeholders(value: str) -> str:
@@ -109,12 +153,20 @@ def _known_placeholders(value: str) -> str:
         raise serializers.ValidationError(
             f"Unknown placeholder. Use only: {', '.join(PLACEHOLDERS)}"
         )
+    if unclosed(value):
+        raise serializers.ValidationError("A { or } is not part of a placeholder")
+    return value
+
+
+def _known_event(value: str) -> str:
+    if value not in EVENTS:
+        raise serializers.ValidationError("No message is called this")
     return value
 
 
 class TemplateSerializer(serializers.Serializer):
     society_id = serializers.IntegerField(min_value=1)
-    event = serializers.RegexField(r"^[a-z_]+$", max_length=40)
+    event = serializers.CharField(max_length=40, validators=[_known_event])
     channel = serializers.ChoiceField(choices=Channel.values[1:])
     subject = serializers.CharField(max_length=150, required=False, allow_blank=True, validators=[_known_placeholders])
     body = serializers.CharField(max_length=1000, validators=[_known_placeholders])
@@ -138,6 +190,7 @@ class BroadcastData(serializers.Serializer):
     body = serializers.CharField()
     audience = serializers.CharField()
     urgent = serializers.BooleanField()
+    withdrawnAt = serializers.DateTimeField(allow_null=True)
     sentBy = serializers.CharField(allow_blank=True)
     createdAt = serializers.DateTimeField()
     recipients = serializers.IntegerField()

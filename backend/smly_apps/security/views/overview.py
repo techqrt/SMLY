@@ -14,9 +14,10 @@ from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope, build_scope
 from smly_apps.security.dataclasses.request import DashboardRequest
 from smly_apps.security.models import GuardShift, HandoverReport, Incident, IncidentPhoto
-from smly_apps.security.views.common import SALT, managed, shift_rows, visible_shifts
+from smly_apps.security.views.common import CHECKOUT_GRACE, SALT, managed, shift_rows, visible_shifts
 from smly_apps.security.views.handover import handover_rows
 from smly_apps.staff.models import Staff
+from smly_apps.visitors.expiry import waiting as waiting_visits
 from smly_apps.visitors.models import Visit
 
 ACTIVITY_COLUMNS = {
@@ -59,9 +60,11 @@ class OverviewView:
         for society_id in sorted(allowed):
             shifts = GuardShift.objects.filter(society_id=society_id, cancelled_at__isnull=True)
             running = shifts.filter(starts_at__lte=now, ends_at__gt=now)
-            mine = shifts.filter(staff__user=user, ends_at__gt=now, checked_out_at__isnull=True)
+            unfinished = Q(ends_at__gt=now) | Q(checked_in_at__isnull=False, ends_at__gt=now - CHECKOUT_GRACE)
+            mine = shifts.filter(unfinished, staff__user=user, staff__left_on__isnull=True, checked_out_at__isnull=True)
             waiting = HandoverReport.objects.filter(society_id=society_id, acknowledged_at__isnull=True)
-            latest = handover_rows(waiting.order_by("-created_at", "-pk")[:1])
+            written = HandoverReport.objects.filter(society_id=society_id)
+            latest = handover_rows(written.order_by("-created_at", "-pk")[:1])
             data = {
                 "societyId": society_id,
                 "myShift": next(iter(shift_rows(list(mine.order_by("starts_at").values_list("pk", flat=True)[:1]))), None),
@@ -70,9 +73,7 @@ class OverviewView:
                 ).count(),
                 "unacknowledgedHandovers": waiting.count(),
                 "latestHandover": next(iter(latest), None),
-                "pendingVisitors": Visit.objects.filter(
-                    society_id=society_id, status=Visit.Status.PENDING
-                ).count(),
+                "pendingVisitors": Visit.objects.filter(waiting_visits(), society_id=society_id).count(),
             }
             if society_id in managing:
                 on_duty = shifts.filter(checked_in_at__isnull=False, checked_out_at__isnull=True, ends_at__gt=now)
@@ -96,7 +97,7 @@ class OverviewView:
             suffix = shift.check_in_photo.name.rsplit(".", 1)[-1]
             content_type = "image/png" if suffix == "png" else "image/jpeg"
             return download(shift.check_in_photo, f"check-in-{shift.pk}.{suffix}", content_type)
-        photo = IncidentPhoto.objects.for_scope(scope).filter(pk=claim["file"]).first()
+        photo = IncidentPhoto.objects.for_scope(scope).filter(pk=claim["file"], hidden_at__isnull=True).first()
         if photo is None:
             raise Http404
         return download(photo.file, photo.name, photo.content_type)

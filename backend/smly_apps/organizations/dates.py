@@ -12,6 +12,13 @@ def zone_of(society: Society) -> ZoneInfo:
     return ZoneInfo(effective_settings(society.organization.settings, society.settings)["timezone"])
 
 
+def local_time(value: datetime | None, society: Society) -> datetime | None:
+    """A time sent without a zone is the society's wall clock."""
+    if value is None or value.tzinfo is not None:
+        return value
+    return value.replace(tzinfo=zone_of(society))
+
+
 def today(society: Society) -> date:
     return datetime.now(zone_of(society)).date()
 

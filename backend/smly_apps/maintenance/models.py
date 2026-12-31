@@ -105,11 +105,17 @@ class Bill(SocietyScopedModel, LateFee):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
     """Empty for bills made by the scheduled job."""
+    idempotency_key = models.CharField(max_length=80, blank=True, default="")
+    """Set on one-off bills made through the API, so a repeated submit makes one."""
+    request_hash = models.CharField(max_length=64, blank=True, default="")
 
     class Meta:
         db_table = "bills"
         constraints = [
             models.UniqueConstraint(fields=["society", "number"], name="bills_number_unique"),
+            models.UniqueConstraint(
+                fields=["society", "idempotency_key"], condition=~Q(idempotency_key=""), name="bills_key_unique"
+            ),
             models.UniqueConstraint(
                 fields=["flat", "plan", "period"],
                 condition=Q(plan__isnull=False) & ~Q(status="cancelled"),

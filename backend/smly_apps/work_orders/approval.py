@@ -1,6 +1,8 @@
 """Whether a work order's budget needs someone to approve it."""
 from decimal import Decimal
 
+from django.db.models import Sum
+
 from smly_apps.organizations.settings_registry import effective_settings
 from smly_apps.work_orders.models import WorkOrder
 
@@ -16,7 +18,19 @@ def needs_approval(order: WorkOrder) -> bool:
     if order.approved_budget is not None and order.budget <= order.approved_budget:
         return False
     limit = limit_of(order.society)
-    return limit is None or order.budget > limit
+    return limit is None or order.budget + _others_on_the_complaint(order) > limit
+
+
+def _others_on_the_complaint(order: WorkOrder) -> Decimal:
+    """So one job cannot pass the limit by being split into several orders."""
+    if not order.complaint_id:
+        return Decimal(0)
+    others = WorkOrder.objects.filter(complaint_id=order.complaint_id).exclude(
+        status__in=(Status.CANCELLED, Status.REJECTED)
+    )
+    if order.pk:
+        others = others.exclude(pk=order.pk)
+    return others.aggregate(total=Sum("budget"))["total"] or Decimal(0)
 
 
 def resume(order: WorkOrder) -> str:
@@ -31,7 +45,8 @@ def resume(order: WorkOrder) -> str:
 def settle(order: WorkOrder) -> None:
     """After a new budget: held for approval, or let through."""
     if needs_approval(order):
-        order.status, order.approved_by = Status.PENDING_APPROVAL, None
+        # `approved_by` still says who let the earlier amount through.
+        order.status = Status.PENDING_APPROVAL
         return
     order.status = resume(order)
     if order.approved_budget is None or order.budget > order.approved_budget:

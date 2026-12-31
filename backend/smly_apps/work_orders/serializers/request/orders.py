@@ -92,6 +92,7 @@ class WorkOrderExpenseSerializer(serializers.Serializer):
     description = _text(500)
     expense_date = _date(default=None)
     vendor = _optional(150)
+    confirm = serializers.BooleanField(required=False, default=False)
 
     def create(self, validated_data: dict) -> WorkExpenseRequest:
         return WorkExpenseRequest(**validated_data)

@@ -8,7 +8,8 @@ PHONE_PATTERN = r"^[0-9+\-() ]{6,20}$"
 
 class ChangesSerializer(serializers.Serializer):
     def validate(self, attrs: dict) -> dict:
-        if not attrs:
+        # These two say how to save, not what to save.
+        if not set(attrs) - {"updated_at", "confirm"}:
             raise serializers.ValidationError("Nothing to update")
         return attrs
 
@@ -17,6 +18,7 @@ class ChangesSerializer(serializers.Serializer):
 
 
 class UpdateOrganizationSerializer(ChangesSerializer):
+    updated_at = serializers.DateTimeField(required=False)
     name = serializers.CharField(max_length=150, required=False)
     address = serializers.CharField(max_length=300, required=False, allow_blank=True)
     contact_phone = serializers.RegexField(PHONE_PATTERN, required=False, allow_blank=True)

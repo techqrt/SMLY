@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from smly.config import Configurations
+from smly_apps.common.fields import bounded_date
 from smly_apps.reports.catalog import CONSOLIDATED, REPORTS
 from smly_apps.reports.dataclasses.request import ReportQuery
 
@@ -8,13 +9,13 @@ LONGEST = 365
 """Days between the two dates: one year, both ends included."""
 
 
-def _date():
-    return serializers.DateField(input_formats=["%Y-%m-%d"], required=False, default=None)
+def _building():
+    return serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False, default=None)
 
 
 class PeriodSerializer(serializers.Serializer):
-    from_date = _date()
-    to_date = _date()
+    from_date = bounded_date()
+    to_date = bounded_date()
 
     def validate(self, attrs: dict) -> dict:
         start, end = attrs.get("from_date"), attrs.get("to_date")
@@ -44,12 +45,14 @@ class PageSerializer(PeriodSerializer):
 class ReportSerializer(PageSerializer):
     society_id = serializers.IntegerField(min_value=1)
     group_by = serializers.ChoiceField(choices=["month", "quarter", "year"], required=False, default="month")
+    building_id = _building()
 
 
 class ExportSerializer(PeriodSerializer):
     report = serializers.ChoiceField(choices=[*REPORTS, CONSOLIDATED])
     society_id = serializers.IntegerField(min_value=1, required=False, default=None)
     group_by = serializers.ChoiceField(choices=["month", "quarter", "year"], required=False, default="month")
+    building_id = _building()
 
     def validate(self, attrs: dict) -> dict:
         attrs = super().validate(attrs)

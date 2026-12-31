@@ -14,6 +14,8 @@ from smly_apps.staff.models import Staff
 
 SALT = "security-file"
 EARLY = dt.timedelta(minutes=30)
+CHECKOUT_GRACE = dt.timedelta(hours=4)
+"""How long after a shift ends the guard may still check out."""
 
 SHIFT_COLUMNS = {
     "id": "shiftId",
@@ -64,7 +66,8 @@ def managed(scope: TenantScope) -> frozenset:
 def visible_shifts(scope: TenantScope, user):
     """Those who manage see every shift of the society, a guard only their own."""
     everything = GuardShift.objects.for_scope(scope)
-    return everything.filter(society_id__in=managed(scope)) | everything.filter(staff__user=user)
+    own = everything.filter(staff__user=user, staff__left_on__isnull=True)
+    return everything.filter(society_id__in=managed(scope)) | own
 
 
 def own_shift(scope: TenantScope, user, shift_id: int, lock: bool = False) -> GuardShift:

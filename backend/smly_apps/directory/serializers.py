@@ -4,7 +4,7 @@ from smly_apps.common.pagination import get_all_serializer
 from smly_apps.directory.models import EmergencyContact
 from smly_apps.organizations.serializers.request.organization import ChangesSerializer
 
-CONTACT_PHONE = r"^[0-9+\-() ]{3,20}$"  # 100, 108 and 112 are three digits
+CONTACT_PHONE = r"^(?=(?:\D*\d){3})[0-9+\-() ]{3,20}$"  # 100, 108 and 112 are three digits
 SORT = {"name": "name", "createdAt": "created_at"}
 FILTERS = {"societyId": "society_id__exact", "kind": "kind__iexact"}
 ContactList = get_all_serializer("EmergencyContactListSerializer", SORT, FILTERS)

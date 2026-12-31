@@ -4,6 +4,7 @@ from rest_framework import serializers
 
 from smly_apps.organizations.serializers.request.organization import ChangesSerializer
 from smly_apps.units.dataclasses.request import CreateUnitRequest, ImportRequest
+from smly_apps.units.labels import LabelField
 
 PARENT_FIELDS = ("society_id", "building_id", "wing_id", "floor_id")
 
@@ -29,12 +30,12 @@ class CreateUnitSerializer(serializers.Serializer):
 
 class CreateBuildingSerializer(CreateUnitSerializer):
     society_id = _id()
-    name = serializers.CharField(max_length=100)
+    name = LabelField(max_length=100)
 
 
 class CreateWingSerializer(CreateUnitSerializer):
     building_id = _id()
-    name = serializers.CharField(max_length=100)
+    name = LabelField(max_length=100)
 
 
 class CreateFloorSerializer(CreateUnitSerializer):
@@ -46,7 +47,7 @@ class CreateFloorSerializer(CreateUnitSerializer):
 
 class CreateFlatSerializer(CreateUnitSerializer):
     floor_id = _id()
-    number = serializers.CharField(max_length=20)
+    number = LabelField(max_length=20)
     flat_type = serializers.CharField(max_length=50, required=False, allow_blank=True)
     area_sqft = area()
 
@@ -62,11 +63,11 @@ class UpdateUnitSerializer(ChangesSerializer):
 
 
 class UpdateBuildingSerializer(UpdateUnitSerializer):
-    name = serializers.CharField(max_length=100, required=False)
+    name = LabelField(max_length=100, required=False)
 
 
 class UpdateWingSerializer(UpdateUnitSerializer):
-    name = serializers.CharField(max_length=100, required=False)
+    name = LabelField(max_length=100, required=False)
 
 
 class UpdateFloorSerializer(UpdateUnitSerializer):
@@ -75,7 +76,8 @@ class UpdateFloorSerializer(UpdateUnitSerializer):
 
 
 class UpdateFlatSerializer(UpdateUnitSerializer):
-    number = serializers.CharField(max_length=20, required=False)
+    number = LabelField(max_length=20, required=False)
+    confirm = serializers.BooleanField(required=False)
     flat_type = serializers.CharField(max_length=50, required=False, allow_blank=True)
     area_sqft = area()
 
@@ -92,9 +94,9 @@ class ImportSerializer(serializers.Serializer):
 class ImportRowSerializer(serializers.Serializer):
     """One row of an import file."""
 
-    building = serializers.CharField(max_length=100)
-    wing = serializers.CharField(max_length=100, required=False, allow_blank=True, default="")
+    building = LabelField(max_length=100)
+    wing = LabelField(max_length=100, required=False, allow_blank=True, default="")
     floor = floor_number()
-    flat_number = serializers.CharField(max_length=20)
+    flat_number = LabelField(max_length=20)
     flat_type = serializers.CharField(max_length=50, required=False, allow_blank=True, default="")
     area_sqft = area(default=None)

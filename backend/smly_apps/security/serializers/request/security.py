@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from smly_apps.common.fields import LocalDateTimeField
 from smly_apps.organizations.serializers.request.organization import ChangesSerializer
 from smly_apps.security.dataclasses.request import (
     CheckInRequest,
@@ -9,11 +10,13 @@ from smly_apps.security.dataclasses.request import (
     CreateIncidentRequest,
     CreateShiftRequest,
     DashboardRequest,
+    HidePhotoRequest,
     PhotoRequest,
     ResolveRequest,
 )
 from smly_apps.security.models import Incident
 from smly_apps.staff.serializers.request.staff import PhoneField
+from smly_apps.units.labels import LabelField
 
 
 def _id(**kwargs) -> serializers.IntegerField:
@@ -30,7 +33,7 @@ def _optional(length: int) -> serializers.CharField:
 
 class CreateGateSerializer(serializers.Serializer):
     society_id = _id()
-    name = _text(100)
+    name = LabelField(max_length=100)
     description = _optional(300)
 
     def create(self, validated_data: dict) -> CreateGateRequest:
@@ -38,7 +41,7 @@ class CreateGateSerializer(serializers.Serializer):
 
 
 class UpdateGateSerializer(ChangesSerializer):
-    name = _text(100, required=False)
+    name = LabelField(max_length=100, required=False)
     description = _text(300, required=False, allow_blank=True)
     is_active = serializers.BooleanField(required=False)
 
@@ -88,8 +91,8 @@ class UpdateShiftSerializer(ChangesSerializer):
     start_time = serializers.TimeField(required=False)
     end_time = serializers.TimeField(required=False)
     cancelled = serializers.BooleanField(required=False)
-    checked_in_at = serializers.DateTimeField(required=False)
-    checked_out_at = serializers.DateTimeField(required=False)
+    checked_in_at = LocalDateTimeField(required=False)
+    checked_out_at = LocalDateTimeField(required=False)
     reason = _text(300, required=False)
 
     def validate(self, attrs: dict) -> dict:
@@ -115,7 +118,7 @@ class CreateIncidentSerializer(serializers.Serializer):
     description = _text(2000)
     place = _optional(150)
     gate_id = _id(required=False, default=None)
-    occurred_at = serializers.DateTimeField(required=False, default=None)
+    occurred_at = LocalDateTimeField(required=False, default=None)
 
     def create(self, validated_data: dict) -> CreateIncidentRequest:
         return CreateIncidentRequest(**validated_data)
@@ -127,7 +130,7 @@ class UpdateIncidentSerializer(ChangesSerializer):
     description = _text(2000, required=False)
     place = _text(150, required=False, allow_blank=True)
     gate_id = _id(required=False, allow_null=True)
-    occurred_at = serializers.DateTimeField(required=False)
+    occurred_at = LocalDateTimeField(required=False)
 
 
 class ResolveSerializer(serializers.Serializer):
@@ -142,6 +145,13 @@ class IncidentPhotoSerializer(serializers.Serializer):
 
     def create(self, validated_data: dict) -> PhotoRequest:
         return PhotoRequest(**validated_data)
+
+
+class HidePhotoSerializer(serializers.Serializer):
+    reason = _text(300)
+
+    def create(self, validated_data: dict) -> HidePhotoRequest:
+        return HidePhotoRequest(**validated_data)
 
 
 class CreateHandoverSerializer(serializers.Serializer):

@@ -1,16 +1,21 @@
 from rest_framework import serializers
 
+from smly_apps.common.fields import LocalDateTimeField
 from smly_apps.community.dataclasses.request import (
     CreateAnnouncementRequest,
     CreateEventRequest,
     CreatePollRequest,
     CreatePostRequest,
     FileRequest,
+    ReasonRequest,
     ReplyRequest,
     VoteRequest,
 )
 from smly_apps.community.models import Poll
 from smly_apps.organizations.serializers.request.organization import ChangesSerializer
+
+
+YEARS = (2000, 2100)
 
 
 def _id(**kwargs) -> serializers.IntegerField:
@@ -33,11 +38,15 @@ def _place(**kwargs) -> serializers.CharField:
     return serializers.CharField(max_length=150, allow_blank=True, **kwargs)
 
 
-class WallClockField(serializers.DateTimeField):
-    """A time as read on a clock at the society; the view adds the society's timezone."""
+class WallClockField(LocalDateTimeField):
+    """Without a zone, a clock at the society (the view adds its timezone); a stated zone is kept."""
 
-    def enforce_timezone(self, value):
-        return value.replace(tzinfo=None)
+    def to_internal_value(self, value):
+        parsed = super().to_internal_value(value)
+        # Far outside this, a saved time cannot be read back from the database.
+        if not YEARS[0] <= parsed.year <= YEARS[1]:
+            raise serializers.ValidationError(f"Give a year from {YEARS[0]} to {YEARS[1]}")
+        return parsed
 
 
 class CreateNoticeSerializer(serializers.Serializer):
@@ -69,6 +78,7 @@ class CreateEventSerializer(CreateNoticeSerializer):
 
 
 class UpdateNoticeSerializer(ChangesSerializer):
+    notify = serializers.BooleanField(required=False)
     title = _title(required=False)
     body = _body(required=False)
     wing_ids = _wings(required=False)
@@ -119,6 +129,13 @@ class PollVoteSerializer(serializers.Serializer):
 
     def create(self, validated_data: dict) -> VoteRequest:
         return VoteRequest(**validated_data)
+
+
+class PollReasonSerializer(serializers.Serializer):
+    reason = serializers.CharField(max_length=300)
+
+    def create(self, validated_data: dict) -> ReasonRequest:
+        return ReasonRequest(**validated_data)
 
 
 class CommunityFileSerializer(serializers.Serializer):

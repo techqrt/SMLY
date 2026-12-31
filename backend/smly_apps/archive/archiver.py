@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from smly_apps.archive.models import ArchivedRecord
 from smly_apps.gate_operations.models import Delivery, VehicleEntry
+from smly_apps.visitors.closing import close_forgotten
 from smly_apps.visitors.models import Visit
 
 Kind = ArchivedRecord.Kind
@@ -26,9 +27,9 @@ def _file(label: str, stored, content_type: str = "") -> dict:
 
 
 def _visit(row: Visit) -> dict:
-    files = [_file("photo", row.photo)] if row.photo else []
+    files = [_file("photo", row.photo)] if row.photo and not row.photo_hidden_at else []
     documents = list(row.documents.order_by("pk"))
-    files += [_file("document", d.file, d.content_type) for d in documents]
+    files += [_file("document", d.file, d.content_type) for d in documents if not d.hidden_at]
     return {"name": row.name, "phone": row.phone, "files": files, "related": documents}
 
 
@@ -43,8 +44,9 @@ def _vehicle(row: VehicleEntry) -> dict:
 
 def _details(row) -> dict:
     """Every stored column, and the names behind the account columns."""
-    data = {f.attname: getattr(row, f.attname) for f in row._meta.concrete_fields if f.name != "photo"}
-    for name in ("registered_by", "decided_by", "received_by"):
+    left_out = ("photo", "idempotency_key", "request_hash")
+    data = {f.attname: getattr(row, f.attname) for f in row._meta.concrete_fields if f.name not in left_out}
+    for name in ("registered_by", "decided_by", "received_by", "moved_by"):
         user = getattr(row, name, None)
         if user is not None:
             data[f"{name}_name"] = user.name
@@ -80,6 +82,7 @@ def _move(model, kind: str, describe, pk: int) -> bool:
 
 
 def archive_old(now: dt.datetime | None = None) -> dict:
+    close_forgotten(now)
     cutoff = (now or timezone.now()) - dt.timedelta(days=settings.ARCHIVE_AFTER_DAYS)
     old = {"created_at__lt": cutoff}
     # Whoever is inside, and whatever still waits at the gate, stays. Vehicles go before their visits.

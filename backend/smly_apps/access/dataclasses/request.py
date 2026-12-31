@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from datetime import datetime
 
 
 @dataclass
@@ -16,3 +17,5 @@ class UpdateRoleRequest:
 @dataclass
 class SetPermissionsRequest:
     codes: list
+    confirm: bool
+    updated_at: datetime | None

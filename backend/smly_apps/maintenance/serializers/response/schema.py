@@ -133,6 +133,7 @@ class GenerationData(serializers.Serializer):
     dryRun = serializers.BooleanField()
     created = _int()
     alreadyBilled = _int()
+    cancelledEarlier = serializers.IntegerField()
     total = _text()
     skipped = SkippedData(many=True)
 
@@ -151,3 +152,9 @@ class MyDuesData(serializers.Serializer):
 class MoneySummaryData(serializers.Serializer):
     rows = serializers.ListField(child=serializers.DictField())
     totals = serializers.ListField(child=serializers.DictField())
+
+
+class CancelMonthData(serializers.Serializer):
+    month = serializers.CharField()
+    cancelled = serializers.IntegerField()
+    keptWithPayments = serializers.IntegerField()

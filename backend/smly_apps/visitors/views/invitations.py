@@ -3,6 +3,7 @@ import datetime as dt
 import secrets
 
 from django.db import transaction
+from django.db.models import Exists, OuterRef, Q
 from django.http import Http404
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
@@ -16,8 +17,10 @@ from smly_apps.common.mapper import map_rows
 from smly_apps.common.pagination import GetAll, apply_list_params, paginate
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
+from smly_apps.organizations.dates import local_time
 from smly_apps.organizations.models import Society
-from smly_apps.visitors.access import approver_occupancies, approvers_of, resident_visits
+from smly_apps.residents.models import Occupancy
+from smly_apps.visitors.access import APPROVERS, approver_occupancies, approvers_of, resident_visits
 from smly_apps.visitors.dataclasses.request import CreateInvitationRequest, VerifyCodeRequest
 from smly_apps.visitors.models import VisitInvitation
 from smly_apps.visitors.views.common import audit
@@ -73,8 +76,35 @@ def redeem(society: Society, flat_id: int, code: str) -> VisitInvitation:
     return row
 
 
+def require_pass(visit) -> None:
+    """A visit that came with a pass needs the pass to stand at entry too."""
+    if not visit.invitation_id:
+        return
+    row = VisitInvitation.objects.get(pk=visit.invitation_id)
+    if row.revoked_at or row.created_by_id not in approvers_of(row.flat_id):
+        raise Conflict(Constants.code_invalid)
+
+
+def release_code(visit) -> None:
+    """A visit cancelled before entry gives a one-time code back."""
+    if visit.invitation_id:
+        VisitInvitation.objects.filter(pk=visit.invitation_id, single_use=True).update(
+            used_at=None, updated_at=timezone.now()
+        )
+
+
 def _own(scope: TenantScope, user):
-    return VisitInvitation.objects.filter(resident_visits(approver_occupancies(user, scope.society_ids)))
+    """What was made since the person moved in, and every older pass that still admits someone."""
+    mine = approver_occupancies(user, scope.society_ids)
+    creator = Occupancy.objects.filter(
+        APPROVERS, flat_id=OuterRef("flat_id"), resident__user_id=OuterRef("created_by_id"),
+        end_date__isnull=True, resident__is_active=True, resident__user__is_active=True,
+    )
+    live = VisitInvitation.objects.filter(
+        Exists(creator), flat_id__in=mine.values("flat_id"), revoked_at__isnull=True,
+        valid_until__gt=timezone.now(),
+    ).exclude(single_use=True, used_at__isnull=False)
+    return VisitInvitation.objects.filter(resident_visits(mine) | Q(pk__in=live.values("pk")))
 
 
 def _rows(queryset, values: str = "") -> list:
@@ -105,10 +135,12 @@ class InvitationView:
         if occupancy is None:
             raise Http404
         now = timezone.now()
-        start = params.valid_from or now
-        if params.valid_until <= max(start, now):
+        society = Society.objects.select_related("organization").get(pk=occupancy.society_id)
+        start = local_time(params.valid_from, society) or now
+        until = local_time(params.valid_until, society)
+        if until <= max(start, now):
             raise ValidationError({"valid_until": "This has to be after the start, and in the future"})
-        if params.valid_until - start > MAX_SPAN:
+        if until - start > MAX_SPAN:
             raise ValidationError({"valid_until": "At most a year"})
         with transaction.atomic():
             # The lock keeps two invitations from drawing the same code.
@@ -118,7 +150,7 @@ class InvitationView:
                 code = f"{secrets.randbelow(10**8):08d}"
             row = VisitInvitation.objects.create(
                 society=society, flat_id=params.flat_id, created_by=actor, name=params.name, phone=params.phone,
-                valid_from=start, valid_until=params.valid_until, single_use=params.single_use,
+                valid_from=start, valid_until=until, single_use=params.single_use,
                 code_hash=code_hash(society.pk, code),
             )
             audit("visit_invitation_created", row, actor, {"flat_id": row.flat_id, "single_use": row.single_use})

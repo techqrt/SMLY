@@ -22,12 +22,17 @@ class StaffAttendance(SocietyScopedModel):
     out_at = models.DateTimeField(null=True, blank=True)
     marked_in_by = _user()
     marked_out_by = _user(null=True, blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)  # marked by mistake
+    cancelled_by = _user(null=True, blank=True)
 
     class Meta:
         db_table = "staff_attendance"
         indexes = [models.Index(fields=["society", "day"], name="attendance_society_day")]
         constraints = [
-            models.UniqueConstraint(fields=["staff"], condition=Q(out_at__isnull=True), name="attendance_open_once")
+            models.UniqueConstraint(
+                fields=["staff"], condition=Q(out_at__isnull=True, cancelled_at__isnull=True),
+                name="attendance_open_once",
+            )
         ]
 
 

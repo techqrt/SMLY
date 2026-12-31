@@ -13,7 +13,7 @@ from smly_apps.common.exceptions import Conflict
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
 from smly_apps.finance.dataclasses.request import TransferRequest
-from smly_apps.finance.ledger import lock_funds, post
+from smly_apps.finance.ledger import lock_funds, post, require_held
 from smly_apps.finance.models import FundTransfer, LedgerEntry
 from smly_apps.finance.views.common import entry_rows, money_rows
 from smly_apps.organizations.dates import past_date
@@ -49,6 +49,7 @@ class TransferView:
                     raise Conflict(Constants.key_reused)
                 return success_response(self.data_repeat, self._data(earlier))
             on = past_date(source.society, params.transfer_date, "transfer_date")
+            require_held(source, params.amount, on)
             transfer = FundTransfer.objects.create(
                 society=source.society,
                 from_fund=source,

@@ -45,6 +45,11 @@ class CreateIncidentRequest:
 
 
 @dataclass
+class HidePhotoRequest:
+    reason: str
+
+
+@dataclass
 class ResolveRequest:
     resolution: str
 

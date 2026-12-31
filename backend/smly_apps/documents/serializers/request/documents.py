@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from smly_apps.common.fields import SentBooleanField
 from smly_apps.documents.dataclasses.request import CreateCategoryRequest, UploadDocumentRequest
 from smly_apps.organizations.serializers.request.organization import ChangesSerializer
 
@@ -45,9 +46,17 @@ class UploadDocumentSerializer(serializers.Serializer):
     title = _title()
     description = _description(required=False, default="")
     wing_ids = _wings(required=False, default=list)
-    admins_only = serializers.BooleanField(required=False, default=False)
+    # Required, so that a misspelt field never publishes a document to every resident.
+    admins_only = SentBooleanField()
     notify = DefaultTrueField(required=False, default=True)
+    replaces_id = _id(required=False, default=None)
     file = serializers.FileField()
+
+    def validate(self, attrs: dict) -> dict:
+        sent = self.initial_data
+        if hasattr(sent, "getlist") and len(sent.getlist("admins_only")) > 1:
+            raise serializers.ValidationError({"admins_only": "Send this once"})
+        return attrs
 
     def create(self, validated_data: dict) -> UploadDocumentRequest:
         return UploadDocumentRequest(**validated_data)
@@ -59,3 +68,4 @@ class UpdateDocumentSerializer(ChangesSerializer):
     description = _description(required=False)
     wing_ids = _wings(required=False)
     admins_only = serializers.BooleanField(required=False)
+    notify = serializers.BooleanField(required=False)

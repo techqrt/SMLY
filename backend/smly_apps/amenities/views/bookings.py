@@ -10,6 +10,7 @@ from rest_framework.exceptions import ValidationError
 from smly.constants import Constants
 from smly_apps.access.holders import holders_of
 from smly_apps.access.permission_registry import Perm
+from smly_apps.amenities import release
 from smly_apps.amenities.access import (
     booking_occupancies,
     full_societies,
@@ -18,14 +19,16 @@ from smly_apps.amenities.access import (
     visible_bookings,
 )
 from smly_apps.amenities.models import HELD, Amenity, AmenityBooking
+from smly_apps.amenities.rules import instant, length, within
 from smly_apps.amenities.slots import has_room
 from smly_apps.audit.writer import record_audit
 from smly_apps.common.exceptions import Conflict
+from smly_apps.common.names import shown_names
 from smly_apps.common.pagination import GetAll, apply_list_params, paginate
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
 from smly_apps.finance.views.common import money_rows
-from smly_apps.maintenance.models import Bill
+from smly_apps.maintenance.models import BillLine
 from smly_apps.maintenance.views.bill import BillView
 from smly_apps.notifications.events import publish
 from smly_apps.organizations.dates import today, zone_of
@@ -54,9 +57,12 @@ STAFF_COLUMNS = {**COLUMNS, "booked_by__name": "bookedBy", "decided_by__name": "
 
 def booking_rows(ids: list, scope: TenantScope, user, values: str = "") -> list:
     full = full_societies(scope)
+    fields = [column for column in STAFF_COLUMNS if not column.endswith("_by__name")]
     found = {
-        r["id"]: r for r in AmenityBooking.objects.filter(pk__in=ids).values(*STAFF_COLUMNS, "booked_by_id")
+        r["id"]: r
+        for r in AmenityBooking.objects.filter(pk__in=ids).values(*fields, "booked_by_id", "decided_by_id")
     }
+    shown_names([row for row in found.values() if row["society_id"] in full], ("booked_by", "decided_by"))
     result = []
     for pk in ids:
         row = found[pk]
@@ -88,13 +94,15 @@ def _tell(booking: AmenityBooking, what: str, users: list) -> None:
 def _times(amenity: Amenity, params) -> tuple:
     """The wall-clock request as instants, checked against the amenity's limits."""
     zone = zone_of(amenity.society)
-    start = dt.datetime.combine(params.date, params.start_time, zone)
-    end = dt.datetime.combine(params.date, params.end_time, zone)
-    if end <= start:
+    start = instant(params.date, params.start_time, zone)
+    end = instant(params.date, params.end_time, zone)
+    if start is None or end is None:
+        raise ValidationError({"start_time": "That time does not exist on this day: the clocks change"})
+    if params.end_time <= params.start_time:
         raise ValidationError({"end_time": "The end must be after the start"})
     if params.start_time < amenity.opens_at or params.end_time > amenity.closes_at:
         raise ValidationError({"start_time": "Outside the opening hours"})
-    if (end - start) > dt.timedelta(minutes=amenity.max_minutes):
+    if length(start, end) > dt.timedelta(minutes=amenity.max_minutes):
         raise ValidationError({"end_time": f"At most {amenity.max_minutes} minutes"})
     if start <= timezone.now():
         raise ValidationError({"date": "Give a time in the future"})
@@ -111,15 +119,30 @@ def _take_place(amenity: Amenity, start, end, ignore: int | None = None) -> None
         raise Conflict(Constants.amenity_full)
 
 
+def _flat_room(amenity: Amenity, flat: Flat, start, end, manager: bool, ignore: int | None = None) -> None:
+    """One flat does not hold the same time twice, nor more upcoming bookings than the amenity allows."""
+    held = AmenityBooking.objects.filter(amenity=amenity, flat=flat, status__in=HELD).exclude(pk=ignore)
+    if held.filter(starts_at__lt=end, ends_at__gt=start).exists():
+        raise Conflict(Constants.amenity_flat_overlap)
+    if not manager and held.filter(ends_at__gt=timezone.now()).count() >= amenity.per_flat_limit:
+        raise Conflict(
+            f"This flat already has {amenity.per_flat_limit} upcoming booking(s) here, the most allowed"
+        )
+
+
+def _line_text(booking: AmenityBooking) -> str:
+    return f"{booking.amenity.name} on {booking.starts_at.astimezone(zone_of(booking.society)):%d %b %Y}"
+
+
 def _bill(booking: AmenityBooking, actor) -> None:
     """Raises the fee on the flat, once, when the booking is confirmed."""
     if not booking.fee or booking.bill_id:
         return
     amenity = booking.amenity
-    when = f"{booking.starts_at.astimezone(zone_of(booking.society)):%d %b %Y}"
-    line = {"category_id": amenity.category_id, "amount": booking.fee,
-            "description": f"{amenity.name} on {when}"}
-    booking.bill = BillView().add(booking.society, booking.flat, amenity.fund_id, [line], actor)
+    line = {"category_id": booking.category_id or amenity.category_id, "amount": booking.fee,
+            "description": _line_text(booking)}
+    fund_id = booking.fund_id or amenity.fund_id
+    booking.bill = BillView().add(booking.society, booking.flat, fund_id, [line], actor)
     booking.save(update_fields=["bill", "updated_at"])
 
 
@@ -161,13 +184,18 @@ class BookingView:
                 raise Http404
             if not amenity.is_active:
                 raise Conflict(Constants.amenity_inactive)
+            if not flat.is_active:
+                raise Conflict(Constants.flat_inactive)
             start, end = _times(amenity, params)
+            _flat_room(amenity, flat, start, end, manager)
             _take_place(amenity, start, end)
             # A manager's booking needs no one else's approval.
             waits = amenity.needs_approval and not manager
             booking = AmenityBooking.objects.create(
                 society=society, amenity=amenity, flat=flat, booked_by=user, starts_at=start, ends_at=end,
                 status=Status.PENDING if waits else Status.APPROVED, fee=amenity.fee,
+                fund_id=amenity.fund_id if amenity.fee else None,
+                category_id=amenity.category_id if amenity.fee else None,
             )
             _audit("amenity_booked", booking, user)
             if waits:
@@ -183,9 +211,12 @@ class BookingView:
         with transaction.atomic():
             booking = self._locked(scope, booking_id, HELD)
             start, end = _times(booking.amenity, params)
+            _flat_room(booking.amenity, booking.flat, start, end, manager=True, ignore=booking.pk)
             _take_place(booking.amenity, start, end, ignore=booking.pk)
             booking.starts_at, booking.ends_at = start, end
             booking.save(update_fields=["starts_at", "ends_at", "updated_at"])
+            if booking.bill_id:
+                BillLine.objects.filter(bill_id=booking.bill_id).update(description=_line_text(booking))
             _audit("amenity_booking_moved", booking, actor)
             _tell(booking, "changed", [booking.booked_by_id])
         return self._answer(self.data_move, booking, scope, actor)
@@ -193,6 +224,13 @@ class BookingView:
     def approve_extract(self, scope: TenantScope, actor, booking_id: int):
         with transaction.atomic():
             booking = self._locked(scope, booking_id, (Status.PENDING,))
+            others = AmenityBooking.objects.filter(
+                amenity=booking.amenity, status=Status.APPROVED,
+                starts_at__lt=booking.ends_at, ends_at__gt=booking.starts_at,
+            ).values_list("starts_at", "ends_at")
+            room = has_room(list(others), booking.amenity.capacity, booking.starts_at, booking.ends_at)
+            if not (room and within(booking.amenity, booking) and booking.flat.is_active):
+                raise Conflict(Constants.booking_no_longer_fits)
             booking.status, booking.decided_by = Status.APPROVED, actor
             booking.save(update_fields=["status", "decided_by", "updated_at"])
             _bill(booking, actor)
@@ -202,7 +240,7 @@ class BookingView:
 
     def reject_extract(self, params, scope: TenantScope, actor, booking_id: int):
         with transaction.atomic():
-            booking = self._locked(scope, booking_id, (Status.PENDING,))
+            booking = self._locked(scope, booking_id, (Status.PENDING,), late=True)
             booking.status, booking.decided_by, booking.reason = Status.REJECTED, actor, params.reason
             booking.save(update_fields=["status", "decided_by", "reason", "updated_at"])
             _audit("amenity_booking_rejected", booking, actor)
@@ -222,28 +260,18 @@ class BookingView:
             )
             if not (manager or own):
                 raise Http404
-            booking = self._locked(scope, booking_id, HELD)
-            booking.status, booking.reason = Status.CANCELLED, params.reason
-            booking.decided_by = user if manager else booking.decided_by
-            booking.save(update_fields=["status", "reason", "decided_by", "updated_at"])
-            if booking.bill_id:
-                bills = BillView()
-                bill = (
-                    Bill.objects.select_for_update(of=("self",), no_key=True)
-                    .select_related("society__organization")
-                    .get(pk=booking.bill_id)
-                )
-                # A bill with money on it stays; the admin refunds it through payments.
-                if bill.status != Bill.Status.CANCELLED and not bills.has_money(bill):
-                    bills.cancel(bill, "Amenity booking cancelled", user)
-            _audit("amenity_booking_cancelled", booking, user)
+            booking = self._locked(scope, booking_id, HELD, late=True)
+            release.cancel(booking, params.reason, user, decided_by=user if manager else None)
             if booking.booked_by_id != user.pk:
                 _tell(booking, "cancelled", [booking.booked_by_id])
         return self._answer(self.data_cancel, booking, scope, user)
 
     @staticmethod
-    def _locked(scope: TenantScope, booking_id: int, states: tuple) -> AmenityBooking:
-        """The society lock first, then the booking; only one still ahead and in `states`."""
+    def _locked(scope: TenantScope, booking_id: int, states: tuple, late: bool = False) -> AmenityBooking:
+        """The society lock first, then the booking, which must be in `states` and still ahead.
+
+        `late` lets an unanswered request be closed after its time has passed.
+        """
         found = AmenityBooking.objects.filter(pk=booking_id, society_id__in=scope.society_ids).first()
         if found is None:
             raise Http404
@@ -254,7 +282,8 @@ class BookingView:
             .get(pk=booking_id)
         )
         booking.society = booking.amenity.society = society
-        if booking.status not in states or booking.starts_at <= timezone.now():
+        passed = booking.starts_at <= timezone.now() and not (late and booking.status == Status.PENDING)
+        if booking.status not in states or passed:
             raise Conflict(Constants.amenity_booking_state)
         return booking
 

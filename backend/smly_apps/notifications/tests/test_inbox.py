@@ -1,4 +1,5 @@
 import datetime as dt
+import uuid
 from unittest.mock import patch
 
 from django.core import mail
@@ -47,7 +48,9 @@ class InboxTestCase(VisitorTestCase):
             "lines": [{"category_id": category_id, "amount": "500.00"}],
         }
         with self.captureOnCommitCallbacks(execute=True):
-            return self.data(self.call(self.admin, "post", "/api/v1/maintenance/bills/", body), 201)["billId"]
+            return self.data(self.call(
+                self.admin, "post", "/api/v1/maintenance/bills/", body, HTTP_IDEMPOTENCY_KEY=uuid.uuid4().hex
+            ), 201)["billId"]
 
 
 class InboxTests(InboxTestCase):

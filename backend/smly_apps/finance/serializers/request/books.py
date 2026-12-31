@@ -11,6 +11,7 @@ from smly_apps.finance.dataclasses.request import (
 from smly_apps.finance.models import Method
 from smly_apps.finance.serializers.request.finance import MoneyField
 from smly_apps.organizations.serializers.request.organization import ChangesSerializer
+from smly_apps.units.labels import LabelField
 
 
 def _id(**kwargs) -> serializers.IntegerField:
@@ -44,6 +45,7 @@ class CreateIncomeSerializer(serializers.Serializer):
     received_from = _optional()
     reference = _optional(100)
     notes = _optional(300)
+    confirm = serializers.BooleanField(required=False, default=False)
 
     def create(self, validated_data: dict) -> CreateIncomeRequest:
         return CreateIncomeRequest(**validated_data)
@@ -62,7 +64,7 @@ class UpdateIncomeSerializer(ChangesSerializer):
 
 class CreateExpenseCategorySerializer(serializers.Serializer):
     society_id = _id()
-    name = _text(100)
+    name = LabelField(max_length=100)
     description = _optional(300)
 
     def create(self, validated_data: dict) -> CreateCategoryRequest:
@@ -70,7 +72,7 @@ class CreateExpenseCategorySerializer(serializers.Serializer):
 
 
 class UpdateExpenseCategorySerializer(ChangesSerializer):
-    name = _text(100, required=False)
+    name = LabelField(max_length=100, required=False)
     description = _text(required=False, allow_blank=True)
     is_active = serializers.BooleanField(required=False)
 
@@ -89,6 +91,7 @@ class CreateExpenseSerializer(serializers.Serializer):
     place = _optional()
     method = serializers.ChoiceField(choices=Method.values, default=Method.OTHER)
     reference = _optional(100)
+    confirm = serializers.BooleanField(required=False, default=False)
 
     def create(self, validated_data: dict) -> CreateExpenseRequest:
         return CreateExpenseRequest(**validated_data)

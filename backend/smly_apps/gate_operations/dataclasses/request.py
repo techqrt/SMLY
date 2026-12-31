@@ -38,5 +38,10 @@ class CreateMovementRequest:
 
 
 @dataclass
+class ReceiveRequest:
+    collected_by: str = ""
+
+
+@dataclass
 class VehiclePhotoRequest:
     file: object

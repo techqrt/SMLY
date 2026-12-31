@@ -30,4 +30,10 @@ class UserSession(models.Model):
 
     @staticmethod
     def revoke(queryset: QuerySet) -> int:
-        return queryset.filter(revoked_at__isnull=True).update(revoked_at=timezone.now())
+        """Ends the sign-ins, and push to their phones with them."""
+        # Imported here: the notification models point at this one.
+        from smly_apps.notifications.models import Device
+
+        ids = list(queryset.filter(revoked_at__isnull=True).values_list("pk", flat=True))
+        Device.objects.filter(session_id__in=ids).delete()
+        return UserSession.objects.filter(pk__in=ids, revoked_at__isnull=True).update(revoked_at=timezone.now())

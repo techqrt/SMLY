@@ -20,6 +20,7 @@ class AmenityData(serializers.Serializer):
     capacity = _int()
     maxMinutes = _int()
     daysAhead = _int()
+    perFlatLimit = _int()
     needsApproval = serializers.BooleanField()
     fee = _text()
     isActive = serializers.BooleanField()

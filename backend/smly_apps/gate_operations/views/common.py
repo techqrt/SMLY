@@ -7,6 +7,7 @@ from django.utils import timezone
 from smly.constants import Constants
 from smly_apps.common.exceptions import Conflict
 from smly_apps.common.mapper import map_rows
+from smly_apps.common.names import shown_names
 from smly_apps.common.pagination import GetAll, apply_list_params, paginate
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope, build_scope
@@ -20,6 +21,7 @@ from smly_apps.visitors.access import (
     staff_societies,
     viewer_occupancies,
 )
+from smly_apps.visitors.expiry import OPEN, lapsed, require_current
 from smly_apps.visitors.views.common import audit
 
 COMMON = {
@@ -38,10 +40,14 @@ class GateRecords:
     """
 
     model = None
+    entry_field = ""
+    """The column that says it has happened; blank for records that do not lapse."""
     columns: dict = {}
     staff_columns: dict = {}
     search_fields: tuple = ()
     data_get = "Data fetched successfully"
+    data_cancel = "Entry cancelled"
+    data_repeat = "Already registered"
 
     def visible(self, scope: TenantScope, user) -> QuerySet:
         own = resident_visits(viewer_occupancies(user, scope.society_ids))
@@ -50,7 +56,16 @@ class GateRecords:
     def rows(self, ids: list, staff_of: frozenset, values: str = "") -> list:
         everything = {**self.columns, **self.staff_columns}
         extra = ("photo",) if hasattr(self.model, "photo") else ()
-        found = {r["id"]: r for r in self.model.objects.filter(pk__in=ids).values(*everything, *extra)}
+        state = ("status", "created_at", self.entry_field) if self.entry_field else ()
+        named = tuple(column.removesuffix("__name") for column in self.staff_columns if column.endswith("_by__name"))
+        fields = [column for column in everything if column.removesuffix("__name") not in named]
+        found = {
+            r["id"]: r
+            for r in self.model.objects.filter(pk__in=ids).values(
+                *fields, *extra, *state, *(f"{name}_id" for name in named)
+            )
+        }
+        shown_names([row for row in found.values() if row["society_id"] in staff_of], named)
         result = []
         for pk in ids:
             row = found[pk]
@@ -58,6 +73,8 @@ class GateRecords:
             data = map_rows([{name: row[name] for name in columns}], columns, values)[0]
             if extra and not values:
                 data["hasPhoto"] = bool(row["photo"])
+            if state and not values:
+                data["expired"] = row["status"] in OPEN and not row[self.entry_field] and lapsed(row["created_at"])
             result.append(data)
         return result
 
@@ -87,6 +104,7 @@ class GateRecords:
         with transaction.atomic():
             row = self.locked(self.model.objects.filter(own), pk)
             self.check_undecided(row)
+            require_current(row)
             answer = "approved" if approve else "rejected"
             row.status = self.model.Status(answer)
             row.decided_by, row.decided_at = actor, timezone.now()
@@ -96,6 +114,18 @@ class GateRecords:
             body = f"{self.kind.title()} {answer}"
             announce(event, row, f"{self.kind}Id", [row.registered_by_id], body, approval=True)
         return success_response(self.data_approve if approve else self.data_reject, self.data(actor, pk))
+
+    def cancel_extract(self, scope: TenantScope, actor, pk: int):
+        """The gate takes back a wrong entry, before anything has happened."""
+        with transaction.atomic():
+            row = self.locked(self.model.objects.for_scope(scope), pk)
+            if row.status not in OPEN or getattr(row, self.entry_field):
+                raise Conflict(Constants.cannot_cancel)
+            row.status = self.model.Status.CANCELLED
+            row.save()
+            audit(f"{self.kind}_cancelled", row, actor, {"status": row.status})
+            announce(f"{self.kind}_cancelled", row, f"{self.kind}Id", approval=True)
+        return success_response(self.data_cancel, self.data(actor, pk))
 
     def locked(self, queryset: QuerySet, pk: int):
         row = queryset.select_for_update(of=("self",), no_key=True).select_related("flat").filter(pk=pk).first()

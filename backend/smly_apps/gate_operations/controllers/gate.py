@@ -65,7 +65,13 @@ def _deliveries(request: Request) -> Response:
 
 @SerializerValidations(serializer=request_of.CreateDeliverySerializer).validate
 def _create_delivery(request: Request) -> Response:
-    return DeliveryView().create_extract(request.params, request.scope, request.user)
+    key = request.headers.get("Idempotency-Key", "")
+    return DeliveryView().create_extract(request.params, key, request.scope, request.user)
+
+
+@SerializerValidations(serializer=request_of.ReceiveSerializer).validate
+def _receive(request: Request, delivery_id: int) -> Response:
+    return DeliveryView().received_extract(request.params, request.scope, request.user, delivery_id)
 
 
 @SerializerValidations(serializer=VehicleList[0]).validate
@@ -75,7 +81,8 @@ def _vehicles(request: Request) -> Response:
 
 @SerializerValidations(serializer=request_of.CreateVehicleSerializer).validate
 def _create_vehicle(request: Request) -> Response:
-    return VehicleView().create_extract(request.params, request.scope, request.user)
+    key = request.headers.get("Idempotency-Key", "")
+    return VehicleView().create_extract(request.params, key, request.scope, request.user)
 
 
 @SerializerValidations(serializer=request_of.VehiclePhotoSerializer).validate
@@ -100,7 +107,8 @@ def _movements(request: Request) -> Response:
 
 @SerializerValidations(serializer=request_of.CreateMovementSerializer).validate
 def _create_movement(request: Request) -> Response:
-    return MovementView().create_extract(request.params, request.scope, request.user)
+    key = request.headers.get("Idempotency-Key", "")
+    return MovementView().create_extract(request.params, key, request.scope, request.user)
 
 
 class DeliveryController:
@@ -135,11 +143,11 @@ class DeliveryController:
     def leave_at_gate(request: Request, delivery_id: int) -> Response:
         return DeliveryView().leave_extract(request.scope, request.user, delivery_id)
 
-    @_write(None, DeliveryResponse)
+    @_write(request_of.ReceiveSerializer, DeliveryResponse)
     @api_view(["POST"])
     @permission_classes([CanSeeVisits])
     def confirm_received(request: Request, delivery_id: int) -> Response:
-        return DeliveryView().received_extract(request.scope, request.user, delivery_id)
+        return _receive(request, delivery_id=delivery_id)
 
     @_write(None, DeliveryResponse)
     @api_view(["POST"])
@@ -152,6 +160,13 @@ class DeliveryController:
     @permission_classes([IsApprovingResident])
     def reject(request: Request, delivery_id: int) -> Response:
         return DeliveryView().decide_extract(request.scope, request.user, delivery_id, False)
+
+
+    @_write(None, DeliveryResponse)
+    @api_view(["POST"])
+    @permission_classes([CanRegister])
+    def cancel(request: Request, delivery_id: int) -> Response:
+        return DeliveryView().cancel_extract(request.scope, request.user, delivery_id)
 
 
 class VehicleController:
@@ -209,6 +224,13 @@ class VehicleController:
         return VehicleView().decide_extract(request.scope, request.user, vehicle_id, False)
 
 
+    @_write(None, VehicleResponse)
+    @api_view(["POST"])
+    @permission_classes([CanRegister])
+    def cancel(request: Request, vehicle_id: int) -> Response:
+        return VehicleView().cancel_extract(request.scope, request.user, vehicle_id)
+
+
 class ResidentVehicleController:
     @_list_schema("gate_resident_vehicles_list", ResidentVehicleList, "ResidentVehicle", schema.ResidentVehicleData)
     @_write(request_of.CreateResidentVehicleSerializer, ResidentVehicleResponse, 201)
@@ -249,3 +271,15 @@ class MovementController:
     @permission_classes([IsApprovingResident])
     def reject(request: Request, movement_id: int) -> Response:
         return MovementView().decide_extract(request.scope, request.user, movement_id, False)
+
+    @_write(None, MovementResponse)
+    @api_view(["POST"])
+    @permission_classes([CanRegister])
+    def cancel(request: Request, movement_id: int) -> Response:
+        return MovementView().cancel_extract(request.scope, request.user, movement_id)
+
+    @_write(None, MovementResponse)
+    @api_view(["POST"])
+    @permission_classes([CanRegister])
+    def moved(request: Request, movement_id: int) -> Response:
+        return MovementView().moved_extract(request.scope, request.user, movement_id)

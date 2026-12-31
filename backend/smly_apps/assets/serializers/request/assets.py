@@ -3,6 +3,8 @@ from decimal import Decimal
 from rest_framework import serializers
 
 from smly_apps.assets.dataclasses.request import (
+    AdjustRequest,
+    CancelJobRequest,
     CreateAssetRequest,
     CreateCategoryRequest,
     CreateItemRequest,
@@ -73,6 +75,7 @@ class UpdateAssetSerializer(ChangesSerializer):
     warranty_until = _date()
     notes = _text(1000, required=False, allow_blank=True)
     is_active = serializers.BooleanField(required=False)
+    confirm = serializers.BooleanField(required=False)
 
 
 class ScheduleMaintenanceSerializer(serializers.Serializer):
@@ -97,6 +100,20 @@ class MaintenanceDoneSerializer(serializers.Serializer):
 
     def create(self, validated_data: dict) -> DoneRequest:
         return DoneRequest(**validated_data)
+
+
+class UpdateMaintenanceSerializer(ChangesSerializer):
+    title = _text(150, required=False)
+    due_on = serializers.DateField(required=False)
+    every_months = serializers.IntegerField(min_value=1, max_value=120, required=False, allow_null=True)
+    note = _text(600, required=False, allow_blank=True)
+
+
+class CancelMaintenanceSerializer(serializers.Serializer):
+    stop_series = serializers.BooleanField(required=False, default=False)
+
+    def create(self, validated_data: dict) -> CancelJobRequest:
+        return CancelJobRequest(**validated_data)
 
 
 def _quantity(minimum: str = "0", **kwargs) -> serializers.DecimalField:
@@ -132,3 +149,12 @@ class StockSerializer(serializers.Serializer):
 
     def create(self, validated_data: dict) -> StockRequest:
         return StockRequest(**validated_data)
+
+
+class AdjustStockSerializer(serializers.Serializer):
+    quantity = _quantity()
+    """What was counted."""
+    note = _text(300)
+
+    def create(self, validated_data: dict) -> AdjustRequest:
+        return AdjustRequest(**validated_data)

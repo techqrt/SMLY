@@ -50,5 +50,10 @@ class VoteRequest:
 
 
 @dataclass
+class ReasonRequest:
+    reason: str
+
+
+@dataclass
 class FileRequest:
     file: object

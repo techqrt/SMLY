@@ -1,4 +1,5 @@
 """Providers' invoices to the society. One invoice makes one expense; money moves when it is approved."""
+import unicodedata
 import uuid
 
 from django.core.files.base import ContentFile
@@ -53,6 +54,12 @@ COLUMNS = {
 }
 
 
+def _number_key(number: str) -> str:
+    """So `INV 9`, `inv-9` and `INV9` are one number. Spaces, dashes and unseen characters do not count."""
+    text = unicodedata.normalize("NFKC", number).casefold()
+    return "".join(c for c in text if not (c.isspace() or c == "_" or unicodedata.category(c) in ("Pd", "Cf", "Cc")))
+
+
 def _rows(ids: list, values: str = "") -> list:
     found = {r["id"]: r for r in ProviderInvoice.objects.filter(pk__in=ids).values(*COLUMNS, "file")}
     result = []
@@ -89,10 +96,16 @@ class InvoiceView:
     def create_extract(self, params, scope: TenantScope, actor):
         with transaction.atomic():
             provider = ProviderView.locked(scope, params.provider_id)
-            if params.booking_id and not ServiceBooking.objects.filter(
-                pk=params.booking_id, provider=provider
-            ).exists():
-                raise Http404
+            if params.booking_id:
+                booking = ServiceBooking.objects.filter(pk=params.booking_id, provider=provider).first()
+                if booking is None:
+                    raise Http404
+                dropped = (ServiceBooking.Status.CANCELLED, ServiceBooking.Status.DECLINED)
+                if booking.flat_id or booking.status in dropped:
+                    raise Conflict(Constants.invoice_booking_refused)
+            used = ProviderInvoice.objects.filter(provider=provider).exclude(status=Status.CANCELLED)
+            if _number_key(params.number) in {_number_key(n) for n in used.values_list("number", flat=True)}:
+                raise Conflict(Constants.invoice_number_used)
             values = vars(params).copy()
             del values["provider_id"]
             values["invoice_date"] = past_date(provider.society, params.invoice_date, "invoice_date")

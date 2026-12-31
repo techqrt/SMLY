@@ -3,6 +3,7 @@ import threading
 
 from django.db import connection
 from django.test import TransactionTestCase
+from rest_framework.test import APIClient
 
 from smly.constants import Roles
 from smly_apps.access.models import Membership
@@ -12,7 +13,7 @@ from smly_apps.residents.dataclasses.request import CreateResidentRequest
 from smly_apps.residents.models import Occupancy, Resident
 from smly_apps.residents.tests.base import UNITS, USERS, ResidentTestCase
 from smly_apps.residents.views.resident import ResidentView
-from smly_apps.testsupport.factories import make_member, make_society, make_user
+from smly_apps.testsupport.factories import access_token_for, make_member, make_society, make_user
 from smly_apps.units.models import Building, Flat, Floor
 
 
@@ -31,6 +32,17 @@ class RegistrationTests(ResidentTestCase):
         second = self.add("9200000001", self.second, "tenant")
         self.assertEqual(first["residentId"], second["residentId"])
         self.assertEqual(self.roles("9200000001"), [Roles.owner, Roles.tenant])
+
+    def test_an_owner_needs_lives_here(self):
+        body = {"flat_id": self.flat.pk, "name": "Away", "phone": "9200000050", "relation": "owner"}
+        url = f"{USERS}residents/"
+        for kind in ("json", "multipart"):
+            client = APIClient()
+            client.credentials(HTTP_AUTHORIZATION=f"Bearer {access_token_for(self.admin)}")
+            response = client.post(url, body, format=kind)
+            self.assertEqual(response.status_code, 400, response.content)
+            self.assertIn("lives_here", response.content.decode())
+        self.data(self.call(self.admin, "post", url, {**body, "relation": "tenant"}), 201)
 
     def test_bad_input(self):
         self.add("9200000001", relation="family", expected=400)
@@ -53,7 +65,7 @@ class RegistrationTests(ResidentTestCase):
         url = f"{USERS}residents/{mine}/"
         self.data(self.call(self.blue_admin, "get", url), 404)
         self.data(self.call(self.blue_admin, "delete", url), 404)
-        body = {"flat_id": self.blue_flat.pk, "relation": "owner"}
+        body = {"flat_id": self.blue_flat.pk, "relation": "owner", "lives_here": True}
         self.data(self.call(self.admin, "post", f"{url}assign-flat/", body), 404)
         self.data(self.call(self.rwp, "post", f"{url}assign-flat/", body), 404)
         listing = self.data(self.call(self.blue_admin, "get", f"{USERS}residents/"))
@@ -182,14 +194,17 @@ class TypedDetailTests(ResidentTestCase):
         self.assertIn("Relative", [row["name"] for row in flat])
         self.assertNotIn("Real Name", [row["name"] for row in flat])
 
-    def test_staff_see_the_account(self):
+    def test_staff_see_what_this_society_typed(self):
         self.family(self.resident, "9200000009", self.me)
         row = self.data(self.call(self.admin, "get", f"{USERS}residents/{self.resident}/family-members/"))[0]
-        self.assertEqual((row["name"], row["email"]), ("Real Name", "real@example.com"))
+        self.assertEqual((row["name"], row["phone"], row["email"]), ("Relative", "+919200000009", None))
+        person = self.user_of("9200000009").pk
+        for user, name in ((self.admin, "Relative"), (self.rwp, "Real Name")):
+            self.assertEqual(self.data(self.call(user, "get", f"{USERS}{person}/"))["name"], name)
 
     def test_typed_details_follow_to_another_flat(self):
         url = f"{USERS}residents/{self.resident}/assign-flat/"
-        self.data(self.call(self.admin, "post", url, {"flat_id": self.second.pk, "relation": "owner"}))
+        self.data(self.call(self.admin, "post", url, {"flat_id": self.second.pk, "relation": "owner", "lives_here": True}))
         self.assertEqual(
             set(Occupancy.objects.values_list("entered_name", "entered_contact")),
             {("Person 9200000001", "+919200000001")},

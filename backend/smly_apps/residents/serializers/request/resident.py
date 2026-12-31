@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from smly_apps.accounts.serializers.request.auth import IdentifierSerializer
+from smly_apps.common.fields import SentBooleanField
 from smly_apps.organizations.serializers.request.organization import PHONE_PATTERN, ChangesSerializer
 from smly_apps.residents.dataclasses.request import (
     AddFamilyRequest,
@@ -23,16 +24,23 @@ class EmergencyFields(serializers.Serializer):
     emergency_contact_phone = serializers.RegexField(PHONE_PATTERN, required=False, allow_blank=True)
 
 
+def check_lives_here(attrs: dict, relation: str | None) -> None:
+    """An owner may live elsewhere, so it has to be said. Everyone else lives in the flat."""
+    if relation == "owner" and "lives_here" not in attrs:
+        raise serializers.ValidationError({"lives_here": "Say whether the owner lives in this flat"})
+    if not attrs.setdefault("lives_here", True) and relation == "tenant":
+        raise serializers.ValidationError({"lives_here": "A tenant lives in the flat"})
+
+
 class AssignFlatSerializer(serializers.Serializer):
     flat_id = _id()
     relation = serializers.ChoiceField(choices=["owner", "tenant"])
-    lives_here = serializers.BooleanField(required=False, default=True)
+    lives_here = SentBooleanField(required=False)
     start_date = serializers.DateField(required=False, default=None)
 
     def validate(self, attrs: dict) -> dict:
         attrs = super().validate(attrs)
-        if attrs["relation"] == "tenant" and not attrs["lives_here"]:
-            raise serializers.ValidationError({"lives_here": "A tenant lives in the flat"})
+        check_lives_here(attrs, attrs["relation"])
         return attrs
 
     def create(self, validated_data: dict) -> AssignFlatRequest:
@@ -48,13 +56,24 @@ class CreateResidentSerializer(AssignFlatSerializer, IdentifierSerializer, Emerg
 
 
 class UpdateResidentSerializer(ChangesSerializer, EmergencyFields):
-    pass
+    flat_id = _id(required=False)
+    lives_here = serializers.BooleanField(required=False)
+    start_date = serializers.DateField(required=False)
+
+    def validate(self, attrs: dict) -> dict:
+        stay = {"lives_here", "start_date"} & set(attrs)
+        if stay and "flat_id" not in attrs:
+            raise serializers.ValidationError({"flat_id": "Say which flat"})
+        if not set(attrs) - {"flat_id"}:
+            raise serializers.ValidationError("Nothing to update")
+        return attrs
 
 
 class TransferFlatSerializer(serializers.Serializer):
     from_flat_id = _id()
     flat_id = _id()
     date = serializers.DateField(required=False, default=None)
+    confirm = serializers.BooleanField(required=False, default=False)
 
     def validate(self, attrs: dict) -> dict:
         if attrs["from_flat_id"] == attrs["flat_id"]:
@@ -68,6 +87,7 @@ class TransferFlatSerializer(serializers.Serializer):
 class LeaveFlatSerializer(serializers.Serializer):
     flat_id = _id()
     date = serializers.DateField(required=False, default=None)
+    confirm = serializers.BooleanField(required=False, default=False)
 
     def create(self, validated_data: dict) -> LeaveFlatRequest:
         return LeaveFlatRequest(**validated_data)

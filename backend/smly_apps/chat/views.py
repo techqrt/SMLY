@@ -3,19 +3,24 @@ import logging
 import uuid
 
 from django.db import transaction
+from django.db.models import Max
 from django.http import FileResponse, Http404
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied, Throttled, ValidationError
 
+from smly_apps.access.holders import holders_of
+from smly_apps.access.permission_registry import Perm
 from smly_apps.accounts.models import User
 from smly_apps.audit.writer import record_audit
 from smly_apps.chat.access import moderated, open_societies, room
 from smly_apps.chat.models import ChatMember, ChatMessage, ChatMute, ChatReport
-from smly_apps.chat.tasks import push_message
+from smly_apps.chat.tasks import QUEUE, push_message
 from smly_apps.common.exceptions import Conflict
 from smly_apps.common.files import IMAGES, LINK_SECONDS, PNG, check_upload, download, make_token, read_token
+from smly_apps.common.images import without_metadata
 from smly_apps.common.mapper import map_rows
+from smly_apps.common.names import known_as
 from smly_apps.common.pagination import GetAll, apply_list_params, paginate
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope, build_scope
@@ -27,6 +32,8 @@ logger = logging.getLogger(__name__)
 CHAT = "chat"
 SALT = "chat-file"
 PER_MINUTE = 20
+REPORTS_PER_HOUR = 10
+REMOVED_LIMIT = 500
 REPORT_COLUMNS = {
     "id": "reportId",
     "message_id": "messageId",
@@ -41,8 +48,14 @@ MUTE_COLUMNS = {"id": "muteId", "user__name": "name", "created_at": "createdAt"}
 
 
 def _member(society, user) -> ChatMember:
+    """Made when the person first opens the room; what was said before then is not "unread"."""
+    member = ChatMember.objects.filter(society=society, user=user).first()
+    if member:
+        return member
+    latest = ChatMessage.objects.filter(society=society).aggregate(latest=Max("pk"))["latest"]
     member, _ = ChatMember.objects.get_or_create(
-        society=society, user=user, defaults={"organization_id": society.organization_id}
+        society=society, user=user,
+        defaults={"organization_id": society.organization_id, "last_read_id": latest or 0},
     )
     return member
 
@@ -60,7 +73,8 @@ def _label(scope: TenantScope, user, society_id: int) -> str:
     )
     flat = home.flat
     place = f"{flat.wing.name if flat.wing else flat.building.name}-{flat.number}"
-    return f"{user.name or 'Resident'} ({place})"[:200]
+    name = known_as(society_id, [user.pk])[user.pk][0]
+    return f"{name or 'Resident'} ({place})"[:200]
 
 
 def _shape(row: ChatMessage, user, moderator: bool) -> dict:
@@ -84,15 +98,29 @@ def _announce(event: str, row: ChatMessage) -> None:
 
 def _queue_push(message_id: int) -> None:
     try:
-        push_message.apply_async(args=(message_id,), retry=False)
+        push_message.apply_async(args=(message_id,), queue=QUEUE, retry=False)
     except Exception as error:
         # The message is saved and shown; only the phone alert is lost.
         logger.warning("Could not queue the push for message %s: %s", message_id, type(error).__name__)
 
 
+def _named(society_field: str, rows: list, id_field: str, name_field: str) -> None:
+    """Puts the name each society typed in place of the account's."""
+    for society_id in {row[society_field] for row in rows}:
+        found = [row for row in rows if row[society_field] == society_id]
+        people = known_as(society_id, [row[id_field] for row in found])
+        for row in found:
+            row[name_field] = people[row[id_field]][0]
+
+
+def _rooms(scope: TenantScope, user) -> set:
+    """Open rooms, and those the caller moderates, which stay reachable while switched off."""
+    return open_societies(scope, user) | moderated(scope)
+
+
 def _message(scope: TenantScope, user, message_id: int, lock: bool = False) -> ChatMessage:
-    """A message of a room the caller is in."""
-    queryset = ChatMessage.objects.filter(pk=message_id, society_id__in=open_societies(scope, user))
+    """A message of a room the caller can act in."""
+    queryset = ChatMessage.objects.filter(pk=message_id, society_id__in=_rooms(scope, user))
     if lock:
         queryset = queryset.select_for_update(of=("self",), no_key=True)
     row = queryset.first()
@@ -110,7 +138,7 @@ class MessageView:
 
     def get_extract(self, params: dict, scope: TenantScope, user):
         """Newest first. With `after_id`, what came since, oldest first."""
-        society = room(scope, user, params["society_id"])
+        society = room(scope, user, params["society_id"], moderating=True)
         messages = ChatMessage.objects.filter(society=society)
         if params["after_id"]:
             found = messages.filter(pk__gt=params["after_id"]).order_by("pk")
@@ -119,26 +147,49 @@ class MessageView:
             if params["before_id"]:
                 found = found.filter(pk__lt=params["before_id"])
         found = list(found[: params["limit"] + 1])
-        member = ChatMember.objects.filter(society=society, user=user).first()
-        unread = messages.filter(pk__gt=member.last_read_id if member else 0, removed_at__isnull=True)
+        member = _member(society, user)
+        unread = messages.filter(pk__gt=member.last_read_id, removed_at__isnull=True)
+        removed = []
+        if params["after_id"]:
+            # A phone that was away also needs to know what was taken down among what it already has.
+            seen = messages.filter(pk=params["after_id"]).values_list("created_at", flat=True).first()
+            if seen:
+                removed = list(
+                    messages.filter(pk__lte=params["after_id"], removed_at__gt=seen)
+                    .order_by("-removed_at").values_list("pk", flat=True)[:REMOVED_LIMIT]
+                )
         moderator = society.pk in moderated(scope)
         return success_response(self.data_get, {
             "messages": [_shape(row, user, moderator) for row in found[: params["limit"]]],
             "hasMore": len(found) > params["limit"],
             "unread": unread.exclude(sender=user).count(),
-            "pushEnabled": member.push if member else True,
+            "pushEnabled": member.push,
+            "removedIds": removed,
             "muted": _muted(society.pk, user),
         })
 
-    def send_extract(self, params: dict, scope: TenantScope, user):
+    def send_extract(self, params: dict, key: str, scope: TenantScope, user):
         photo, text = params["photo"], params["text"]
         if not text and photo is None:
             raise ValidationError({"text": "Write a message or attach a photo"})
-        suffix = check_upload(photo, IMAGES, "photo")[1] if photo is not None else ""
+        if len(key) > 80:
+            raise ValidationError({"Idempotency-Key": "At most 80 characters"})
+        if photo is not None:
+            suffix = check_upload(photo, IMAGES, "photo")[1]
+            photo = without_metadata(photo, "photo")
         with transaction.atomic():
             society = room(scope, user, params["society_id"])
             # The person's own row is the lock, so parallel sends cannot slip past the limit.
             member = ChatMember.objects.select_for_update(no_key=True).get(pk=_member(society, user).pk)
+            if key:
+                sent = ChatMessage.objects.filter(society=society, sender=user, client_key=key).first()
+                if sent:
+                    if (sent.text, bool(sent.photo)) != (text, photo is not None):
+                        raise Conflict("This Idempotency-Key was used for another message")
+                    return success_response(
+                        self.data_send, _shape(sent, user, society.pk in moderated(scope)),
+                        status.HTTP_201_CREATED,
+                    )
             if _muted(society.pk, user):
                 raise PermissionDenied("An admin has muted you in this chat")
             recent = ChatMessage.objects.filter(
@@ -147,7 +198,8 @@ class MessageView:
             if recent.count() >= PER_MINUTE:
                 raise Throttled(detail="Too many messages. Wait a minute.")
             row = ChatMessage(
-                society=society, sender=user, sender_label=_label(scope, user, society.pk), text=text
+                society=society, sender=user, sender_label=_label(scope, user, society.pk), text=text,
+                client_key=key,
             )
             if photo is not None:
                 photo.name = f"{uuid.uuid4().hex}{suffix}"
@@ -213,26 +265,45 @@ class ModerationView:
                 raise Conflict("This message is already removed")
             if ChatReport.objects.filter(message=row, reporter=user).exists():
                 raise Conflict("You have already reported this message")
+            # The person's own row is the lock, so parallel reports cannot slip past the limit.
+            ChatMember.objects.select_for_update(no_key=True).get(pk=_member(row.society, user).pk)
+            recent = ChatReport.objects.filter(
+                society_id=row.society_id, reporter=user,
+                created_at__gt=timezone.now() - dt.timedelta(hours=1),
+            )
+            if recent.count() >= REPORTS_PER_HOUR:
+                raise Throttled(detail="Too many reports. Try again later.")
+            first = not ChatReport.objects.filter(message=row).exists()
             ChatReport.objects.create(
                 society_id=row.society_id, organization_id=row.organization_id, message=row, reporter=user,
                 reason=params["reason"],
             )
+            if first:
+                # No message text: a phone shows this on a locked screen.
+                publish(
+                    "chat_reported", {"societyId": row.society_id, "messageId": row.pk}, [],
+                    users=holders_of(row.society_id, Perm.chat_moderate),
+                    title="A chat message was reported", body="Open the chat reports to review it.",
+                )
         return success_response(self.data_report, status_code=status.HTTP_201_CREATED)
 
     def reports_extract(self, params: GetAll, scope: TenantScope, user):
-        rooms = moderated(scope) & open_societies(scope, user)
         queryset = apply_list_params(
-            ChatReport.objects.filter(society_id__in=rooms).order_by("-pk"), params
+            ChatReport.objects.filter(society_id__in=moderated(scope)).order_by("-pk"), params
         )
-        found, meta = paginate(queryset.values(*REPORT_COLUMNS), params)
+        found, meta = paginate(queryset.values(*REPORT_COLUMNS, "society_id", "reporter_id"), params)
+        found = list(found)
+        _named("society_id", found, "reporter_id", "reporter__name")
         return success_response(self.data_get, {"data": map_rows(found, REPORT_COLUMNS, params.values), **meta})
 
     def mutes_extract(self, params: GetAll, scope: TenantScope, user):
-        rooms = moderated(scope) & open_societies(scope, user)
         queryset = apply_list_params(
-            ChatMute.objects.filter(society_id__in=rooms, ended_at__isnull=True).order_by("-pk"), params
+            ChatMute.objects.filter(society_id__in=moderated(scope), ended_at__isnull=True).order_by("-pk"),
+            params,
         )
-        found, meta = paginate(queryset.values(*MUTE_COLUMNS), params)
+        found, meta = paginate(queryset.values(*MUTE_COLUMNS, "society_id", "user_id"), params)
+        found = list(found)
+        _named("society_id", found, "user_id", "user__name")
         return success_response(self.data_get, {"data": map_rows(found, MUTE_COLUMNS, params.values), **meta})
 
     def mute_extract(self, params: dict, scope: TenantScope, actor):
@@ -250,7 +321,9 @@ class ModerationView:
                 muted_by=actor,
             )
             self._audit("chat_muted", mute, actor)
-        data = map_rows(list(ChatMute.objects.filter(pk=mute.pk).values(*MUTE_COLUMNS)), MUTE_COLUMNS)[0]
+        found = list(ChatMute.objects.filter(pk=mute.pk).values(*MUTE_COLUMNS, "society_id", "user_id"))
+        _named("society_id", found, "user_id", "user__name")
+        data = map_rows(found, MUTE_COLUMNS)[0]
         return success_response(self.data_mute, data, status.HTTP_201_CREATED)
 
     def unmute_extract(self, scope: TenantScope, actor, mute_id: int):
@@ -261,7 +334,6 @@ class ModerationView:
             )
             if mute is None:
                 raise Http404
-            room(scope, actor, mute.society_id)
             mute.ended_at = timezone.now()
             mute.save(update_fields=["ended_at", "updated_at"])
             self._audit("chat_unmuted", mute, actor)

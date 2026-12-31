@@ -7,8 +7,8 @@ from smly_apps.common.mapper import map_rows
 from smly_apps.common.pagination import GetAll, apply_list_params, paginate
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
-from smly_apps.documents.access import full_societies
-from smly_apps.documents.models import DocumentCategory
+from smly_apps.documents.access import full_societies, resident_documents
+from smly_apps.documents.models import Document, DocumentCategory
 from smly_apps.organizations.views.common import apply_changes
 from smly_apps.units.views.common import lock_society
 
@@ -21,9 +21,11 @@ class CategoryView:
     data_update = "Category updated successfully"
     data_delete = "Category deactivated successfully"
 
-    def get_all_extract(self, params: GetAll, scope: TenantScope):
+    def get_all_extract(self, params: GetAll, scope: TenantScope, user):
         mine = DocumentCategory.objects.for_scope(scope)
-        visible = mine.filter(is_active=True) | mine.filter(society_id__in=full_societies(scope))
+        # A resident learns of a category only through a document they can see in it.
+        theirs = Document.objects.filter(resident_documents(scope, user)).values("category_id")
+        visible = mine.filter(is_active=True, pk__in=theirs) | mine.filter(society_id__in=full_societies(scope))
         queryset = apply_list_params(visible.order_by("name", "pk"), params, search_fields=("name",))
         found, meta = paginate(queryset.values(*COLUMNS), params)
         return success_response(self.data_get, {"data": map_rows(found, COLUMNS, params.values), **meta})

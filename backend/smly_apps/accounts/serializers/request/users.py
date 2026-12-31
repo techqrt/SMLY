@@ -15,6 +15,7 @@ class CreateUserSerializer(IdentifierSerializer):
 class UpdateUserSerializer(ChangesSerializer):
     name = serializers.CharField(max_length=150, required=False)
     is_active = serializers.BooleanField(required=False)
+    confirm = serializers.BooleanField(required=False)
 
     def validate(self, attrs: dict) -> dict:
         fixed = [field for field in ("phone", "email") if field in self.initial_data]

@@ -23,8 +23,10 @@ CATEGORIES = {
     "poll": Category.SOCIETY,
     "document": Category.SOCIETY,
     "meeting": Category.SOCIETY,
+    "chat": Category.SOCIETY,
     "asset": Category.WORK,
     "backup": Category.SOCIETY,
+    "sender": Category.SOCIETY,
 }
 
 

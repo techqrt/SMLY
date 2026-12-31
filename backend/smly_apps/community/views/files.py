@@ -56,6 +56,8 @@ class PostFileView:
                 raise Http404
             row.removed_at = timezone.now()
             row.save(update_fields=["removed_at", "updated_at"])
+            post.edited_at = timezone.now()
+            post.save(update_fields=["edited_at", "updated_at"])
             record(post, "file_removed", actor, old={"file": row.name})
         return success_response(self.data_remove)
 

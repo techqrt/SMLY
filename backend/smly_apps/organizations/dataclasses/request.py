@@ -24,3 +24,9 @@ class CreateAdminRequest:
 @dataclass
 class AdminStatusRequest:
     is_active: bool
+    confirm: bool = False
+
+
+@dataclass
+class ConfirmRequest:
+    confirm: bool = False

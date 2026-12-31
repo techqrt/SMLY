@@ -1,14 +1,18 @@
 """Bills, monthly generation, late fees, adjustments and cancellation."""
 import datetime as dt
+import hashlib
+import json
 
 from django.db import transaction
 from django.db.models import F
+from django.utils import timezone
 from django.http import Http404, HttpResponse
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from smly.constants import Constants
+from smly_apps.amenities.models import HELD, AmenityBooking
 from smly_apps.audit.writer import record_audit
 from smly_apps.common.exceptions import Conflict
 from smly_apps.common.pagination import GetAll, apply_list_params, paginate
@@ -19,14 +23,17 @@ from smly_apps.finance.views.common import money_rows
 from smly_apps.maintenance.notices import bill_issued
 from smly_apps.maintenance.access import resident_bills
 from smly_apps.maintenance.billing import (
+    EARLIEST,
     add_months,
     apply_late_fees,
+    check_due_date,
     generate,
     month_start,
     next_number,
 )
 from smly_apps.maintenance.dataclasses.request import (
     AdjustmentRequest,
+    CancelMonthRequest,
     CreateBillRequest,
     GenerateRequest,
     ReasonRequest,
@@ -79,6 +86,8 @@ class BillView:
     data_create = "Bill created successfully"
     data_update = "Bill updated successfully"
     data_cancel = "Bill cancelled"
+    data_cancel_month = "Unpaid bills cancelled"
+    data_repeat = "This bill was already created"
     data_generate = "Bills generated"
     data_preview = "Nothing was created"
     data_fees = "Late fees brought up to date"
@@ -102,15 +111,32 @@ class BillView:
         data = [{"currency": code, "amountDue": f"{amount:.2f}"} for code, amount in sorted(totals.items())]
         return success_response(self.data_get, {"totals": data, "bills": bills})
 
-    def create_extract(self, params: CreateBillRequest, scope: TenantScope, actor) -> Response:
+    def create_extract(self, params: CreateBillRequest, key: str, scope: TenantScope, actor) -> Response:
+        if not key or len(key) > 80:
+            raise ValidationError({"Idempotency-Key": "Send this header, at most 80 characters"})
+        lines = [[line["category_id"], f"{line['amount']:.2f}", line["description"]] for line in params.lines]
+        sent = [params.flat_id, params.fund_id, lines, str(params.period), str(params.due_date), params.notes]
+        digest = hashlib.sha256(json.dumps(sent).encode()).hexdigest()
         flat = find(Flat, scope, params.flat_id)
         with transaction.atomic():
             society = lock_society(scope, flat.society_id)
             flat = find(Flat, scope, params.flat_id)
+            earlier = Bill.objects.filter(society=society, idempotency_key=key).first()
+            if earlier:
+                if earlier.request_hash != digest:
+                    raise Conflict(Constants.bill_key_reused)
+                if earlier.status == Bill.Status.CANCELLED:
+                    raise Conflict(Constants.bill_key_cancelled)
+                return success_response(self.data_repeat, bill_detail(earlier))
+            if params.period and params.period < EARLIEST:
+                raise ValidationError({"period": "Give a month from 2000 onwards"})
+            if params.due_date:
+                check_due_date(society, params.due_date)
             bill = self.add(
                 society, flat, params.fund_id, params.lines, actor,
                 period=params.period, due_date=params.due_date, notes=params.notes,
             )
+            Bill.objects.filter(pk=bill.pk).update(idempotency_key=key, request_hash=digest)
         return success_response(self.data_create, bill_detail(bill), status.HTTP_201_CREATED)
 
     def add(self, society, flat, fund_id: int, lines: list, actor, period=None, due_date=None, notes="") -> Bill:
@@ -154,6 +180,8 @@ class BillView:
             self._open(bill)
             if "due_date" in changes and changes["due_date"] < bill.issue_date:
                 raise ValidationError({"due_date": "Not before the bill was issued"})
+            if "due_date" in changes:
+                check_due_date(bill.society, changes["due_date"])
             old = {field: getattr(bill, field) for field, value in changes.items() if getattr(bill, field) != value}
             if old:
                 for field in old:
@@ -168,12 +196,47 @@ class BillView:
             self._open(bill)
             if self.has_money(bill):
                 raise Conflict(Constants.bill_has_payments)
+            upcoming = AmenityBooking.objects.filter(bill=bill, status__in=HELD, starts_at__gt=timezone.now())
+            if upcoming.exists():
+                raise Conflict(Constants.bill_for_booking)
             self.cancel(bill, params.reason, actor)
         return success_response(self.data_cancel, bill_detail(bill))
+
+    def cancel_month_extract(self, params: CancelMonthRequest, scope: TenantScope, actor) -> Response:
+        """For a plan billed wrongly: every bill with no money on it goes, the rest are counted."""
+        plan = find(MaintenancePlan, scope, params.plan_id)
+        with transaction.atomic():
+            lock_society(scope, plan.society_id)
+            bills = (
+                Bill.objects.filter(plan=plan, period=params.month)
+                .exclude(status=Bill.Status.CANCELLED)
+                .select_for_update(no_key=True)
+                .order_by("pk")
+            )
+            cancelled = kept = 0
+            for bill in bills:
+                if self.has_money(bill):
+                    kept += 1
+                    continue
+                self.cancel(bill, params.reason, actor)
+                cancelled += 1
+        data = {"month": f"{params.month:%Y-%m}", "cancelled": cancelled, "keptWithPayments": kept}
+        return success_response(self.data_cancel_month, data)
 
     @staticmethod
     def has_money(bill: Bill) -> bool:
         return bill.payments.filter(reversed_at__isnull=True, refunded_amount__lt=F("amount")).exists()
+
+    def write_off(self, bill: Bill, reason: str, actor) -> None:
+        """A locked, open bill: what is still due is no longer asked for."""
+        adjustment = BillAdjustment.objects.create(
+            society=bill.society, bill=bill, amount=-bill.due, kind=BillAdjustment.Kind.CORRECTION,
+            reason=reason, created_by=actor,
+        )
+        bill.adjustment_total += adjustment.amount
+        bill.refresh_status()
+        bill.save(update_fields=["adjustment_total", "status", "updated_at"])
+        self._audit("bill_adjusted", bill, actor, new={"amount": adjustment.amount, "reason": reason})
 
     def cancel(self, bill: Bill, reason: str, actor) -> None:
         """A locked, open bill on which no money has been taken."""
@@ -202,7 +265,10 @@ class BillView:
             plans = list(plans.filter(is_active=True).select_related("fund").order_by("pk"))
             if not all(plan.fund.is_active for plan in plans):
                 raise Conflict(Constants.fund_inactive)
-            result = generate(society, plans, params.month, actor, dry_run=params.dry_run)
+            result = generate(
+                society, plans, params.month, actor,
+                dry_run=params.dry_run, rebill_cancelled=params.rebill_cancelled,
+            )
         data = {
             "month": f"{params.month:%Y-%m}",
             "dryRun": params.dry_run,

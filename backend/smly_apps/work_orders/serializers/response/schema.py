@@ -20,6 +20,7 @@ def _date(**kwargs):
 
 class WorkOrderData(serializers.Serializer):
     workOrderId = _int()
+    overdue = serializers.BooleanField(required=False)
     societyId = _int()
     number = _int()
     title = _text()

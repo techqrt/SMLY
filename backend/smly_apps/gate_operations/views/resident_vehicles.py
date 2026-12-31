@@ -12,8 +12,16 @@ from smly_apps.common.tenancy import TenantScope
 from smly_apps.gate_operations.dataclasses.request import CreateResidentVehicleRequest
 from smly_apps.gate_operations.models import ResidentVehicle
 from smly_apps.gate_operations.views.common import COMMON, GateRecords
+from smly_apps.notifications.events import publish
 from smly_apps.residents.models import Occupancy
-from smly_apps.visitors.access import APPROVERS, approver_occupancies, staff_societies, viewer_occupancies
+from smly_apps.units.views.common import lock_society
+from smly_apps.visitors.access import (
+    APPROVERS,
+    approver_occupancies,
+    approvers_of,
+    staff_societies,
+    viewer_occupancies,
+)
 from smly_apps.visitors.views.common import audit
 
 
@@ -50,6 +58,10 @@ class ResidentVehicleView(GateRecords):
         flat = mine.flat
         try:
             with transaction.atomic():
+                lock_society(scope, flat.society_id)
+                elsewhere = valid_passes().filter(society_id=flat.society_id, plate=params.plate)
+                if elsewhere.exclude(flat=flat).exclude(added_by=actor).exists():
+                    raise Conflict(Constants.vehicle_other_flat)
                 # A registration left by someone who has moved out must not block this one.
                 stale = ResidentVehicle.objects.filter(flat=flat, plate=params.plate, removed_at__isnull=True)
                 stale.exclude(pk__in=valid_passes().values("pk")).update(removed_at=timezone.now())
@@ -73,4 +85,12 @@ class ResidentVehicleView(GateRecords):
             row.removed_by, row.removed_at = actor, timezone.now()
             row.save()
             audit("resident_vehicle_removed", row, actor, {"plate": row.plate})
+            owners = approvers_of(row.flat_id)
+            if actor.pk not in owners:
+                publish(
+                    "vehicle_registration_removed",
+                    {"residentVehicleId": row.pk, "societyId": row.society_id, "flatId": row.flat_id},
+                    [], users=owners, title="Vehicle removed",
+                    body=f"{row.plate} is no longer registered to flat {row.flat.number}",
+                )
         return success_response(self.data_remove, {"residentVehicleId": row.pk})

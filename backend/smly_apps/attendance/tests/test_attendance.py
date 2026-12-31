@@ -1,10 +1,12 @@
 import datetime as dt
 import shutil
 import tempfile
+from io import BytesIO
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.utils import timezone
+from PIL import Image
 
 from smly.constants import Roles
 from smly_apps.attendance.models import StaffAttendance, WorkerEntry, WorkerFlat
@@ -20,7 +22,15 @@ from smly_apps.testsupport.factories import access_token_for, make_member, make_
 BASE = "/api/v1/attendance/"
 STAFF = f"{BASE}staff/"
 WORKERS = f"{BASE}workers/"
-PNG = b"\x89PNG\r\n\x1a\nface"
+
+
+def picture(kind="PNG", **options) -> bytes:
+    out = BytesIO()
+    Image.new("RGB", (4, 2), "red").save(out, kind, **options)
+    return out.getvalue()
+
+
+PNG = picture()
 
 
 class AttendanceTestCase(OrganizationTestCase):
@@ -59,7 +69,7 @@ class AttendanceTestCase(OrganizationTestCase):
 class WorkerTests(AttendanceTestCase):
     def test_one_profile_serves_several_flats_and_each_sees_its_own(self):
         first = self.add()
-        second = self.add(self.neighbour, self.second, phone="+91 95000 00001", name="Someone Else")
+        second = self.add(self.neighbour, self.second, phone="+91 95000 00001", name="  sita ")
         self.assertEqual(second["workerId"], first["workerId"])
         self.assertEqual(second["name"], "Sita")
         self.assertEqual([f["flatId"] for f in second["flats"]], [self.second.pk])
@@ -86,8 +96,8 @@ class WorkerTests(AttendanceTestCase):
         self.at(row, "check-in")
         self.switch(domestic_workers=False)
         self.add(expected=409, phone="9500000002")
-        self.at(row, "check-out", expected=409)
         self.data(self.call(self.resident, "get", WORKERS), 409)
+        self.at(row, "check-out", expected=200)
         self.assertEqual(WorkerEntry.objects.count(), 1)
 
     def test_removing_ends_the_link_and_then_nobody_employs_them(self):
@@ -121,7 +131,67 @@ class WorkerTests(AttendanceTestCase):
         upload(self.resident, 409)
         upload(self.admin, 201)
         link = self.data(self.call(self.guard, "get", url))["url"]
-        self.assertEqual(b"".join(self.client.get(link).streaming_content), PNG)
+        saved = Image.open(BytesIO(b"".join(self.client.get(link).streaming_content)))
+        self.assertEqual((saved.format, saved.size), ("PNG", (4, 2)))
+
+
+class PrivacyTests(AttendanceTestCase):
+    def test_a_phone_number_alone_shows_nothing(self):
+        self.add()
+        answer = self.call(
+            self.neighbour, "post", WORKERS,
+            {"flat_id": self.second.pk, "name": "Guess", "phone": "9500000001", "kind": "cook"},
+        )
+        self.assertEqual(answer.status_code, 409)
+        self.assertNotIn("Sita", answer.content.decode())
+        self.assertEqual(WorkerFlat.objects.count(), 1)
+
+    def test_location_is_not_kept_in_a_photo(self):
+        row = self.add()
+        url = f"{WORKERS}{row['workerId']}/photo/"
+        exif = Image.Exif()
+        exif[0x010F] = "SecretCamera"
+        sent = picture("JPEG", exif=exif)
+        self.assertIn(b"SecretCamera", sent)
+
+        def upload(data, expected):
+            response = self.client_class().post(
+                url, {"photo": SimpleUploadedFile("face.jpg", data)},
+                HTTP_AUTHORIZATION=f"Bearer {access_token_for(self.admin)}",
+            )
+            self.assertEqual(response.status_code, expected, response.content)
+
+        upload(sent, 201)
+        link = self.data(self.call(self.guard, "get", url))["url"]
+        self.assertNotIn(b"SecretCamera", b"".join(self.client.get(link).streaming_content))
+        upload(b"\x89PNG\r\n\x1a\nnot a picture", 400)
+
+    def test_an_admin_edits_the_profile_and_removes_the_photo(self):
+        row = self.add()
+        url = f"{WORKERS}{row['workerId']}/"
+        self.data(self.call(self.resident, "patch", url, {"name": "Gita"}), 403)
+        data = self.data(self.call(self.admin, "patch", url, {"name": "Gita", "kind": "cook"}))
+        self.assertEqual((data["name"], data["kind"]), ("Gita", "cook"))
+        self.data(self.call(self.admin, "patch", url, {}), 400)
+        self.data(self.call(self.admin, "delete", f"{url}photo/"), 404)
+        self.client_class().post(
+            f"{url}photo/", {"photo": SimpleUploadedFile("face.png", PNG)},
+            HTTP_AUTHORIZATION=f"Bearer {access_token_for(self.resident)}",
+        )
+        self.data(self.call(self.resident, "delete", f"{url}photo/"), 403)
+        self.data(self.call(self.admin, "delete", f"{url}photo/"))
+        self.data(self.call(self.admin, "get", f"{url}photo/"), 404)
+
+    def test_a_forgotten_check_out_is_closed_with_the_real_time(self):
+        row = self.add()
+        self.at(row, "check-in")
+        WorkerEntry.objects.update(in_at=timezone.now() - dt.timedelta(days=3))
+        then = timezone.now() - dt.timedelta(days=2)
+        self.at(row, "check-out", expected=400, body={"out_at": "2001-01-01T10:00:00"})
+        self.at(row, "check-out", expected=400, body={"out_at": "2099-01-01T10:00:00"})
+        self.at(row, "check-out", user=self.admin, expected=200, body={"out_at": then.isoformat()})
+        self.assertEqual(WorkerEntry.objects.get().out_at, then)
+        self.at(row, "check-in")
 
 
 class GateTests(AttendanceTestCase):
@@ -193,6 +263,35 @@ class StaffAttendanceTests(AttendanceTestCase):
         self.assertIsNotNone(self.post(self.admin, url, expected=200)["outAt"])
         self.post(self.admin, url, expected=409)
         self.assertEqual(len(self.data(self.call(self.admin, "get", STAFF))["data"]), 1)
+
+    def test_a_wrong_mark_is_cancelled_or_corrected(self):
+        row = self.post(self.guard, STAFF, {"staff_id": self.cleaner.pk})
+        url = f"{STAFF}{row['attendanceId']}/"
+        self.data(self.call(self.resident, "delete", url), 403)
+        self.data(self.call(self.guard, "delete", url))
+        self.data(self.call(self.guard, "delete", url), 409)
+        self.assertEqual(self.data(self.call(self.admin, "get", STAFF))["data"], [])
+        row = self.post(self.guard, STAFF, {"staff_id": self.cleaner.pk})
+        url = f"{STAFF}{row['attendanceId']}/"
+        self.post(self.guard, f"{url}check-out/", expected=200)
+        self.data(self.call(self.guard, "delete", url), 403)
+        self.data(self.call(self.guard, "patch", url, {"out_at": None}), 403)
+        came = (timezone.now() - dt.timedelta(days=2)).replace(microsecond=0)
+        data = self.data(self.call(self.admin, "patch", url, {"in_at": came.isoformat(), "out_at": None}))
+        self.assertIsNone(data["outAt"])
+        self.assertEqual(StaffAttendance.objects.get(cancelled_at__isnull=True).in_at, came)
+        self.data(self.call(self.admin, "patch", url, {"out_at": "2001-01-01T10:00:00"}), 400)
+        self.data(self.call(self.admin, "delete", url))
+
+    def test_a_leaver_is_marked_out(self):
+        self.post(self.guard, STAFF, {"staff_id": self.cleaner.pk})
+        self.data(self.call(self.admin, "delete", f"/api/v1/users/staff/{self.cleaner.pk}/?confirm=true"))
+        self.assertIsNotNone(StaffAttendance.objects.get().out_at)
+
+    def test_someone_inside_can_be_marked_out_when_switched_off(self):
+        row = self.post(self.guard, STAFF, {"staff_id": self.cleaner.pk})
+        self.switch(staff_attendance=False)
+        self.post(self.guard, f"{STAFF}{row['attendanceId']}/check-out/", expected=200)
 
     def test_guards_and_leavers_are_not_marked(self):
         guard = self.staff("Ravi", "guard")

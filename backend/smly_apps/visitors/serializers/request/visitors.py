@@ -1,10 +1,12 @@
 from rest_framework import serializers
 
+from smly_apps.common.fields import LocalDateTimeField
 from smly_apps.organizations.serializers.request.organization import ChangesSerializer
 from smly_apps.staff.serializers.request.staff import PhoneField
 from smly_apps.visitors.dataclasses.request import (
     CreateInvitationRequest,
     CreateVisitRequest,
+    HideRequest,
     StatisticsRequest,
     UploadRequest,
     VerifyCodeRequest,
@@ -27,6 +29,7 @@ class CreateVisitSerializer(serializers.Serializer):
     people = serializers.IntegerField(min_value=1, max_value=50, default=1)
     gate_id = _id(required=False, default=None)
     code = _code(required=False, default="")
+    confirm = serializers.BooleanField(required=False, default=False)
 
     def validate(self, attrs: dict) -> dict:
         if not attrs.get("name") and not attrs.get("code"):
@@ -65,12 +68,19 @@ class CreateVisitInvitationSerializer(serializers.Serializer):
     flat_id = _id()
     name = serializers.CharField(max_length=150)
     phone = PhoneField()
-    valid_from = serializers.DateTimeField(required=False, default=None)
-    valid_until = serializers.DateTimeField()
+    valid_from = LocalDateTimeField(required=False, default=None)
+    valid_until = LocalDateTimeField()
     single_use = serializers.BooleanField(default=True)
 
     def create(self, validated_data: dict) -> CreateInvitationRequest:
         return CreateInvitationRequest(**validated_data)
+
+
+class HideSerializer(serializers.Serializer):
+    reason = serializers.CharField(max_length=300)
+
+    def create(self, validated_data: dict) -> HideRequest:
+        return HideRequest(**validated_data)
 
 
 class VisitStatisticsSerializer(serializers.Serializer):

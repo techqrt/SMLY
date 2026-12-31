@@ -15,11 +15,14 @@ from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
 from smly_apps.community.access import audience_of, full_societies, visible_polls
 from smly_apps.community.models import Poll, PollBallot, PollOption
+from smly_apps.community.views.common import messages, publisher_names, retract
 from smly_apps.community.views.posts import checked_wings
 from smly_apps.notifications.events import publish
-from smly_apps.organizations.dates import zone_of
+from smly_apps.organizations.dates import local_time
 from smly_apps.residents.access import current_occupancies
+from smly_apps.residents.models import Occupancy
 from smly_apps.units.views.common import lock_society
+from smly_apps.visitors.views.common import request_digest
 
 COLUMNS = {
     "id": "pollId",
@@ -30,14 +33,20 @@ COLUMNS = {
     "voters": "voters",
     "closes_at": "closesAt",
     "closed_at": "closedAt",
+    "close_reason": "closeReason",
     "created_at": "createdAt",
 }
 # Residents never see account names (ADR 035).
-STAFF_COLUMNS = {**COLUMNS, "published_by__name": "publishedBy"}
+STAFF_COLUMNS = {
+    **COLUMNS, "published_by_id": "publishedBy",
+    "withdrawn_at": "withdrawnAt", "withdraw_reason": "withdrawReason",
+}
+# Fewer eligible flats, or fewer votes counted, would show who chose what.
+SECRET_FLOOR = 3
 
 
-def _is_open(closes_at, closed_at) -> bool:
-    return closed_at is None and closes_at > timezone.now()
+def _is_open(closes_at, closed_at, withdrawn_at=None) -> bool:
+    return closed_at is None and withdrawn_at is None and closes_at > timezone.now()
 
 
 def _may_vote(poll_voters: str, occupancy) -> bool:
@@ -45,6 +54,17 @@ def _may_vote(poll_voters: str, occupancy) -> bool:
     if poll_voters == Poll.Voters.OWNERS:
         return occupancy.relation == occupancy.Relation.OWNER
     return occupancy.lives_here
+
+
+def _eligible_flats(society_id: int, wing_ids: list, voters: str) -> int:
+    current = Occupancy.objects.filter(society_id=society_id, end_date__isnull=True, resident__is_active=True)
+    if wing_ids:
+        current = current.filter(flat__wing_id__in=wing_ids)
+    if voters == Poll.Voters.OWNERS:
+        current = current.filter(relation=Occupancy.Relation.OWNER)
+    else:
+        current = current.filter(lives_here=True)
+    return current.values("flat_id").distinct().count()
 
 
 def _rows(ids: list, scope: TenantScope, user, values: str = "") -> list:
@@ -61,13 +81,15 @@ def _rows(ids: list, scope: TenantScope, user, values: str = "") -> list:
             PollBallot.objects.filter(poll_id__in=ids, flat_id__in=[row.flat_id for row in homes])
             .values_list("poll_id", "flat_id")
         )
+    names = publisher_names(found.values())
     result = []
     for pk in ids:
         row = found[pk]
+        row["published_by_id"] = names[row["society_id"], row["published_by_id"]]
         columns = STAFF_COLUMNS if row["society_id"] in full else COLUMNS
         data = map_rows([{name: row[name] for name in columns}], columns, values)[0]
         if not values:
-            is_open = _is_open(row["closes_at"], row["closed_at"])
+            is_open = _is_open(row["closes_at"], row["closed_at"], row["withdrawn_at"])
             data["isOpen"] = is_open
             data["options"] = options.get(pk, [])
             data["myFlats"] = [
@@ -84,16 +106,26 @@ def _rows(ids: list, scope: TenantScope, user, values: str = "") -> list:
     return result
 
 
-def _record(poll: Poll, action: str, actor) -> None:
+def _record(poll: Poll, action: str, actor, reason: str = "") -> None:
+    values = {"question": poll.question, **({"reason": reason} if reason else {})}
     record_audit(
-        action=f"community_{action}", entity=poll, actor=actor, new_values={"question": poll.question},
+        action=f"community_{action}", entity=poll, actor=actor, new_values=values,
         organization_id=poll.organization_id, society_id=poll.society_id,
+    )
+
+
+def _tell(poll: Poll, what: str, title: str, body: str, users: list) -> None:
+    publish(
+        f"poll_{what}", {"pollId": poll.pk, "societyId": poll.society_id}, [],
+        users=users, title=title[:150], body=body, queue=False,
     )
 
 
 class PollView:
     data_get = "Data fetched successfully"
     data_create = "Poll published"
+    data_repeat = "Already published"
+    data_withdraw = "Poll withdrawn"
     data_vote = "Vote recorded"
     data_close = "Poll closed"
 
@@ -111,29 +143,42 @@ class PollView:
 
     def results_extract(self, scope: TenantScope, user, poll_id: int):
         poll = self._visible(scope, user, poll_id)
-        options = [
-            {"optionId": row.pk, "text": row.text, "votes": row.votes}
-            for row in poll.options.order_by("position")
-        ]
+        options = list(poll.options.order_by("position"))
+        total = sum(row.votes for row in options)
+        hidden = total < SECRET_FLOOR
         data = {
             "pollId": poll.pk,
-            "isOpen": _is_open(poll.closes_at, poll.closed_at),
-            "totalVotes": sum(row["votes"] for row in options),
-            "options": options,
+            "isOpen": _is_open(poll.closes_at, poll.closed_at, poll.withdrawn_at),
+            "totalVotes": total,
+            "countsHidden": hidden,
+            "options": [
+                {"optionId": row.pk, "text": row.text, "votes": None if hidden else row.votes}
+                for row in options
+            ],
         }
         return success_response(self.data_get, data)
 
-    def create_extract(self, params, scope: TenantScope, actor):
-        """`scope` is narrowed to who may publish."""
+    def create_extract(self, params, key: str, scope: TenantScope, actor):
+        """`scope` is narrowed to who may publish. A repeated `Idempotency-Key` publishes once."""
+        digest = request_digest(key, params) if key else ""
         with transaction.atomic():
             society = lock_society(scope, params.society_id)
-            closes_at = params.closes_at.replace(tzinfo=zone_of(society))
+            if key:
+                earlier = Poll.objects.filter(society=society, published_by=actor, idempotency_key=key).first()
+                if earlier:
+                    if earlier.request_hash != digest:
+                        raise Conflict(Constants.request_key_reused)
+                    return success_response(self.data_repeat, _rows([earlier.pk], scope, actor)[0])
+            closes_at = local_time(params.closes_at, society)
             if closes_at <= timezone.now():
                 raise ValidationError({"closes_at": "Give a time in the future"})
+            wing_ids = checked_wings(society.pk, params.wing_ids)
+            if _eligible_flats(society.pk, wing_ids, params.voters) < SECRET_FLOOR:
+                raise ValidationError({"wing_ids": f"At least {SECRET_FLOOR} flats must be able to vote"})
             poll = Poll.objects.create(
                 society=society, question=params.question, details=params.details,
-                wing_ids=checked_wings(society.pk, params.wing_ids), voters=params.voters,
-                closes_at=closes_at, published_by=actor,
+                wing_ids=wing_ids, voters=params.voters, closes_at=closes_at, published_by=actor,
+                idempotency_key=key, request_hash=digest,
             )
             PollOption.objects.bulk_create(
                 PollOption(poll=poll, text=text, position=position)
@@ -163,7 +208,7 @@ class PollView:
                 raise Http404
             if poll.wing_ids and home.flat.wing_id not in poll.wing_ids:
                 raise Http404
-            if not _is_open(poll.closes_at, poll.closed_at):
+            if not _is_open(poll.closes_at, poll.closed_at, poll.withdrawn_at):
                 raise Conflict(Constants.poll_closed)
             if not poll.options.filter(pk=params.option_id).exists():
                 raise Http404
@@ -173,21 +218,44 @@ class PollView:
             PollOption.objects.filter(pk=params.option_id).update(votes=F("votes") + 1)
         return success_response(self.data_vote, _rows([poll.pk], scope, user)[0])
 
-    def close_extract(self, scope: TenantScope, actor, poll_id: int):
+    def close_extract(self, params, scope: TenantScope, actor, poll_id: int):
+        """Closing before time takes a reason, and the audience is told."""
         with transaction.atomic():
-            poll = (
-                Poll.objects.select_for_update(no_key=True)
-                .filter(pk=poll_id, society_id__in=scope.society_ids)
-                .first()
-            )
-            if poll is None:
-                raise Http404
-            if not _is_open(poll.closes_at, poll.closed_at):
+            poll = self._locked(scope, poll_id)
+            if not _is_open(poll.closes_at, poll.closed_at, poll.withdrawn_at):
                 raise Conflict(Constants.poll_closed)
-            poll.closed_at, poll.closed_by = timezone.now(), actor
-            poll.save(update_fields=["closed_at", "closed_by", "updated_at"])
-            _record(poll, "poll_closed", actor)
+            poll.closed_at, poll.closed_by, poll.close_reason = timezone.now(), actor, params.reason
+            poll.save(update_fields=["closed_at", "closed_by", "close_reason", "updated_at"])
+            _record(poll, "poll_closed", actor, params.reason)
+            _tell(poll, "closed", f"Poll closed early: {poll.question}", params.reason, audience_of(poll))
         return success_response(self.data_close, _rows([poll.pk], scope, actor)[0])
+
+    def withdraw_extract(self, params, scope: TenantScope, actor, poll_id: int):
+        """A mistaken poll leaves residents' view; those told of it or voting in it hear why."""
+        with transaction.atomic():
+            poll = self._locked(scope, poll_id)
+            if poll.withdrawn_at:
+                raise Conflict(Constants.poll_withdrawn)
+            poll.withdrawn_at, poll.withdrawn_by, poll.withdraw_reason = timezone.now(), actor, params.reason
+            poll.save(update_fields=["withdrawn_at", "withdrawn_by", "withdraw_reason", "updated_at"])
+            _record(poll, "poll_withdrawn", actor, params.reason)
+            sent = messages(poll.society_id, pollId=poll.pk)
+            users = {*sent.values_list("user_id", flat=True),
+                     *poll.ballots.values_list("voted_by_id", flat=True)}
+            retract(sent)
+            _tell(poll, "withdrawn", f"Withdrawn: {poll.question}", params.reason, list(users))
+        return success_response(self.data_withdraw, _rows([poll.pk], scope, actor)[0])
+
+    @staticmethod
+    def _locked(scope: TenantScope, poll_id: int) -> Poll:
+        poll = (
+            Poll.objects.select_for_update(no_key=True)
+            .filter(pk=poll_id, society_id__in=scope.society_ids)
+            .first()
+        )
+        if poll is None:
+            raise Http404
+        return poll
 
     @staticmethod
     def _visible(scope: TenantScope, user, poll_id: int) -> Poll:

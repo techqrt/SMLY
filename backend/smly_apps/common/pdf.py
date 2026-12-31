@@ -31,6 +31,19 @@ def style(name: str, **changes) -> ParagraphStyle:
     return ParagraphStyle(f"smly-{name}-{len(changes)}", parent=base, fontName=font, shaping=1, **changes)
 
 
+CELL_CHARS = 300
+CELL_LINES = 25
+
+
+def fitted(text: str, width: float, size: float = 10) -> str:
+    """Typed text as one run, cut to what a column holds in `CELL_LINES` lines. A table row cannot
+    run over a page, so line breaks or a very long text would otherwise fail the whole file."""
+    # A letter is at most about as wide as the type size; 12 points are the cell's padding.
+    most = min(CELL_CHARS, CELL_LINES * max(1, int((width - 12) / size)))
+    text = " ".join(text.split())
+    return text if len(text) <= most else text[: most - 1] + "…"
+
+
 def cell(value, width: float, size: float = 10, bold: bool = False, align: int = 0):
     """One table cell. ReportLab shapes paragraphs correctly but not plain table strings (Hindi
     vowel signs land in the wrong place), so anything but short English becomes a paragraph."""

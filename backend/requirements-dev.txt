@@ -3,3 +3,5 @@
 pgserver==0.1.4
 # In-process Redis stand-in for tests.
 fakeredis==2.42.0
+# Lets the stand-in run the channel layer's scripts.
+lupa==2.9

@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from smly.config import Configurations
+from smly_apps.common.fields import bounded_date
 from smly_apps.system.dataclasses.request import ActivityQuery, AuditQuery
 
 
@@ -12,17 +13,13 @@ def _text():
     return serializers.CharField(max_length=100, required=False, default="")
 
 
-def _date():
-    return serializers.DateField(input_formats=["%Y-%m-%d"], required=False, default=None)
-
-
 class LogSerializer(serializers.Serializer):
     page_num = serializers.IntegerField(min_value=1, default=1)
     limit = serializers.IntegerField(
         min_value=1, max_value=Configurations.pagination_max_limit, default=Configurations.pagination_count
     )
-    from_date = _date()
-    to_date = _date()
+    from_date = bounded_date()
+    to_date = bounded_date()
     society_id = _id()
     action = _text()
 

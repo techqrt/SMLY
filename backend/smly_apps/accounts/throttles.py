@@ -34,6 +34,37 @@ class IdentifierThrottle(SimpleRateThrottle):
             return None
 
 
+class LoginTotalThrottle(IdentifierThrottle):
+    """Password attempts against one account from every address together."""
+
+    scope = "auth_login_total"
+
+
+class LoginThrottle(IdentifierThrottle):
+    """Password attempts against one account from one address, so a stranger's wrong
+    passwords do not block the owner. Codes and resets are counted elsewhere."""
+
+    scope = "auth_login"
+    total = None
+
+    def get_cache_key(self, request, view) -> str | None:
+        key = super().get_cache_key(request, view)
+        return f"{key}_{self.get_ident(request)}" if key else None
+
+    def allow_request(self, request, view) -> bool:
+        if not super().allow_request(request, view):
+            return False
+        # Only an attempt allowed here counts towards the total, so one address cannot fill it.
+        total = LoginTotalThrottle()
+        if total.allow_request(request, view):
+            return True
+        self.total = total
+        return False
+
+    def wait(self) -> float | None:
+        return self.total.wait() if self.total else super().wait()
+
+
 class PasswordChangeThrottle(SimpleRateThrottle):
     scope = "auth_password_change"
 

@@ -37,6 +37,10 @@ class DeliveryData(_Entry):
     checkedOutAt = _time(allow_null=True)
     leftAtGateAt = _time(allow_null=True)
     receivedAt = _time(allow_null=True)
+    collectedBy = _text()
+    confirmedBy = _text(required=False, allow_null=True)
+    closedAutomatically = serializers.BooleanField()
+    expired = serializers.BooleanField()
 
 
 class VehicleData(_Entry):
@@ -53,6 +57,7 @@ class VehicleData(_Entry):
     checkedInAt = _time(allow_null=True)
     checkedOutAt = _time(allow_null=True)
     hasPhoto = serializers.BooleanField()
+    expired = serializers.BooleanField()
 
 
 class ResidentVehicleData(serializers.Serializer):
@@ -76,3 +81,6 @@ class MovementData(_Entry):
     status = _text()
     decidedAt = _time(allow_null=True)
     decidedBy = _text(required=False, allow_null=True)
+    expired = serializers.BooleanField()
+    movedAt = _time(allow_null=True)
+    movedBy = _text(required=False, allow_null=True)

@@ -16,7 +16,7 @@ class InvitationTestCase(ResidentTestCase):
     def invite(self, kind: str = "resident", phone: str = "9400000001", user=None, expected: int = 201, **extra):
         body = {"kind": kind, "name": "Invitee", "phone": phone, **extra}
         if kind == "resident":
-            body = {"flat_id": self.flat.pk, "relation": "owner", **body}
+            body = {"flat_id": self.flat.pk, "relation": "owner", "lives_here": True, **body}
         return self.data(self.call(user or self.admin, "post", URL, body), expected)
 
     def invitee(self, phone: str = "9400000001", verified: bool = True):

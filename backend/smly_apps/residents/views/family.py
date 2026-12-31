@@ -8,7 +8,9 @@ from rest_framework.response import Response
 
 from smly.constants import Constants
 from smly_apps.access.permission_registry import Perm
+from smly_apps.accounts.notices import require_allowance, tell_added
 from smly_apps.accounts.provisioning import find_or_create_user
+from smly_apps.audit.writer import record_audit
 from smly_apps.common.exceptions import Conflict
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
@@ -18,7 +20,7 @@ from smly_apps.residents.dataclasses.request import AddFamilyRequest
 from smly_apps.residents.models import Occupancy, Resident
 from smly_apps.organizations.dates import past_date
 from smly_apps.residents.occupancy import end, occupy
-from smly_apps.residents.views.common import family_rows
+from smly_apps.residents.views.common import occupancy_rows
 from smly_apps.residents.views.resident import find_resident
 from smly_apps.units.views.common import lock_society
 
@@ -32,8 +34,7 @@ class FamilyView:
     def get_all_extract(self, scope: TenantScope, actor, resident_id: int) -> Response:
         resident = self._resident(scope, actor, resident_id, Perm.resident_view)
         members = Occupancy.objects.filter(sponsor__resident=resident, end_date__isnull=True).order_by("pk")
-        full = allows(scope, Perm.resident_view, resident.society_id)
-        return success_response(self.data_get, family_rows(members, full))
+        return success_response(self.data_get, occupancy_rows(members))
 
     def create_extract(
         self, params: AddFamilyRequest, scope: TenantScope, actor, resident_id: int
@@ -41,6 +42,9 @@ class FamilyView:
         with transaction.atomic():
             resident = self._resident(scope, actor, resident_id, Perm.resident_manage)
             society = lock_society(scope, resident.society_id)
+            by_resident = not allows(scope, Perm.resident_manage, resident.society_id)
+            if by_resident:
+                require_allowance(actor)
             sponsor = self._sponsor(resident, params.flat_id)
             start = past_date(society, params.start_date)
             user = find_or_create_user(params.identifier, params.name)
@@ -57,7 +61,13 @@ class FamilyView:
                 entered_name=params.name,
                 entered_contact=params.identifier,
             )
-        return success_response(self.data_create, self._data(scope, occupancy), status.HTTP_201_CREATED)
+            if by_resident:
+                record_audit(
+                    action="added_notice_sent", entity=occupancy, actor=actor,
+                    organization_id=society.organization_id, society_id=society.pk,
+                )
+        tell_added(params.identifier, society, "a family member")
+        return success_response(self.data_create, self._data(occupancy), status.HTTP_201_CREATED)
 
     def update_extract(self, changes: dict, scope: TenantScope, actor, occupancy_id: int) -> Response:
         with transaction.atomic():
@@ -66,7 +76,7 @@ class FamilyView:
                 member, changes, actor, "family_member_updated",
                 organization_id=member.organization_id, society_id=member.society_id,
             )
-        return success_response(self.data_update, self._data(scope, member))
+        return success_response(self.data_update, self._data(member))
 
     def delete_extract(self, scope: TenantScope, actor, occupancy_id: int) -> Response:
         with transaction.atomic():
@@ -116,6 +126,5 @@ class FamilyView:
         return member
 
     @staticmethod
-    def _data(scope: TenantScope, occupancy: Occupancy) -> dict:
-        full = allows(scope, Perm.resident_view, occupancy.society_id)
-        return family_rows(Occupancy.objects.filter(pk=occupancy.pk), full)[0]
+    def _data(occupancy: Occupancy) -> dict:
+        return occupancy_rows(Occupancy.objects.filter(pk=occupancy.pk))[0]

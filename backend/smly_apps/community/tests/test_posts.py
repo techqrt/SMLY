@@ -87,7 +87,8 @@ class PostTests(CommunityTestCase):
         second = self.post(title="Lift")["postId"]
         self.assertEqual(self.ids(self.tenant), [first, second])
         yesterday = (timezone.now() - dt.timedelta(days=2)).date().isoformat()
-        self.com(self.admin, "patch", f"announcements/{first}/", {"shows_until": yesterday})
+        self.com(self.admin, "patch", f"announcements/{first}/", {"shows_until": yesterday}, 400)
+        Post.objects.filter(pk=first).update(shows_until=yesterday)
         self.assertEqual(self.ids(self.tenant), [second])
         self.assertEqual(len(self.ids(self.admin)), 2)
         self.assertEqual(self.told(self.tenant), ["announcement_published"] * 2)

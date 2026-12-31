@@ -9,8 +9,8 @@ from django.utils.crypto import constant_time_compare, salted_hmac
 from smly.constants import Constants
 from smly_apps.accounts.exceptions import OtpLimit
 from smly_apps.accounts.models import OtpChallenge, User
-from smly_apps.accounts.sender import get_sender
-
+from smly_apps.accounts.sender import deliver
+from smly_apps.audit.writer import record_audit
 
 class OtpService:
     @staticmethod
@@ -21,7 +21,7 @@ class OtpService:
         user = User.get_by_identifier(identifier)
         code = "".join(secrets.choice("0123456789") for _ in range(settings.OTP_LENGTH))
         with transaction.atomic():
-            OtpService._check_send_limits(identifier)
+            OtpService._check_send_limits(identifier, purpose)
             OtpChallenge.objects.filter(identifier=identifier, purpose=purpose, used_at__isnull=True).update(
                 used_at=timezone.now()
             )
@@ -52,10 +52,13 @@ class OtpService:
             if matched:
                 challenge.used_at = timezone.now()
             challenge.save(update_fields=["attempts", "used_at"])
+            # Counted tries only, so a challenge cannot fill the log past its limit.
+            if not matched and challenge.purpose == OtpChallenge.Purpose.LOGIN and challenge.user:
+                record_audit("login_failed", challenge.user, new_values={"method": "otp"})
         return challenge if matched else None
 
     @staticmethod
-    def _check_send_limits(identifier: str) -> None:
+    def _check_send_limits(identifier: str, purpose: str) -> None:
         with connection.cursor() as cursor:
             # Serializes parallel requests for one identifier until the transaction ends.
             cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", [identifier])
@@ -65,6 +68,20 @@ class OtpService:
             raise OtpLimit(Constants.otp_wait)
         if recent.filter(created_at__gt=now - timedelta(hours=1)).count() >= settings.OTP_MAX_SENDS_PER_HOUR:
             raise OtpLimit(Constants.otp_hourly_limit)
+        if purpose == OtpChallenge.Purpose.REGISTER:
+            OtpService._check_registration_cap(now)
+
+    @staticmethod
+    def _check_registration_cap(now) -> None:
+        """A registration texts any number, so all of them together are capped. It covers
+        known numbers too, or a full cap would show which numbers have an account."""
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_xact_lock(hashtext('otp-registrations'))")
+        sent = OtpChallenge.objects.filter(
+            purpose=OtpChallenge.Purpose.REGISTER, created_at__gt=now - timedelta(hours=1)
+        ).count()
+        if sent >= settings.OTP_MAX_REGISTRATIONS_PER_HOUR:
+            raise OtpLimit(Constants.otp_busy)
 
     @staticmethod
     def _deliver(challenge: OtpChallenge, code: str) -> None:
@@ -75,7 +92,7 @@ class OtpService:
             message = f"Your SMLY code is {code}"
         else:
             return
-        get_sender().send(challenge.identifier, message)
+        deliver(challenge.identifier, message)
 
     @staticmethod
     def _hash(challenge_id, code: str) -> str:

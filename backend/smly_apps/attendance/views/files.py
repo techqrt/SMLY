@@ -6,11 +6,12 @@ from django.http import FileResponse, Http404
 from rest_framework import status
 
 from smly_apps.accounts.models import User
-from smly_apps.attendance.access import managed, own_flats, visible_workers
+from smly_apps.attendance.access import WORKERS, managed, open_societies, own_flats, visible_workers
 from smly_apps.attendance.models import DomesticWorker, WorkerFlat
 from smly_apps.attendance.views.workers import audit
 from smly_apps.common.exceptions import Conflict
 from smly_apps.common.files import IMAGES, LINK_SECONDS, check_upload, download, make_token, read_token
+from smly_apps.common.images import without_metadata
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope, build_scope
 
@@ -20,9 +21,25 @@ SALT = "attendance-file"
 class WorkerPhotoView:
     data_photo = "Photo saved"
     data_link = "Link created"
+    data_removed = "Photo removed"
+
+    def remove_extract(self, scope: TenantScope, actor, worker_id: int):
+        with transaction.atomic():
+            worker = (
+                DomesticWorker.objects.select_for_update(no_key=True)
+                .filter(society_id__in=open_societies(managed(scope), WORKERS), pk=worker_id).first()
+            )
+            if worker is None or not worker.photo:
+                raise Http404
+            # The file itself stays in private storage, with nothing pointing at it.
+            worker.photo = ""
+            worker.save(update_fields=["photo", "updated_at"])
+            audit("worker_photo_removed", worker, actor)
+        return success_response(self.data_removed, {"hasPhoto": False})
 
     def add_extract(self, upload, scope: TenantScope, actor, worker_id: int):
         _, suffix, _ = check_upload(upload, IMAGES)
+        upload = without_metadata(upload, "photo")
         with transaction.atomic():
             found = visible_workers(scope, actor).filter(pk=worker_id).values("pk")
             worker = DomesticWorker.objects.select_for_update(no_key=True).filter(pk__in=found).first()

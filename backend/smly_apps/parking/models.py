@@ -21,6 +21,11 @@ class ParkingSlot(SocietyScopedModel):
         constraints = [models.UniqueConstraint("society", Lower("number"), name="parking_slots_number")]
 
 
+def fits(vehicle_type: str, slot_type: str) -> bool:
+    """A bike goes on a bike slot and nothing else does."""
+    return (vehicle_type == ParkingSlot.Type.BIKE) == (slot_type == ParkingSlot.Type.BIKE)
+
+
 class ParkingAllocation(SocietyScopedModel):
     """Which flat holds a slot. It goes with the flat, not with the people living there."""
 

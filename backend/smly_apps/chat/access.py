@@ -29,11 +29,12 @@ def open_societies(scope: TenantScope, user) -> set:
     return {society.pk for society in found if is_on(society)}
 
 
-def room(scope: TenantScope, user, society_id: int) -> Society:
-    """The society, when the caller is in its room and the room is on."""
+def room(scope: TenantScope, user, society_id: int, moderating: bool = False) -> Society:
+    """The society, when the caller is in its room and the room is on. With `moderating`, its
+    admins may also look while it is off."""
     if society_id not in member_societies(scope, user):
         raise Http404
     society = Society.objects.select_related("organization").get(pk=society_id)
-    if not is_on(society):
+    if not is_on(society) and not (moderating and society_id in moderated(scope)):
         raise Conflict(OFF)
     return society

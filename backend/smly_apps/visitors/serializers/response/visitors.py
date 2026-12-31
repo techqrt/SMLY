@@ -38,6 +38,8 @@ class VisitData(serializers.Serializer):
     checkedOutAt = _time(allow_null=True)
     createdAt = _time()
     hasPhoto = serializers.BooleanField()
+    expired = serializers.BooleanField()
+    closedAutomatically = serializers.BooleanField()
     # Staff only.
     registeredBy = _text(required=False, allow_null=True)
     decidedBy = _text(required=False, allow_null=True)

@@ -8,6 +8,7 @@ from smly_apps.common.pagination import get_all_serializer
 from smly_apps.common.permissions import by_method, has_permission
 from smly_apps.common.serializer_validations import SerializerValidations
 from smly_apps.common.swagger import SwaggerPage, envelope, page_of
+from smly_apps.organizations.serializers.request.society import ConfirmSerializer
 from smly_apps.residents.access import CanViewFlats
 from smly_apps.units.serializers.request import unit as inputs
 from smly_apps.units.serializers.response import schema as outputs
@@ -42,6 +43,10 @@ def unit_controllers(resource, plural, create_serializer, update_serializer, dat
     def update(request: Request, unit_id: int) -> Response:
         return view.update_extract(request.params.changes, request.scope, request.user, unit_id)
 
+    @SerializerValidations(serializer=ConfirmSerializer).validate
+    def delete(request: Request, unit_id: int) -> Response:
+        return view.delete_extract(request.params.confirm, request.scope, request.user, unit_id)
+
     @extend_schema(
         methods=["GET"],
         operation_id=f"units_{plural}_list",
@@ -60,14 +65,16 @@ def unit_controllers(resource, plural, create_serializer, update_serializer, dat
 
     @extend_schema(methods=["GET"], responses=response, tags=TAGS)
     @extend_schema(methods=["PATCH"], request=update_serializer, responses=response, tags=TAGS)
-    @extend_schema(methods=["DELETE"], responses=envelope(f"{name}Message"), tags=TAGS)
+    @extend_schema(
+        methods=["DELETE"], parameters=[ConfirmSerializer], responses=envelope(f"{name}Message"), tags=TAGS
+    )
     @api_view(["GET", "PATCH", "DELETE"])
     @permission_classes([by_method(GET=view_permission, PATCH=CanManage, DELETE=CanManage)])
     def detail(request: Request, unit_id: int) -> Response:
         if request.method == "PATCH":
             return update(request, unit_id=unit_id)
         if request.method == "DELETE":
-            return view.delete_extract(request.scope, request.user, unit_id)
+            return delete(request, unit_id=unit_id)
         return view.get_extract(request.scope, request.user, unit_id)
 
     return collection, detail

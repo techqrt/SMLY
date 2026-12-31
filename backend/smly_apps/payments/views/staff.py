@@ -24,15 +24,20 @@ from smly_apps.maintenance.views.bill import pdf_response
 from smly_apps.maintenance.views.common import lock_bill
 from smly_apps.organizations.dates import today
 from smly_apps.payments.dataclasses.request import ReconcileRunRequest, RefundRequest
-from smly_apps.payments.errors import NotConfigured
+from smly_apps.payments.errors import GatewayRejected, NotConfigured
 from smly_apps.payments.gateway import gateway_for
 from smly_apps.payments.models import GatewayAccount, GatewayTransaction, Refund
+from smly_apps.payments.notices import tell
 from smly_apps.payments.service import (
+    finish_refund,
+    gateway_id,
     open_since,
     recheck,
     reconcile_settlements,
     refundable,
+    rupees,
     send_refund,
+    whole,
 )
 from smly_apps.payments.views.common import REFUND_COLUMNS, TRANSACTION_COLUMNS, find, one
 
@@ -78,13 +83,19 @@ class TransactionView:
         if account is None:
             raise NotConfigured
         rows = list(open_since(days=35).filter(account=account).select_related("account"))
+        refused = []
         for row in rows:
-            recheck(row)
+            try:
+                recheck(row)
+            except GatewayRejected:
+                problem = "Razorpay refused to answer for this order"
+                refused.append({"paymentId": "", "orderId": row.order_id, "problem": problem})
         pending = Refund.objects.filter(society_id=params.society_id, status=Refund.Status.PENDING)
         for refund_id in list(pending.values_list("pk", flat=True)):
             send_refund(refund_id)
         result = reconcile_settlements(account, params.year, params.month)
-        return success_response(self.data_checked, {"rechecked": len(rows), **result})
+        result["differences"] = refused + result["differences"]
+        return success_response(self.data_checked, {"rechecked": len(rows) - len(refused), **result})
 
     @staticmethod
     def _data(pk: int) -> dict:
@@ -95,6 +106,7 @@ class RefundView:
     data_get = "Data fetched successfully"
     data_create = "Refund requested"
     data_refused = "Razorpay refused the refund; nothing was taken"
+    data_recorded = "Refund recorded"
 
     def get_all_extract(self, params: GetAll, scope: TenantScope) -> Response:
         queryset = apply_list_params(Refund.objects.for_scope(scope).order_by("-pk"), params)
@@ -110,9 +122,15 @@ class RefundView:
             raise ValidationError({"Idempotency-Key": "Send this header, at most 80 characters"})
         found = find(GatewayTransaction, scope, params.transaction_id)
         # Fails here, before any money is moved, if the keys cannot be read.
-        gateway_for(found.account)
+        gateway = gateway_for(found.account)
         sent = [params.transaction_id, str(params.amount), params.reason]
+        if params.razorpay_refund_id:
+            sent.append(params.razorpay_refund_id)
         digest = hashlib.sha256(json.dumps(sent).encode()).hexdigest()
+        outside = None
+        replay = Refund.objects.filter(society_id=found.society_id, idempotency_key=key).exists()
+        if params.razorpay_refund_id and not replay:
+            outside = self._outside(gateway, found, params)
         with transaction.atomic():
             bill = lock_bill(scope, found.bill_id)
             row = GatewayTransaction.objects.select_for_update(no_key=True).get(pk=found.pk)
@@ -121,28 +139,63 @@ class RefundView:
                 if refund.request_hash != digest:
                     raise Conflict(Constants.refund_key_reused)
             else:
-                refund = self._reserve(bill, row, params, actor, key, digest)
-        refund = send_refund(refund.pk)
+                refund = self._reserve(bill, row, params, actor, key, digest, outside)
+        if outside:
+            # Razorpay already made it: nothing is asked of it again.
+            refund = finish_refund(refund.pk, outside["status"])
+        else:
+            refund = send_refund(refund.pk)
         message = self.data_refused if refund.status == Refund.Status.FAILED else self.data_create
+        if params.razorpay_refund_id and refund.status != Refund.Status.FAILED:
+            message = self.data_recorded
         return success_response(
             message, one(Refund.objects.filter(pk=refund.pk), REFUND_COLUMNS), status.HTTP_201_CREATED
         )
 
     @staticmethod
-    def _reserve(bill, row: GatewayTransaction, params: RefundRequest, actor, key: str, digest: str) -> Refund:
+    def _outside(gateway, found: GatewayTransaction, params: RefundRequest) -> dict:
+        """What Razorpay says about a refund made in its dashboard."""
+        try:
+            answer = gateway.fetch_refund(params.razorpay_refund_id)
+        except GatewayRejected:
+            answer = {}
+        if (
+            gateway_id(answer.get("id")) != params.razorpay_refund_id
+            or answer.get("payment_id") != found.payment_id
+            or answer.get("status") not in ("pending", "processed")
+            or not whole(answer.get("amount"), 1)
+        ):
+            raise ValidationError({"razorpay_refund_id": Constants.refund_unknown})
+        notes = answer.get("notes")
+        if isinstance(notes, dict) and notes.get("smly_refund"):
+            raise Conflict(Constants.refund_ours)
+        amount = rupees(answer["amount"])
+        if params.amount and params.amount != amount:
+            raise ValidationError({"amount": f"Razorpay refunded {amount}"})
+        return {"id": answer["id"], "amount": amount, "status": answer["status"]}
+
+    @staticmethod
+    def _reserve(
+        bill, row: GatewayTransaction, params: RefundRequest, actor, key: str, digest: str, outside: dict | None
+    ) -> Refund:
         """Takes the money out before Razorpay is asked, so it cannot be spent twice."""
         available = refundable(row)
         if available <= 0:
             raise Conflict(Constants.nothing_to_refund)
-        amount = params.amount or available
+        amount = outside["amount"] if outside else params.amount or available
         if amount > available:
             raise Conflict(Constants.over_refund)
+        if outside:
+            if Refund.objects.filter(transaction__account=row.account, refund_id=outside["id"]).exists():
+                raise Conflict(Constants.refund_recorded)
+        elif not params.confirm and row.refunds.filter(amount=amount).exclude(status=Refund.Status.FAILED).exists():
+            raise Conflict(Constants.refund_duplicate)
         if amount < 1:
             raise ValidationError({"amount": "At least INR 1.00"})
         refund = Refund(
             society=row.society, transaction=row, amount=amount, reason=params.reason,
             from_unapplied=row.unapplied_amount > 0, requested_by=actor,
-            idempotency_key=key, request_hash=digest,
+            idempotency_key=key, request_hash=digest, refund_id=outside["id"] if outside else "",
         )
         if refund.from_unapplied:
             row.unapplied_amount -= amount
@@ -165,4 +218,8 @@ class RefundView:
             new_values={"transaction_id": row.pk, "amount": amount, "reason": params.reason},
             organization_id=refund.organization_id, society_id=refund.society_id,
         )
+        if outside and row.issue.endswith(outside["id"]):
+            row.issue = ""
+            row.save(update_fields=["issue", "updated_at"])
+        tell("payment_refunded", row, "A refund of {money} for bill {number}, flat {flat}, was made", amount)
         return refund

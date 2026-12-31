@@ -35,8 +35,12 @@ def assigned_to(scope: TenantScope, user) -> Q:
 def visible_complaints(scope: TenantScope, user) -> QuerySet:
     return Complaint.objects.filter(
         Q(society_id__in=full_societies(scope))
-        | resident_visits(viewer_occupancies(user, scope.society_ids))
-        | Q(flat__isnull=True, society_id__in=resident_societies(scope, user))
+        | (resident_visits(viewer_occupancies(user, scope.society_ids)) & (Q(is_hidden=False) | Q(raised_by=user)))
+        # A hidden common-area complaint is left to the admins and whoever raised it.
+        | (
+            Q(flat__isnull=True, society_id__in=resident_societies(scope, user))
+            & (Q(is_hidden=False) | Q(raised_by=user))
+        )
         | assigned_to(scope, user)
     )
 

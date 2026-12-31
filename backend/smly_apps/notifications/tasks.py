@@ -3,11 +3,14 @@ import datetime as dt
 import logging
 
 from celery import shared_task
-from django.db.models import F
+from django.db.models import Case, F, IntegerField, Q, When
 from django.utils import timezone
 
+from smly_apps.access.holders import holders_of
+from smly_apps.access.permission_registry import Perm
 from smly_apps.notifications.email import send_mail
 from smly_apps.notifications.models import (
+    Category,
     ChannelAccount,
     Device,
     NotificationDelivery,
@@ -136,6 +139,21 @@ def send_one(pk: int) -> None:
         status = Status.FAILED if row.attempts >= ATTEMPTS else Status.QUEUED
         changes = {"status": status, "reason": type(error).__name__}
     mine.update(updated_at=timezone.now(), **changes)
+    if changes["status"] == Status.FAILED and row.channel != "push":
+        _tell_admins(row.notification.society, row.channel)
+
+
+def _tell_admins(society, channel: str) -> None:
+    """Once a day for each channel; a society's broken sender is otherwise seen by nobody."""
+    # Imported here: `events` imports this module.
+    from smly_apps.notifications.events import publish
+
+    publish(
+        "sender_failed", {"societyId": society.pk, "channel": channel}, [],
+        users=holders_of(society.pk, Perm.notification_manage), title="Messages are not going out",
+        body=f"{channel.upper()} messages of {society.name} are failing. Check the account and send a test.",
+        dedupe=f"sender-failed:{society.pk}:{channel}:{timezone.now():%Y-%m-%d}", queue=False,
+    )
 
 
 @shared_task(ignore_result=True)
@@ -150,5 +168,9 @@ def sweep() -> None:
     NotificationDelivery.objects.filter(status=Status.SENDING, updated_at__lt=timezone.now() - STUCK).update(
         status=Status.QUEUED
     )
-    queued = NotificationDelivery.objects.filter(status=Status.QUEUED).order_by("pk")
+    Device.objects.filter(Q(session__revoked_at__isnull=False) | Q(session__expires_at__lte=timezone.now())).delete()
+    # Emergencies first.
+    queued = NotificationDelivery.objects.filter(status=Status.QUEUED).order_by(
+        Case(When(notification__category=Category.EMERGENCY, then=0), default=1, output_field=IntegerField()), "pk"
+    )
     deliver(list(queued.values_list("pk", flat=True)[:2000]))

@@ -110,7 +110,10 @@ class AmenityController:
 
     @extend_schema(methods=["GET"], responses=AmenityResponse, tags=TAGS)
     @_write(request_of.UpdateAmenitySerializer, AmenityResponse, method="PATCH")
-    @extend_schema(methods=["DELETE"], responses=AmenityResponse, tags=TAGS)
+    @extend_schema(
+        methods=["DELETE"], responses=AmenityResponse, tags=TAGS,
+        parameters=[OpenApiParameter("confirm", OpenApiTypes.BOOL)],
+    )
     @api_view(["GET", "PATCH", "DELETE"])
     @permission_classes([by_method(GET=CanRead, PATCH=CanManage, DELETE=CanManage)])
     def detail(request: Request, amenity_id: int) -> Response:
@@ -118,9 +121,8 @@ class AmenityController:
             return _update(request, amenity_id=amenity_id)
         view = AmenityView()
         if request.method == "DELETE":
-            return view.update_extract(
-                {"is_active": False}, request.scope, request.user, amenity_id, view.data_delete
-            )
+            changes = {"is_active": False, "confirm": request.query_params.get("confirm") == "true"}
+            return view.update_extract(changes, request.scope, request.user, amenity_id, view.data_delete)
         return view.get_extract(request.scope, request.user, amenity_id)
 
     @extend_schema(

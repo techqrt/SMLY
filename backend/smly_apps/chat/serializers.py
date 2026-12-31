@@ -64,6 +64,7 @@ class ChatPageData(serializers.Serializer):
     unread = serializers.IntegerField()
     pushEnabled = serializers.BooleanField()
     muted = serializers.BooleanField()
+    removedIds = serializers.ListField(child=serializers.IntegerField())
 
 
 class ChatReportData(serializers.Serializer):

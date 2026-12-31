@@ -64,9 +64,21 @@ class Visit(SocietyScopedModel):
     checked_in_at = models.DateTimeField(null=True, blank=True)
     checked_out_at = models.DateTimeField(null=True, blank=True)
     photo = models.FileField(upload_to=photo_path, max_length=200, blank=True)
+    photo_hidden_at = models.DateTimeField(null=True, blank=True)
+    photo_hidden_by = _user(null=True, blank=True)
+    photo_hidden_reason = models.CharField(max_length=300, blank=True, default="")
+    closed_automatically = models.BooleanField(default=False)
+    idempotency_key = models.CharField(max_length=80, blank=True, default="")
+    request_hash = models.CharField(max_length=64, blank=True, default="")
 
     class Meta:
         db_table = "visits"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["society", "registered_by", "idempotency_key"], condition=~Q(idempotency_key=""),
+                name="visits_key_unique",
+            )
+        ]
         indexes = [
             models.Index(fields=["society", "status"], name="visits_society_status"),
             models.Index(fields=["flat", "created_at"], name="visits_flat_created"),
@@ -79,6 +91,9 @@ class VisitDocument(SocietyScopedModel):
     content_type = models.CharField(max_length=40)
     size = models.PositiveIntegerField()
     uploaded_by = _user()
+    hidden_at = models.DateTimeField(null=True, blank=True)
+    hidden_by = _user(null=True, blank=True)
+    hidden_reason = models.CharField(max_length=300, blank=True, default="")
 
     class Meta:
         db_table = "visit_documents"

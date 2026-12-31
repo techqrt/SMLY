@@ -1,4 +1,4 @@
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -20,7 +20,10 @@ CanApprove = has_permission(Perm.work_approve)
 IsWorker = has_role(Roles.staff, Roles.guard, Roles.service_provider)
 
 SORT = {"createdAt": "created_at", "number": "number", "dueDate": "due_date"}
-FILTERS = {"societyId": "society_id__exact", "status": "status__iexact", "complaintId": "complaint_id__exact"}
+FILTERS = {
+    "societyId": "society_id__exact", "status": "status__iexact", "complaintId": "complaint_id__exact",
+    "overdue": "overdue__exact",
+}
 OrderList = get_all_serializer("WorkOrderListSerializer", SORT, FILTERS)
 PageList = get_all_serializer("WorkOrderPageSerializer")
 
@@ -54,7 +57,8 @@ def _mine(request: Request) -> Response:
 
 @SerializerValidations(serializer=request_of.CreateWorkOrderSerializer).validate
 def _create(request: Request) -> Response:
-    return WorkOrderView().create_extract(request.params, request.scope, request.user)
+    key = request.headers.get("Idempotency-Key", "")
+    return WorkOrderView().create_extract(request.params, key, request.scope, request.user)
 
 
 @SerializerValidations(serializer=request_of.UpdateWorkOrderSerializer).validate
@@ -74,7 +78,8 @@ def _expenses(request: Request, order_id: int) -> Response:
 
 @SerializerValidations(serializer=request_of.WorkOrderExpenseSerializer).validate
 def _add_expense(request: Request, order_id: int) -> Response:
-    return WorkOrderView().add_expense_extract(request.params, request.scope, request.user, order_id)
+    key = request.headers.get("Idempotency-Key", "")
+    return WorkOrderView().add_expense_extract(request.params, key, request.scope, request.user, order_id)
 
 
 def _action(serializer: type, name: str, permission: type):
@@ -109,14 +114,18 @@ class WorkOrderController:
 
     @extend_schema(methods=["GET"], responses=OrderResponse, tags=TAGS)
     @_write(request_of.UpdateWorkOrderSerializer, OrderResponse, method="PATCH")
-    @extend_schema(methods=["DELETE"], responses=OrderResponse, tags=TAGS)
+    @extend_schema(
+        methods=["DELETE"], responses=OrderResponse, tags=TAGS,
+        parameters=[OpenApiParameter("reason", str, description="Needed once work has started")],
+    )
     @api_view(["GET", "PATCH", "DELETE"])
     @permission_classes([by_method(GET=IsMember, PATCH=CanManage, DELETE=CanManage)])
     def detail(request: Request, order_id: int) -> Response:
         if request.method == "PATCH":
             return _update(request, order_id=order_id)
         if request.method == "DELETE":
-            return WorkOrderView().cancel_extract(request.scope, request.user, order_id)
+            reason = request.query_params.get("reason", "").strip()
+            return WorkOrderView().cancel_extract(request.scope, request.user, order_id, reason)
         return WorkOrderView().get_extract(request.scope, request.user, order_id)
 
     @_list_schema(

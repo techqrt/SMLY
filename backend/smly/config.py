@@ -44,10 +44,19 @@ class Configurations:
     otp_resend_seconds: int = config("OTP_RESEND_SECONDS", default=60, cast=int)
     otp_max_sends_per_hour: int = config("OTP_MAX_SENDS_PER_HOUR", default=5, cast=int)
 
+    otp_max_registrations_per_hour: int = config("OTP_MAX_REGISTRATIONS_PER_HOUR", default=200, cast=int)
+    # Complaints one resident may raise in a day. Admins are not limited.
+    complaint_max_per_day: int = config("COMPLAINT_MAX_PER_DAY", default=20, cast=int)
+    # Broadcasts one society may send in a day. Emergencies are not counted.
+    broadcast_max_per_day: int = config("BROADCAST_MAX_PER_DAY", default=20, cast=int)
+    otp_send_in_background: bool = config("OTP_SEND_IN_BACKGROUND", default=True, cast=bool)
+
     access_token_minutes: int = config("ACCESS_TOKEN_MINUTES", default=15, cast=int)
     refresh_token_days: int = config("REFRESH_TOKEN_DAYS", default=30, cast=int)
     throttle_auth_ip: str = config("THROTTLE_AUTH_IP", default="30/minute")
     throttle_auth_identifier: str = config("THROTTLE_AUTH_IDENTIFIER", default="10/hour")
+    throttle_auth_login: str = config("THROTTLE_AUTH_LOGIN", default="10/hour")
+    throttle_auth_login_total: str = config("THROTTLE_AUTH_LOGIN_TOTAL", default="50/hour")
     throttle_password_change: str = config("THROTTLE_PASSWORD_CHANGE", default="10/hour")
 
     # Newest first, comma separated. Make one with `Fernet.generate_key()`.
@@ -56,6 +65,7 @@ class Configurations:
     throttle_webhook: str = config("THROTTLE_WEBHOOK", default="600/minute")
 
     throttle_visit_code: str = config("THROTTLE_VISIT_CODE", default="20/minute")
+    throttle_report_export: str = config("THROTTLE_REPORT_EXPORT", default="10/minute")
 
     firebase_credentials: str = config("FIREBASE_CREDENTIALS", default="")
 

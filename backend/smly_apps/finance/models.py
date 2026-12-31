@@ -168,12 +168,18 @@ class Expense(SocietyScopedModel):
     gateway_transaction = models.OneToOneField(
         "payments.GatewayTransaction", on_delete=models.PROTECT, null=True, blank=True, related_name="fee_expense"
     )
+    idempotency_key = models.CharField(max_length=80, blank=True, default="")
+    """Set only for expenses entered through the API; other modules raise theirs once."""
+    request_hash = models.CharField(max_length=64, blank=True, default="")
 
     class Meta:
         db_table = "expenses"
         constraints = [
             models.UniqueConstraint(fields=["society", "number"], name="expenses_number_unique"),
             models.CheckConstraint(condition=Q(amount__gt=0), name="expenses_amount_positive"),
+            models.UniqueConstraint(
+                fields=["society", "idempotency_key"], condition=~Q(idempotency_key=""), name="expenses_key_unique"
+            ),
         ]
         indexes = [models.Index(fields=["society", "expense_date"], name="expenses_society_date")]
 

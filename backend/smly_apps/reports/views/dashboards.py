@@ -13,8 +13,9 @@ from smly_apps.complaints.models import Complaint
 from smly_apps.complaints.views.complaints import OPEN as OPEN_COMPLAINTS
 from smly_apps.maintenance.access import resident_bills
 from smly_apps.maintenance.models import Bill
-from smly_apps.organizations.dates import today
+from smly_apps.organizations.dates import today, zone_of
 from smly_apps.organizations.models import Society
+from smly_apps.reports.access import reportable
 from smly_apps.reports.figures import (
     CLOSED_WORK,
     ZERO,
@@ -26,7 +27,9 @@ from smly_apps.reports.figures import (
 )
 from smly_apps.residents.access import current_occupancies
 from smly_apps.security.models import Incident
+from smly_apps.system.views.backup import backup_health
 from smly_apps.visitors.access import resident_visits, viewer_occupancies
+from smly_apps.visitors.expiry import waiting as waiting_visits
 from smly_apps.visitors.models import Visit
 from smly_apps.work_orders.models import WorkOrder
 
@@ -38,13 +41,22 @@ def _societies(ids) -> dict:
 
 
 def _named(societies: dict, figures: dict) -> list:
+    """Each row says whose day it was counted on: societies can be in different timezones."""
     return [
-        {"societyId": pk, "name": societies[pk].name, **figures[pk]} for pk in sorted(societies)
+        {
+            "societyId": pk, "name": societies[pk].name, "timezone": zone_of(societies[pk]).key,
+            "date": str(today(societies[pk])), **figures[pk],
+        }
+        for pk in sorted(societies)
     ]
 
 
+def _active(societies: dict) -> dict:
+    return {pk: society for pk, society in societies.items() if society.is_active}
+
+
 def _one(scope: TenantScope, society_id: int) -> dict:
-    if society_id not in scope.society_ids:
+    if society_id not in reportable(scope):
         raise Http404
     return _societies([society_id])
 
@@ -72,7 +84,8 @@ class DashboardView:
     # All societies, for RWP.
 
     def organization_extract(self, scope: TenantScope) -> Response:
-        societies = _societies(scope.society_ids)
+        every = _societies(reportable(scope))
+        societies = _active(every)
         operations, money = operational(societies), financial(societies)
         totals: dict = {}
         for figures in operations.values():
@@ -81,12 +94,12 @@ class DashboardView:
                     totals[name] = totals.get(name, 0) + value
             for name, value in figures["flats"].items():
                 totals.setdefault("flats", {})[name] = totals.get("flats", {}).get(name, 0) + value
-        active = sum(1 for society in societies.values() if society.is_active)
         return self._ok(
             {
-                "societies": {"active": active, "inactive": len(societies) - active},
+                "societies": {"active": len(societies), "inactive": len(every) - len(societies)},
                 "totals": totals,
                 "money": currency_totals(money),
+                "backup": backup_health(),
             }
         )
 
@@ -116,7 +129,7 @@ class DashboardView:
                 data["home"] = self._home(scope.restrict_to_society(pk), user, societies[pk])
             if pk in guarding:
                 data["gate"] = {
-                    "visitorsWaiting": Visit.objects.filter(society_id=pk, status=Visit.Status.PENDING).count(),
+                    "visitorsWaiting": Visit.objects.filter(waiting_visits(), society_id=pk).count(),
                     "openIncidents": Incident.objects.filter(
                         society_id=pk, status=Incident.Status.OPEN
                     ).count(),

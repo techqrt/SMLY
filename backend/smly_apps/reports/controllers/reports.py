@@ -1,6 +1,6 @@
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiResponse, extend_schema
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -10,6 +10,7 @@ from smly_apps.reports.catalog import REPORTS
 from smly_apps.reports.controllers.dashboards import CanViewReports, IsRwp
 from smly_apps.reports.serializers.request import ExportSerializer, PageSerializer, ReportSerializer
 from smly_apps.reports.serializers.response import ReportPage
+from smly_apps.reports.throttles import ReportExportThrottle
 from smly_apps.reports.views.reports import ReportsView
 
 TAGS = ["reports"]
@@ -53,6 +54,7 @@ def _export(kind: str):
     )
     @api_view(["GET"])
     @permission_classes([CanViewReports])
+    @throttle_classes([ReportExportThrottle])
     def view(request: Request):
         return handle(request)
 

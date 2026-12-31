@@ -13,7 +13,7 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from smly_apps.common.pdf import cell, style, table_font
+from smly_apps.common.pdf import cell, fitted, style, table_font
 from smly_apps.reports.catalog import Report
 
 FORMULA_STARTS = ("=", "+", "-", "@")
@@ -96,7 +96,7 @@ def to_pdf(report: Report, header: list, rows: list) -> bytes:
     # Tables are cut into pieces because one very long table is slow to lay out.
     for start in range(0, len(rows), PDF_CHUNK):
         body = [
-            [cell(shown(value), width, PDF_SIZE) for value, width in zip(row, widths)]
+            [cell(fitted(shown(value), width, PDF_SIZE), width, PDF_SIZE) for value, width in zip(row, widths)]
             for row in rows[start:start + PDF_CHUNK]
         ]
         story.append(Table([head, *body], colWidths=widths, repeatRows=1, style=looks))

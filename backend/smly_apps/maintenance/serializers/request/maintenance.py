@@ -6,6 +6,7 @@ from rest_framework import serializers
 from smly_apps.finance.serializers.request.finance import MoneyField
 from smly_apps.maintenance.dataclasses.request import (
     AdjustmentRequest,
+    CancelMonthRequest,
     CreateBillRequest,
     CreateCategoryRequest,
     CreatePlanRequest,
@@ -18,6 +19,7 @@ from smly_apps.maintenance.dataclasses.request import (
 )
 from smly_apps.maintenance.models import BillAdjustment, BillPayment, LateFee, MaintenancePlan, PlanCharge
 from smly_apps.organizations.serializers.request.organization import ChangesSerializer
+from smly_apps.units.labels import LabelField
 
 
 def _id(**kwargs) -> serializers.IntegerField:
@@ -58,7 +60,7 @@ def _fixed(serializer: serializers.Serializer, fields: tuple) -> None:
 
 class CreateCategorySerializer(serializers.Serializer):
     society_id = _id()
-    name = serializers.CharField(max_length=100)
+    name = LabelField(max_length=100)
     description = _optional_text()
 
     def create(self, validated_data: dict) -> CreateCategoryRequest:
@@ -66,7 +68,7 @@ class CreateCategorySerializer(serializers.Serializer):
 
 
 class UpdateCategorySerializer(ChangesSerializer):
-    name = serializers.CharField(max_length=100, required=False)
+    name = LabelField(max_length=100, required=False)
     description = _text(required=False, allow_blank=True)
     is_active = serializers.BooleanField(required=False)
 
@@ -82,7 +84,7 @@ class ChargeSerializer(serializers.Serializer):
 
 
 class PlanFields(serializers.Serializer):
-    name = serializers.CharField(max_length=100, required=False)
+    name = LabelField(max_length=100, required=False)
     fund_id = _id(required=False)
     issue_day = serializers.IntegerField(min_value=1, max_value=28, required=False)
     due_days = serializers.IntegerField(min_value=0, max_value=90, required=False)
@@ -168,12 +170,25 @@ class GenerateSerializer(serializers.Serializer):
     month = serializers.RegexField(r"^\d{4}-(0[1-9]|1[0-2])$")
     plan_id = _id(required=False, default=None)
     dry_run = serializers.BooleanField(default=False)
+    rebill_cancelled = serializers.BooleanField(default=False)
 
     def create(self, validated_data: dict) -> GenerateRequest:
         year, month = map(int, validated_data.pop("month").split("-"))
         if year < 2000:
             raise serializers.ValidationError({"month": "Give a later year"})
         return GenerateRequest(month=dt.date(year, month, 1), **validated_data)
+
+
+class CancelMonthSerializer(serializers.Serializer):
+    plan_id = _id()
+    month = serializers.RegexField(r"^\d{4}-(0[1-9]|1[0-2])$")
+    reason = _text()
+
+    def create(self, validated_data: dict) -> CancelMonthRequest:
+        year, month = map(int, validated_data.pop("month").split("-"))
+        if year < 2000:
+            raise serializers.ValidationError({"month": "Give a later year"})
+        return CancelMonthRequest(month=dt.date(year, month, 1), **validated_data)
 
 
 class SocietySerializer(serializers.Serializer):
@@ -218,6 +233,7 @@ class PaymentSerializer(serializers.Serializer):
     )
     paid_on = _date()
     reference = serializers.CharField(max_length=100, required=False, allow_blank=True, default="")
+    confirm = serializers.BooleanField(required=False, default=False)
 
     def create(self, validated_data: dict) -> PaymentRequest:
         return PaymentRequest(**validated_data)

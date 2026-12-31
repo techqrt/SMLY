@@ -5,10 +5,13 @@ from django.http import Http404
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
 
+from smly.constants import Constants
 from smly_apps.amenities.access import full_societies, visible_amenities
 from smly_apps.amenities.models import HELD, Amenity, AmenityBooking
+from smly_apps.amenities.rules import SHAPE, misfits
 from smly_apps.amenities.slots import free_times
 from smly_apps.audit.writer import record_audit
+from smly_apps.common.exceptions import Conflict
 from smly_apps.common.pagination import GetAll, apply_list_params, paginate
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
@@ -29,6 +32,7 @@ COLUMNS = {
     "max_minutes": "maxMinutes",
     "days_ahead": "daysAhead",
     "needs_approval": "needsApproval",
+    "per_flat_limit": "perFlatLimit",
     "fee": "fee",
     "is_active": "isActive",
 }
@@ -51,8 +55,11 @@ def _check(amenity: Amenity) -> None:
     """The rules between fields, after the change has been applied."""
     if amenity.closes_at <= amenity.opens_at:
         raise ValidationError({"closes_at": "Closing must be after opening"})
-    if amenity.fund_id and not Fund.objects.filter(pk=amenity.fund_id, society_id=amenity.society_id).exists():
+    fund = Fund.objects.filter(pk=amenity.fund_id, society_id=amenity.society_id).first()
+    if amenity.fund_id and fund is None:
         raise Http404
+    if amenity.is_active and amenity.fee and fund and not fund.is_active:
+        raise Conflict(Constants.fund_inactive)
     category = ChargeCategory.objects.filter(pk=amenity.category_id, society_id=amenity.society_id)
     if amenity.category_id and not category.exists():
         raise Http404
@@ -121,11 +128,22 @@ class AmenityView:
                 raise Http404
             lock_society(scope, row.society_id)
             row.refresh_from_db()
+            confirmed = changes.pop("confirm", False)
             old = {name: getattr(row, name) for name, value in changes.items() if getattr(row, name) != value}
             if old:
+                shaped = any(name in SHAPE for name in old)
+                before = misfits(row) if shaped else set()
                 for name in old:
                     setattr(row, name, changes[name])
                 _check(row)
+                # Closing the amenity strands every booking, also ones that already broke a rule.
+                closing = "is_active" in old and not row.is_active
+                stranded = len(misfits(row) - (set() if closing else before)) if shaped else 0
+                if stranded and not confirmed:
+                    raise Conflict(
+                        f"{stranded} upcoming booking(s) would no longer fit. They stay booked unless you "
+                        "cancel them. Send confirm=true to save anyway"
+                    )
                 row.save()
                 _audit(
                     "amenity_updated", row, actor,

@@ -49,6 +49,7 @@ class AssetMaintenanceData(serializers.Serializer):
     workOrderId = _int(required=False, allow_null=True)
     cancelledAt = serializers.DateTimeField(required=False, allow_null=True)
     markedBy = _text(required=False, allow_null=True)
+    isOverdue = serializers.BooleanField()
 
 
 class InventoryItemData(serializers.Serializer):
@@ -75,4 +76,5 @@ class InventoryTransactionData(serializers.Serializer):
     note = _text()
     assetId = _int(allow_null=True)
     recordedBy = _text()
+    isAdjustment = serializers.BooleanField()
     createdAt = serializers.DateTimeField()

@@ -181,6 +181,35 @@ repeated stock request is recorded twice.
 - [ ] Backup taken and restored successfully on the production server (`docs/BACKUP_AND_RESTORE.md`);
       `BACKUP_KEY` stored away from it
 - [ ] Health check, error monitoring and logging in place
+- [ ] Probes use `GET` with a listed `Host`; behind a TLS proxy, Daphne runs with `--proxy-headers`
+- [ ] The proxy overwrites `X-Forwarded-For`, and Daphne's port is not reachable directly
+- [x] M01 findings in `TEST.md` fixed or accepted
+- [ ] The real SMS sender has a request timeout; registration cap fits the onboarding plan
+- [x] M02 gaps in `TEST.md` fixed or accepted
+- [x] M03 gaps in `TEST.md` fixed or accepted
+- [x] M04 gaps in `TEST.md` fixed or accepted
+- [x] M05 gaps in `TEST.md` fixed or accepted (ADR 109)
+- [x] M06 gaps in `TEST.md` fixed or accepted (ADR 110)
+- [x] M07 gaps in `TEST.md` fixed or accepted (ADR 111)
+- [x] M08 gaps in `TEST.md` fixed or accepted (ADR 112)
+- [x] M09 gaps in `TEST.md` fixed or accepted (ADR 113)
+- [x] M10 gaps in `TEST.md` fixed or accepted (ADR 114)
+- [x] M11 gaps in `TEST.md` fixed or accepted (ADR 115)
+- [x] M12 gaps in `TEST.md` fixed or accepted (ADR 116)
+- [x] M13 gaps in `TEST.md` fixed or accepted (ADR 117)
+- [x] M14 gaps in `TEST.md` fixed or accepted (ADR 118)
+- [x] M15 gaps in `TEST.md` fixed or accepted (ADR 119)
+- [x] M16 gaps in `TEST.md` fixed or accepted (ADR 120)
+- [x] M17 gaps in `TEST.md` fixed or accepted (ADR 121)
+- [x] M18 gaps in `TEST.md` fixed or accepted (ADR 122)
+- [x] M19 gaps in `TEST.md` fixed or accepted (ADR 123)
+- [x] M20 gaps in `TEST.md` fixed or accepted (ADR 124)
+- [ ] A worker takes the `urgent` queue (one without `-Q` does; a second with `-Q urgent` recommended)
+- [ ] A worker takes the `chat` queue; run it apart (`-Q chat`, the others `-Q celery,urgent`)
+- [ ] The proxy limits the request body size
+- [ ] After an update that adds permissions, RWP reviews the custom roles
+- [ ] Apps send `updated_at` and `confirm` (societies, settings, admins, roles, flats); the SMS provider approves the admin notice wording if it must
+- [ ] The worker and beat are monitored separately: `/health/` does not check them
 - [ ] Razorpay live keys and webhook secret configured and tested
 
 ## M19 part A record (2026-12-30)
@@ -225,3 +254,8 @@ repeated stock request is recorded twice.
 - [ ] Redis and a Celery worker run; a message reaches a second phone live and as a push.
 - [ ] Societies are told the chat is on by default and who moderates it.
 - [ ] Privacy notice and chat rules cover resident messages and photos.
+
+## Live smoke test record (2026-12-30)
+- [x] Local server, worker and beat: main flows, scheduled jobs, backup and restore pass.
+- [x] Idle WebSockets no longer close after about 5 seconds (see `TEST.md`).
+- [ ] Repeat on a real Redis server.

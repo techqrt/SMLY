@@ -41,7 +41,7 @@ class AdminTests(OrganizationTestCase):
 
     def test_remove_takes_effect_at_once_and_adding_again_reuses_the_row(self):
         url = f"{ADMINS}{self.admin_membership.pk}/"
-        self.data(self.call(self.rwp, "delete", url))
+        self.data(self.call(self.rwp, "delete", f"{url}?confirm=true"))
         self.data(self.call(self.admin, "get", f"{SOCIETIES}{self.green.pk}/"), 403)
         self.admin.refresh_from_db()
         self.assertTrue(self.admin.is_active)
@@ -51,7 +51,7 @@ class AdminTests(OrganizationTestCase):
 
     def test_reactivate_with_patch(self):
         url = f"{ADMINS}{self.admin_membership.pk}/"
-        self.data(self.call(self.rwp, "patch", url, {"is_active": False}))
+        self.data(self.call(self.rwp, "patch", url, {"is_active": False, "confirm": True}))
         self.assertTrue(self.data(self.call(self.rwp, "patch", url, {"is_active": True}))["isActive"])
         self.data(self.call(self.rwp, "patch", url, {}), 400)
 

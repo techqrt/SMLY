@@ -17,6 +17,7 @@ urlpatterns = [
     path("polls/<int:poll_id>/vote/", PollController.vote),
     path("polls/<int:poll_id>/results/", PollController.results),
     path("polls/<int:poll_id>/close/", PollController.close),
+    path("polls/<int:poll_id>/withdraw/", PollController.withdraw),
     path("events/<int:post_id>/reply/", ReplyController.reply),
     path("events/<int:post_id>/replies/", ReplyController.replies),
 ]

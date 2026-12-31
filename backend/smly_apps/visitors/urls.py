@@ -32,4 +32,6 @@ urlpatterns = [
     path("<int:visit_id>/upload-document/", VisitFileController.upload_document),
     path("<int:visit_id>/photo/", VisitFileController.photo),
     path("<int:visit_id>/documents/<int:document_id>/", VisitFileController.document),
+    path("<int:visit_id>/photo/hide/", VisitFileController.hide_photo),
+    path("<int:visit_id>/documents/<int:document_id>/hide/", VisitFileController.hide_document),
 ]

@@ -1,12 +1,20 @@
 from unittest.mock import AsyncMock, patch
 
+from datetime import timedelta
+
+from django.utils import timezone
+
 from smly.constants import Roles
 from smly_apps.access.models import RolePermission
 from smly_apps.accounts.models import User
+from smly_apps.complaints.models import ComplaintEvent
 from smly_apps.complaints.tests.test_complaints import ComplaintTestCase
 from smly_apps.finance.models import Expense
-from smly_apps.testsupport.factories import make_member, make_user
+from smly_apps.notifications.models import Notification
+from smly_apps.testsupport.factories import access_token_for, make_member, make_user
 from smly_apps.testsupport.push import MemoryPushSender
+from smly_apps.visitors.tests.test_visitors import client_for
+from smly_apps.work_orders.tasks import remind_work
 
 BASE = "/api/v1/work-orders/"
 FINANCE = "/api/v1/finance/"
@@ -63,6 +71,11 @@ class ApprovalTests(WorkTestCase):
         self.assertEqual(self.wo(self.admin, "patch", f"{pk}/", {"budget": "9000.00"})["status"], "approved")
         self.wo(self.admin, "patch", f"{pk}/", {"budget": "20000.00"})
         self.step(pk, "reject", body={}, expected=400)
+        # Only the increase is refused.
+        row = self.step(pk, "reject", body={"note": "Too high"})
+        self.assertEqual((row["status"], row["budget"], row["approvedBudget"]), ("approved", "9000.00", "9000.00"))
+        # An order never let through is rejected as a whole.
+        pk = over["workOrderId"]
         self.assertEqual(self.step(pk, "reject", body={"note": "Too high"})["status"], "rejected")
         again = self.wo(self.admin, "patch", f"{pk}/", {"description": "Gate only"})
         self.assertEqual(again["status"], "pending_approval")
@@ -198,3 +211,112 @@ class WorkTests(WorkTestCase):
         self.order(user=other, expected=404)
         self.step(pk, "assign", body={"provider_id": 999999}, expected=404)
         self.step(pk, "assign", body={}, expected=400)
+
+
+class BreakTestFixes(WorkTestCase):
+    def setUp(self):
+        super().setUp()
+        self.limit("1000.00")
+        self.fund = self.money("funds/", {"name": "Main", "fund_type": "maintenance", "opening_balance": "100000.00"})["fundId"]
+        self.head = self.money("expense-categories/", {"name": "Repairs"})["categoryId"]
+
+    def money(self, path, body, expected=201):
+        if path in ("funds/", "expense-categories/"):
+            body = {"society_id": self.green.pk, **body}
+        return self.data(self.call(self.admin, "post", FINANCE + path, body), expected)
+
+    def spend(self, pk, amount, expected=201, **more):
+        body = {"category_id": self.head, "fund_id": self.fund, "amount": amount, "description": "Parts", **more}
+        return self.wo(self.admin, "post", f"{pk}/expenses/", body, expected)
+
+    def started(self, budget="500.00", **changes):
+        pk = self.order(budget, **changes)["workOrderId"]
+        self.step(pk, "assign", body={"staff_id": self.staff_id})
+        self.step(pk, "start", self.worker)
+        return pk
+
+    def test_a_split_job_needs_approval(self):
+        complaint = self.raise_one()["complaintId"]
+        self.assertEqual(self.order("900.00", complaint_id=complaint)["status"], "approved")
+        second = self.order("900.00", complaint_id=complaint)
+        self.assertEqual(second["status"], "pending_approval")
+
+    def test_the_complaint_waits_for_every_order(self):
+        complaint = self.raise_one()["complaintId"]
+        first = self.started("100.00", complaint_id=complaint)
+        second = self.order("100.00", complaint_id=complaint)["workOrderId"]
+        self.step(first, "complete", self.worker)
+        self.assertEqual(self.cp(self.admin, "get", f"{complaint}/")["status"], "pending")
+        self.wo(self.admin, "delete", f"{second}/")
+        self.assertEqual(self.cp(self.admin, "get", f"{complaint}/")["status"], "in_review")
+
+    def test_a_closed_complaint_is_told_on_the_order(self):
+        complaint = self.raise_one()["complaintId"]
+        pk = self.order("100.00", complaint_id=complaint)["workOrderId"]
+        self.cp(self.resident, "delete", f"{complaint}/")
+        actions = [e["action"] for e in self.wo(self.admin, "get", f"{pk}/history/")["data"]]
+        self.assertIn("complaint_closed", actions)
+
+    def test_cancelling_started_work(self):
+        pk = self.started()
+        self.wo(self.admin, "delete", f"{pk}/", expected=400)
+        self.wo(self.admin, "delete", f"{pk}/?reason=Vendor+changed")
+        self.spend(pk, "100.00")
+        self.assertIn("Vendor changed", [e["note"] for e in self.wo(self.admin, "get", f"{pk}/history/")["data"]])
+        unstarted = self.order("100.00")["workOrderId"]
+        self.wo(self.admin, "delete", f"{unstarted}/")
+        self.spend(unstarted, "10.00", 409)
+
+    def test_spending_past_the_budget(self):
+        pk = self.started()
+        first = self.spend(pk, "400.00")["expenseId"]
+        self.spend(pk, "200.00", 409)
+        self.data(self.call(self.admin, "patch", f"{FINANCE}expenses/{first}/", {"amount": "900.00"}))
+        self.money(f"expenses/{first}/submit/", {}, 200)
+        self.money(f"expenses/{first}/approve/", {}, 409)
+        self.wo(self.admin, "patch", f"{pk}/", {"budget": "1000.00"})
+        self.money(f"expenses/{first}/approve/", {}, 200)
+        self.step(pk, "complete", self.worker)
+        self.spend(pk, "500.00", 409)
+        self.spend(pk, "500.00", confirm=True)
+        self.assertEqual(self.wo(self.admin, "get", f"{pk}/")["approvedBudget"], "1400.00")
+
+    def test_a_retry_makes_one(self):
+        client = client_for(access_token_for(self.admin))
+        body = {"society_id": self.green.pk, "title": "A", "description": "B", "budget": "10.00"}
+        first = self.data(client.post(BASE, body, format="json", HTTP_IDEMPOTENCY_KEY="w1"), 201)
+        again = self.data(client.post(BASE, body, format="json", HTTP_IDEMPOTENCY_KEY="w1"), 200)
+        self.assertEqual(first["workOrderId"], again["workOrderId"])
+        url = f"{BASE}{first['workOrderId']}/expenses/"
+        cost = {"category_id": self.head, "fund_id": self.fund, "amount": "5.00", "description": "Parts"}
+        one = self.data(client.post(url, cost, format="json", HTTP_IDEMPOTENCY_KEY="e1"), 201)
+        two = self.data(client.post(url, cost, format="json", HTTP_IDEMPOTENCY_KEY="e1"), 200)
+        self.assertEqual(one["expenseId"], two["expenseId"])
+        self.data(client.post(url, {**cost, "amount": "6.00"}, format="json", HTTP_IDEMPOTENCY_KEY="e1"), 409)
+
+    def test_the_worker_hears_of_changes(self):
+        pk = self.started()
+        self.wo(self.admin, "patch", f"{pk}/", {"description": "Both gates"})
+        self.wo(self.admin, "patch", f"{pk}/", {"budget": "5000.00"})
+        self.step(pk, "reject", body={"note": "No"})
+        told = set(Notification.objects.filter(user=self.worker).values_list("event", flat=True))
+        wanted = {"work_order_changed", "work_order_on_hold", "work_order_increase_rejected"}
+        self.assertLessEqual(wanted, told)
+
+    def test_overdue_work_and_waiting_reviews_are_chased(self):
+        late = self.started(due_date="2020-01-01")
+        self.order("10.00", due_date="2099-01-01")
+        found = self.wo(self.admin, "get", "?filter_key=overdue&filter_value=true")["data"]
+        self.assertEqual([(r["workOrderId"], r["overdue"]) for r in found], [(late, True)])
+        self.assertEqual(self.wo(self.admin, "get", "?filter_key=overdue&filter_value=false")["totalCount"], 1)
+        complaint = self.raise_one()["complaintId"]
+        self.cp(self.admin, "post", f"{complaint}/assign/", {"staff_id": self.staff_id})
+        self.do(complaint, "start", self.worker)
+        self.do(complaint, "complete", self.worker)
+        remind_work()
+        self.assertFalse(Notification.objects.filter(event="complaint_review_due").exists())
+        ComplaintEvent.objects.filter(action="in_review").update(created_at=timezone.now() - timedelta(days=2))
+        remind_work()
+        remind_work()
+        for event in ("complaint_review_due", "work_order_overdue"):
+            self.assertEqual(Notification.objects.filter(event=event, user=self.admin).count(), 1)

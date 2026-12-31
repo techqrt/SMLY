@@ -40,10 +40,15 @@ class BackupEntry(serializers.Serializer):
     errorType = serializers.CharField(allow_null=True)
 
 
-class BackupStatus(serializers.Serializer):
+class BackupHealth(serializers.Serializer):
     configured = serializers.BooleanField()
+    keyUsable = serializers.BooleanField()
     overdue = serializers.BooleanField(help_text="No successful backup in the last 26 hours")
+    filesMissing = serializers.BooleanField(help_text="A kept backup is not in the folder")
     copiesKept = serializers.IntegerField()
+
+
+class BackupStatus(BackupHealth):
     keepLimit = serializers.IntegerField()
     lastSuccess = BackupEntry(allow_null=True)
     runs = BackupEntry(many=True)

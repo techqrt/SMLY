@@ -5,6 +5,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from django.db.models import Max
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 
 from smly_apps.audit.writer import record_audit
 from smly_apps.maintenance.models import (
@@ -25,6 +26,7 @@ from smly_apps.units.models import Flat
 ZERO = Decimal("0.00")
 MAX_PENALTIES = 120
 LARGEST_BILL = Decimal("10000000000")
+EARLIEST = dt.date(2000, 1, 1)
 LATE_FEE_FIELDS = ("late_fee_type", "late_fee_value", "late_fee_repeat", "grace_days")
 
 
@@ -40,6 +42,11 @@ def add_months(day: dt.date, months: int) -> dt.date:
     year, month = divmod(day.month - 1 + months, 12)
     year, month = day.year + year, month + 1
     return dt.date(year, month, min(day.day, calendar.monthrange(year, month)[1]))
+
+
+def check_due_date(society: Society, value: dt.date) -> None:
+    if not EARLIEST <= value <= add_months(today(society), 12):
+        raise ValidationError({"due_date": "Give a date from 2000 to one year ahead"})
 
 
 def next_number(society: Society) -> int:
@@ -163,26 +170,29 @@ def generate(
     period: dt.date,
     actor=None,
     dry_run: bool = False,
-    rebill_cancelled: bool = True,
+    rebill_cancelled: bool = False,
 ) -> dict:
     """Bills every eligible flat once per plan and month. Call with the society row locked.
 
-    The scheduled job passes `rebill_cancelled=False`, so a cancelled bill stays cancelled.
+    A cancelled bill stays cancelled unless `rebill_cancelled` is asked for.
     """
     issue_date = today(society)
     number = next_number(society)
-    result = {"created": 0, "alreadyBilled": 0, "total": ZERO, "skipped": []}
+    result = {"created": 0, "alreadyBilled": 0, "cancelledEarlier": 0, "total": ZERO, "skipped": []}
     for plan in plans:
         charges = list(plan.charges.select_related("category").order_by("pk"))
         earlier = Bill.objects.filter(plan=plan, period=period)
-        if rebill_cancelled:
-            earlier = earlier.exclude(status=Bill.Status.CANCELLED)
-        billed = set(earlier.values_list("flat_id", flat=True))
+        billed = set(earlier.exclude(status=Bill.Status.CANCELLED).values_list("flat_id", flat=True))
+        cancelled = set(earlier.filter(status=Bill.Status.CANCELLED).values_list("flat_id", flat=True)) - billed
         bills, lines_by_bill = [], []
         for flat in plan_flats(plan):
             if flat.pk in billed:
                 result["alreadyBilled"] += 1
                 continue
+            if flat.pk in cancelled:
+                result["cancelledEarlier"] += 1
+                if not rebill_cancelled:
+                    continue
             lines = _lines(flat, charges)
             total = sum((amount for _, _, amount in lines or []), ZERO)
             if total <= 0 or total >= LARGEST_BILL:

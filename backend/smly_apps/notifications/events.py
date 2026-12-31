@@ -12,6 +12,8 @@ from smly_apps.notifications.tasks import deliver
 logger = logging.getLogger(__name__)
 
 VISITORS, APPROVALS, GUARD = "visitors", "approvals", "guard"
+URGENT_QUEUE = "urgent"
+LOT = 200
 # Common-area complaints go to every resident, so they need a group of their own.
 COMPLAINTS, COMMON_COMPLAINTS = "complaints", "complaints-common"
 
@@ -60,12 +62,21 @@ def publish(
                 logger.exception("Could not publish %s to %s", event, group)
         if deliveries and queue:
             try:
-                deliver.apply_async(args=(deliveries,), retry=False)
+                _queue(event, deliveries)
             except Exception:
                 # Still queued in the database; the sweep sends it.
                 logger.exception("Could not queue the delivery for %s", event)
 
     transaction.on_commit(send)
+
+
+def _queue(event: str, deliveries: list) -> None:
+    """An emergency has a queue of its own; the rest go in small lots, so none holds a worker long."""
+    if event.startswith("emergency"):
+        deliver.apply_async(args=(deliveries,), queue=URGENT_QUEUE, retry=False)
+        return
+    for start in range(0, len(deliveries), LOT):
+        deliver.apply_async(args=(deliveries[start:start + LOT],), retry=False)
 
 
 def publish_guard(event: str, society_id: int, data: dict) -> None:

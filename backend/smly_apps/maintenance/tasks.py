@@ -5,6 +5,7 @@ from celery import shared_task
 from django.db import transaction
 
 from smly_apps.maintenance.billing import apply_late_fees, generate, month_start
+from smly_apps.maintenance.notices import tell_skipped
 from smly_apps.maintenance.models import Bill, LateFee, MaintenancePlan
 from smly_apps.maintenance.reminders import remind
 from smly_apps.organizations.dates import today
@@ -25,7 +26,9 @@ def generate_due_bills(society_id: int) -> int:
                 fund__is_active=True, issue_day__lte=now.day,
             ).order_by("pk")
         )
-        return generate(society, plans, month_start(now), rebill_cancelled=False)["created"]
+        result = generate(society, plans, month_start(now))
+        tell_skipped(society, month_start(now), result["skipped"])
+        return result["created"]
 
 
 def apply_due_late_fees(society_ids) -> dict:

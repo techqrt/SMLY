@@ -7,11 +7,21 @@ from django.utils import timezone
 
 from smly_apps.community.models import Poll, PollBallot, PollOption
 from smly_apps.community.tests.test_posts import CommunityTestCase
+from smly_apps.maintenance.tests.test_maintenance import make_flats
 from smly_apps.payments.tests.test_payments import make_resident
 from smly_apps.residents.models import Occupancy
 
 
 class PollTests(CommunityTestCase):
+    def setUp(self):
+        super().setUp()
+        # A poll needs three flats that may vote; these two are in the East wing.
+        self.third, self.fourth = make_flats(self.green, ["103", "104"])
+        for number, flat in enumerate((self.third, self.fourth)):
+            flat.wing = self.wing
+            flat.save()
+            setattr(self, ["owner3", "owner4"][number], make_resident(self.green, flat, f"940000003{number}"))
+
     def poll(self, voters="residents", expected=201, user=None, **changes):
         closes = (timezone.now() + dt.timedelta(days=3)).replace(tzinfo=None, microsecond=0)
         body = {
@@ -38,8 +48,12 @@ class PollTests(CommunityTestCase):
         self.vote(self.resident, poll, expected=404)
         self.vote(self.neighbour, poll, 1, flat=self.second)
         found = self.results(self.resident, poll)
-        self.assertEqual((found["isOpen"], found["totalVotes"]), (True, 2))
-        self.assertEqual([row["votes"] for row in found["options"]], [1, 1])
+        self.assertEqual((found["totalVotes"], found["countsHidden"]), (2, True))
+        self.assertEqual([row["votes"] for row in found["options"]], [None, None])
+        self.vote(self.owner3, poll, flat=self.third)
+        found = self.results(self.resident, poll)
+        self.assertEqual((found["isOpen"], found["totalVotes"]), (True, 3))
+        self.assertEqual([row["votes"] for row in found["options"]], [2, 1])
         self.assertNotIn("voted_by", str(found))
 
     def test_owner_only_voting_is_seen_by_the_tenant(self):
@@ -54,9 +68,13 @@ class PollTests(CommunityTestCase):
     def test_closing(self):
         poll = self.poll()
         path = f"polls/{poll['pollId']}/close/"
-        self.com(self.tenant, "post", path, {}, 403)
-        self.assertFalse(self.com(self.admin, "post", path, {})["isOpen"])
-        self.com(self.admin, "post", path, {}, 409)
+        why = {"reason": "Decided at the meeting"}
+        self.com(self.tenant, "post", path, why, 403)
+        self.com(self.admin, "post", path, {}, 400)
+        closed = self.com(self.admin, "post", path, why)
+        self.assertEqual((closed["isOpen"], closed["closeReason"]), (False, why["reason"]))
+        self.assertEqual(self.told(self.tenant)[-1], "poll_closed")
+        self.com(self.admin, "post", path, why, 409)
         self.vote(self.tenant, poll, expected=409)
         late = self.poll()
         Poll.objects.filter(pk=late["pollId"]).update(closes_at=timezone.now() - dt.timedelta(minutes=1))
@@ -89,7 +107,6 @@ class TogetherTests(TransactionTestCase):
         from smly_apps.common.tenancy import build_scope
         from smly_apps.community.dataclasses.request import VoteRequest
         from smly_apps.community.views.polls import PollView
-        from smly_apps.maintenance.tests.test_maintenance import make_flats
         from smly_apps.testsupport.factories import make_society, make_user
 
         society = make_society("RWP", "VOTE")

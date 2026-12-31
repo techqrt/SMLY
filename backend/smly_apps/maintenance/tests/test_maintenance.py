@@ -1,6 +1,7 @@
 import datetime as dt
 import threading
 import time
+import uuid
 from decimal import Decimal
 from io import StringIO
 
@@ -16,6 +17,7 @@ from smly_apps.finance.models import Fund, LedgerEntry
 from smly_apps.maintenance.billing import add_months, apply_late_fees, month_start
 from smly_apps.maintenance.models import Bill, BillPayment, MaintenancePlan
 from smly_apps.maintenance.tasks import generate_due_bills, run_daily_billing
+from smly_apps.notifications.models import Notification
 from smly_apps.organizations.dates import today
 from smly_apps.organizations.tests.base import SOCIETIES, OrganizationTestCase
 from smly_apps.residents.models import Occupancy, Resident
@@ -74,7 +76,7 @@ class MaintenanceTestCase(OrganizationTestCase):
             "flat_id": (flat or self.flat).pk, "fund_id": self.fund.pk,
             "lines": [{"category_id": self.upkeep["categoryId"], "amount": amount}], **extra,
         }
-        return self.post("bills/", body, user=user, expected=expected)
+        return self.post("bills/", body, user=user, expected=expected, key=uuid.uuid4().hex)
 
     def overdue_bill(self, days=10, fee_type="fixed", value="100.00", repeat="once", grace=0, flat=None) -> dict:
         bill = self.bill(flat)
@@ -207,6 +209,17 @@ class GenerationTests(MaintenanceTestCase):
         self.assertEqual(self.generate()["created"], 1)
         self.assertEqual(Bill.objects.filter(flat=self.flat).count(), 2)
 
+    def test_daily_job_says_which_flats_it_could_not_bill(self):
+        bare = make_flats(self.green, ["103"])[0]
+        charges = [{"category_id": self.upkeep["categoryId"], "basis": "per_sqft", "rate": "2.00"}]
+        self.plan(charges=charges, auto_generate=True, issue_day=1)
+        generate_due_bills(self.green.pk)
+        generate_due_bills(self.green.pk)
+        told = Notification.objects.filter(event="bill_skipped")
+        self.assertEqual([row.user for row in told], [self.admin])
+        self.assertEqual(told[0].data["flatIds"], [bare.pk])
+        self.assertIn("103", told[0].body)
+
     def test_only_this_month_or_next(self):
         self.plan()
         self.generate(month=add_months(self.month, -1), expected=400)
@@ -221,7 +234,9 @@ class GenerationTests(MaintenanceTestCase):
         bill = Bill.objects.get(flat=self.flat)
         self.post(f"bills/{bill.pk}/cancel/", {"reason": "Wrong"}, expected=200)
         self.assertEqual(generate_due_bills(self.green.pk), 0)
-        self.assertEqual(self.generate()["created"], 1)
+        kept = self.generate(expected=200)
+        self.assertEqual((kept["created"], kept["cancelledEarlier"]), (0, 1))
+        self.assertEqual(self.generate(rebill_cancelled=True)["created"], 1)
 
     def test_the_job_respects_issue_day_and_switches(self):
         plan = self.plan(issue_day=28, auto_generate=False)
@@ -380,6 +395,14 @@ class LateFeeTests(MaintenanceTestCase):
         self.assertEqual(self.show(bill)["amountDue"], "1050.00")
         self.assertEqual(self.get("adjustments/")["totalCount"], 2)
         self.assertEqual(self.get("penalties/")["totalCount"], 1)
+
+    def test_bill_pdf_survives_line_breaks_in_typed_text(self):
+        lines = [{"category_id": self.upkeep["categoryId"], "amount": "100.00", "description": "a\n" * 149 + "a"}]
+        bill = self.bill(lines=lines)
+        body = {"bill_id": bill["billId"], "amount": "1.00", "kind": "charge", "reason": "b\n" * 29 + "b"}
+        self.post("adjustments/", body)
+        response = self.call(self.admin, "get", f"{BASE}bills/{bill['billId']}/receipt/")
+        self.assertEqual(response.status_code, 200)
 
     def test_fully_waived_bill_is_paid(self):
         bill = self.bill()

@@ -19,3 +19,18 @@ def cancel_future_shifts(staff, actor) -> None:
         action="shifts_cancelled", entity=staff, actor=actor, new_values={"shift_ids": ids},
         organization_id=staff.organization_id, society_id=staff.society_id,
     )
+
+
+def close_open_shifts(staff, actor) -> None:
+    """A guard who is removed can no longer check out. Call inside a transaction with the society lock."""
+    now = timezone.now()
+    for shift in GuardShift.objects.filter(
+        staff=staff, cancelled_at__isnull=True, checked_in_at__isnull=False, checked_out_at__isnull=True
+    ).select_for_update(of=("self",)):
+        shift.checked_out_at = max(shift.checked_in_at, min(now, shift.ends_at))
+        shift.save(update_fields=["checked_out_at", "updated_at"])
+        record_audit(
+            action="shift_closed_on_removal", entity=shift, actor=actor,
+            new_values={"checked_out_at": shift.checked_out_at},
+            organization_id=shift.organization_id, society_id=shift.society_id,
+        )

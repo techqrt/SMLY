@@ -6,7 +6,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from smly.constants import Constants, Roles
-from smly_apps.access.dataclasses.request import CreateRoleRequest
+from smly_apps.access.dataclasses.request import CreateRoleRequest, SetPermissionsRequest
 from smly_apps.access.models import Membership, Permission, Role, RolePermission
 from smly_apps.access.permission_registry import Perm
 from smly_apps.audit.writer import record_audit
@@ -15,6 +15,7 @@ from smly_apps.common.mapper import map_rows
 from smly_apps.common.pagination import GetAll, apply_list_params, paginate
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
+from smly_apps.organizations.views.common import check_version
 
 ROLE_COLUMNS = {
     "id": "roleId",
@@ -24,6 +25,7 @@ ROLE_COLUMNS = {
     "level": "level",
     "is_system": "isSystem",
     "is_active": "isActive",
+    "updated_at": "updatedAt",
 }
 
 
@@ -60,6 +62,7 @@ class RoleView:
     def update_extract(self, changes: dict, scope: TenantScope, actor, role_id: int) -> Response:
         with transaction.atomic():
             role = self._find(scope, role_id, lock=True)
+            check_version(role, changes)
             self._apply(role, changes, scope, actor, "role_updated")
         return success_response(self.data_update, self._data(role))
 
@@ -69,16 +72,28 @@ class RoleView:
             self._apply(role, {"is_active": False}, scope, actor, "role_deactivated")
         return success_response(self.data_delete)
 
-    def set_permissions_extract(self, codes: list, scope: TenantScope, actor, role_id: int) -> Response:
+    def set_permissions_extract(
+        self, params: SetPermissionsRequest, scope: TenantScope, actor, role_id: int
+    ) -> Response:
+        codes = params.codes
         with transaction.atomic():
             role = self._find(scope, role_id, lock=True)
             permissions = self._grantable(role, codes)
+            check_version(role, {"updated_at": params.updated_at})
             old = self._codes([role.pk]).get(role.pk, [])
-            if old != codes:
+            removed = set(old) - set(codes)
+            # One shared role: what it loses, the admins of every society lose.
+            if removed and role.code == Roles.society_admin and not params.confirm:
+                raise Conflict(
+                    f"This removes {len(removed)} permissions from the admins of every society. "
+                    "Send confirm=true to do it anyway"
+                )
+            if set(old) != set(codes):
                 RolePermission.objects.filter(role=role).delete()
                 RolePermission.objects.bulk_create(
                     [RolePermission(role=role, permission=permission) for permission in permissions]
                 )
+                role.save(update_fields=["updated_at"])
                 self._audit(
                     "role_permissions_changed", role, actor, scope,
                     old_values={"permissions": old}, new_values={"permissions": codes},
@@ -103,6 +118,8 @@ class RoleView:
     def _grantable(role: Role, codes: list) -> list:
         if role.code == Roles.rwp_super_admin:
             raise ValidationError("The RWP super admin always holds every permission")
+        if role.organization_id is None and role.code != Roles.society_admin:
+            raise ValidationError(Constants.role_fixed_permissions)
         permissions = list(Permission.objects.filter(code__in=codes))
         unknown = sorted(set(codes) - {permission.code for permission in permissions})
         if unknown:

@@ -29,6 +29,7 @@ class ComplaintFileData(serializers.Serializer):
 
 class ComplaintData(serializers.Serializer):
     complaintId = _int()
+    isHidden = serializers.BooleanField(required=False)
     societyId = _int()
     number = _int()
     flatId = _int(allow_null=True)

@@ -1,8 +1,151 @@
 # Implementation Status
 
-**Active module:** M22 (common chat) · committed on `Rayyan` · **Next:** live smoke test (`TEST.md`) when asked; M08 test-mode run still open
+**Active module:** `TEST.md` break tests, M07 tested and fixed (ADR 111), committed on `Rayyan` · **Next:** M08 tested and fixed (ADR 112), committed on `Rayyan`; M09 tested and fixed (ADR 113), committed on `Rayyan`; M10 tested and fixed 2026-12-30 (ADR 114), committed on `Rayyan`; M11 tested and fixed 2026-12-30 (ADR 115), committed on `Rayyan`; M12 tested and fixed 2026-12-30 (ADR 116), committed on `Rayyan`; M13 tested and fixed 2026-12-30 (ADR 117), committed on `Rayyan`; M14 tested and fixed 2026-12-30 (ADR 118), committed on `Rayyan`; M15 tested and fixed 2026-12-31 (ADR 119), committed on `Rayyan`; M16 tested and fixed 2026-12-31 (ADR 120), committed on `Rayyan`; M17 tested and fixed 2026-12-31 (ADR 121), committed on `Rayyan`; open items in `STILL_OPEN.md`; M08 test-mode run still open
 
 ## Log
+
+- 2026-12-31: API guide built at `docs/smly-api-guide.html` (548 operations, 480 with recorded samples), generator in `docs/tools/`. No app code changed. The guide and its generator stay uncommitted (user). Next: rebuild the guide after any API change.
+- 2026-12-31: M22 fixes committed on `Rayyan`. Break tests for M00–M22 are done.
+- 2026-12-31: M22 gaps fixed (ADR 126, migration `chat/0002`, `chat` Celery queue), 790 tests pass, retested live. Not committed. Next: commit when asked.
+- 2026-12-31: M22 break tests run live: 9 gaps recorded in `TEST.md`, no code changed. Gap 1: chat shows another society's name for a person. Next: the user's decision on the fixes.
+- 2026-12-31: M21 fixes committed on `Rayyan`. Next: M22 break tests.
+- 2026-12-31: M21 gaps fixed (ADR 125, migration `attendance/0002`, `pillow` pinned), 782 tests pass, retested live. Not committed. Next: commit when asked, then M22 break tests.
+- 2026-12-31: M21 break tests run live: 13 gaps recorded in `TEST.md`, no code changed. Gap 1: a worker's name and photo open to anyone who types the phone number. Next: the user's decision on the fixes.
+- 2026-12-31: M21 and M22 break-test lists written in `TEST.md` (110 scenarios); 768 tests pass; no code changed. Not committed. Next: M21 break tests when asked.
+- 2026-12-31: M20 fixes committed on `Rayyan`. M21 and M22 have no break-test list.
+- 2026-12-31: M20 gaps fixed (ADR 124), 768 tests pass, retested live. Not committed. Next: commit when asked; M21 and M22 have no break-test list.
+- 2026-12-31: M20 break tests run: 10 gaps recorded in `TEST.md`, backup and restore drill passed, 19 system tests pass, no code changed. Next: the user's decision on the fixes.
+- 2026-12-31: M19 fixes and the bill PDF fix committed on `Rayyan`. Next: M20 break tests.
+- 2026-12-31: Bill PDF 500 on line breaks fixed, 757 tests pass, retested live. Not committed. Next: commit when asked, then M20 break tests.
+- 2026-12-31: M19 gaps fixed (ADR 123), 756 tests pass, retested live. Not committed. The app must send `lives_here` for owners. Open: bill PDF 500 on line breaks. Next: commit when asked, then M20 break tests.
+- 2026-12-31: M19 break tests run: 9 gaps recorded in `TEST.md`, 22 report tests pass, no code changed. Next: the user's decision on the fixes.
+- 2026-12-31: M18 gaps fixed (ADR 122, migration `assets/0003`), 747 tests pass, retested live. Committed on `Rayyan`. Next: M19 break tests.
+- 2026-12-31: M18 break tests run live: 13 gaps recorded in `TEST.md`, no code changed. Gap 1: stock-in can return 500. Next: the user's decision on the fixes.
+- 2026-12-31: M17 gaps fixed (ADR 121, migrations `amenities/0002`, `gate_operations/0003`), 741 tests pass, retested live. Committed on `Rayyan`. Next: M18 break tests.
+- 2026-12-31: M17 break tests run live: 14 gaps recorded in `TEST.md`, no code changed. Gap 1: a blank plate opens the gate. Next: the user's decision on the fixes.
+- 2026-12-31: M16 gaps fixed (ADR 120, migration `documents/0002`), 730 tests pass, retested live. Committed on `Rayyan`. Next: M17 break tests.
+- 2026-12-31: M16 break tests run live: 8 gaps recorded in `TEST.md`, no code changed. Gap 1: a hidden document is still announced. Next: the user's decision on the fixes.
+- 2026-12-31: M15 gaps fixed (ADR 119, migration `community/0003`), 722 tests pass, retested live. Committed on `Rayyan`. Next: M16 break tests.
+- 2026-12-31: M15 break tests run live: 13 gaps recorded in `TEST.md`, no code changed. Gap 1 lets one event edit break a society's event list. Next: the user's decision on the fixes.
+- 2026-12-30: M14 gaps fixed (ADR 118, migration `notifications/0004`), 710 tests pass, retested live. Committed on `Rayyan`. Next: M15 break tests.
+- 2026-12-30: M14 break tests run live: 14 gaps recorded in `TEST.md`, no code changed. Gap 1 is an account takeover through society mail servers. Next: the user's decision on the fixes.
+
+- 2026-12-30: M13 gaps fixed (ADR 117, migrations `access/0032`, `complaints/0002`, `work_orders/0002`), 695 tests pass, retested live. Committed on `Rayyan`. Next: M14 break tests.
+
+- 2026-12-30: M13 break tests run live: 14 gaps recorded in `TEST.md`, no code changed. Next: the user's decision on the fixes.
+
+- 2026-12-30: M12 gaps fixed (ADR 116, migration `service_providers/0003`), 677 tests pass, retested live. Committed on `Rayyan`. Next: M13 break tests.
+
+- 2026-12-30: M12 break tests run live: 14 gaps recorded in `TEST.md`, no code changed. Next: the user's decision on the fixes.
+
+- 2026-12-30: M11 gaps fixed (ADR 115, migrations `visitors/0002`, `gate_operations/0002`), 664 tests pass, retested live. Committed on `Rayyan`. Next: M12 break tests.
+
+- 2026-12-30: M11 break tests run live: 12 gaps recorded in `TEST.md`, no code changed. Next: the user's decision on the fixes.
+
+- 2026-12-30: M10 gaps fixed (ADR 114, migration `security/0003`), 653 tests pass, retested live. Committed on `Rayyan`. Next: M11 break tests when asked.
+
+- 2026-12-30: M10 break tests run live: 10 gaps recorded in `TEST.md`, no code changed. Next: the user's decision on the fixes.
+### 2026-12-30 — M09 fixes (ADR 113)
+- Fixed the 8 approved gaps; migration `finance/0006_expense_keys`; 642 tests pass; live retest, no 500. Also fixed the 404 on parallel income edits (643 tests).
+### 2026-12-30 — M09 break tests
+- About 750 live requests, no 500; 44 finance tests pass. 8 gaps in `TEST.md`, none fixed, awaiting approval.
+### 2026-12-30 — M08 fixes (ADR 112)
+- Fixed the 12 approved gaps; migration `payments/0002_webhook_times`; 635 tests pass; live retest. Committed on `Rayyan`.
+### 2026-12-30 — M08 break tests
+- About 1,200 live requests with a stand-in gateway; 42 payment tests pass. 12 gaps in `TEST.md`, none fixed, awaiting approval.
+### 2026-12-30 — M07 fixes (ADR 111)
+- Fixed the six approved gaps; 621 tests pass; live retest, no 500. Committed on `Rayyan`.
+- Migration `maintenance/0003`: run `migrate` before using an existing database.
+- App screens need: `Idempotency-Key` on one-off bills; `confirm=true` for a repeated payment;
+  `rebill_cancelled` on generation; the new cancel-month action.
+
+### 2026-12-30 — M07 break tests
+- Tested categories, plans, bills, payments, late fees and summaries live. No code changed.
+- Gaps are listed in `TEST.md` M07; one is a 500.
+
+### 2026-12-30 — M06 fixes (ADR 110)
+- Fixed the three approved gaps; 615 tests pass; live retest, no 500. Committed on `Rayyan`.
+- New 409 messages for the app: fund still in use, money not held on that date, opening balance
+  after other entries.
+
+### 2026-12-30 — M06 break tests
+- Tested funds, transfers and ledger live. No code changed.
+- Gaps are listed in `TEST.md` M06.
+
+### 2026-12-30 — Open items listed
+- `STILL_OPEN.md` added, with the per-society integration requirement. No code changed.
+
+### 2026-12-30 — M05 fixes (ADR 109)
+- Fixed the eight approved gaps; 610 tests pass; live retest, no 500. Committed on `Rayyan`.
+- App screens need: `confirm=true` on leave, transfer, remove and account deactivation; PATCH
+  resident takes `flat_id` with `lives_here` or `start_date`.
+
+### 2026-12-30 — M05 break tests
+- Tested users, residents, family, invitations, flat history and staff live. No code changed.
+- Gaps are listed in `TEST.md` M05.
+
+### 2026-12-30 — M04 fixes
+- ADR 108: safer unit import, normalised names and flat numbers, guarded flat deactivation,
+  notice for flats the daily billing skipped.
+- 600 tests and schema validation pass; retested live. No migration. No new dependency.
+
+### 2026-12-30 — M04 break tests
+- Tested the 20 unit APIs and the import live. No 500; 28 unit tests pass. No code changed.
+- Gaps in `TEST.md` M04: importer memory and skipped rows, spreadsheet values and `????`,
+  look-alike names, flat deactivated with dues or parking, silent skip in daily billing.
+
+### 2026-12-30 — M03 fixes
+- ADR 107: fixed built-in role permissions, `confirm` to narrow `society_admin`, optional
+  `updated_at` on role saves, role name in the new-admin message.
+- 591 tests and schema validation pass; retested live. No migration.
+
+### 2026-12-30 — M03 break tests
+- Tested all 7 role APIs live. No 500; 19 access tests pass. No code changed.
+- Gaps in `TEST.md` M03: built-in roles editable, `society_admin` can be emptied without
+  `confirm`, no stale-save check on roles, wording of the new-member notice.
+
+### 2026-12-30 — M02 fixes
+- Admin notice, confirmations for deactivation and last admin, ISO currencies, setting `reset`,
+  unique name per city, `updated_at` check (ADR 106). No migration.
+- 588 tests and schema validation pass; M02 scenarios retested live.
+
+### 2026-12-30 — M02 break tests
+- Organization, society and admin APIs tried live against their scenarios (`TEST.md`). No code changed.
+- Gaps: a mistyped admin number gets access with no notice; deactivation ignores open money and
+  blocks RWP's own records; settings cannot return to inherited; any currency code; duplicate names;
+  last admin removable; stale forms overwrite.
+
+### 2026-12-30 — M01 fixes
+- Sign-in limits per address and in total, registration cap, codes sent after the reply, 413 for
+  oversized requests, `+91 0…` refused, passwords NFC normalised (ADR 105). Migration
+  `accounts.0003`, applied to the dev database.
+- 581 tests and schema validation pass; M01 scenarios retested live.
+
+### 2026-12-30 — M01 break tests
+- The 16 `auth/` APIs tried live against their scenarios (results in `TEST.md`). No code changed.
+- Open: 500 on a body over 2.5 MB (every API); shared sign-in counter lets anyone block a user for
+  an hour; reply timing shows registered numbers; `+91 0…` makes a second account; no SMS cap;
+  Unicode password forms; spoofable `X-Forwarded-For` if the proxy appends.
+
+### 2026-12-30 — M00 break tests
+- `GET /health/` tried live against its five scenarios (results in `TEST.md`).
+- Fixed: the archive database is checked (`data.archive`, 503 when down); `HEAD` is answered.
+  574 tests and schema validation pass.
+- Gaps left: no check of migrations, worker, beat or `CACHE_URL`.
+- Deployment rule: behind a TLS proxy, `daphne --proxy-headers` plus both forwarded headers.
+
+### 2026-12-30 — Idle socket fix
+- Channel layer Redis `socket_timeout` is 15 seconds; `redis==8.2.1` pinned; `lupa==2.9` added for
+  the new test.
+- Full check: 572 tests and schema validation pass. Live retest: sockets open after 90 seconds idle.
+- Not tried: a real Redis server.
+
+### 2026-12-30 — Live smoke test
+- Ran the `TEST.md` flows on a local server with a worker and beat: 346 of 350 checks passed.
+- Open bug: WebSockets close after about 5 seconds idle (`redis` 8.2.1 default socket timeout
+  against the channel layer's 5 second wait). No application code changed.
+- Next: fix when approved (channel layer `socket_timeout`, pin `redis`), then retest.
+
 ### 2026-12-30 — M22 Society common chat committed on `Rayyan`
 - New app `chat` (`api/v1/chat/`, `ws/chat/`): messages (text or photo), delete, report, mute,
   read position, own push switch. Tables `chat_messages`, `chat_reports`, `chat_mutes`,

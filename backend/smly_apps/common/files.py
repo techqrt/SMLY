@@ -2,7 +2,7 @@
 from pathlib import PurePosixPath
 
 from django.core import signing
-from django.http import FileResponse
+from django.http import FileResponse, Http404
 from rest_framework.exceptions import ValidationError
 
 from smly.constants import Constants
@@ -17,6 +17,15 @@ IMAGES = (PNG, JPEG)
 SIGNATURES = ((b"%PDF-", PDF, ".pdf"), (b"\x89PNG\r\n\x1a\n", PNG, ".png"), (b"\xff\xd8\xff", JPEG, ".jpg"))
 
 
+def safe_name(name: str, content_type: str) -> str:
+    """Ends the name with the type found in the content, so `run.exe` cannot be saved as one."""
+    suffix = next((end for _, kind, end in SIGNATURES if kind == content_type), "")
+    endings = (suffix, ".jpeg") if content_type == JPEG else (suffix,)
+    if not suffix or name.lower().endswith(endings):
+        return name[-150:]
+    return name[: 150 - len(suffix)] + suffix
+
+
 def check_upload(upload, allowed: tuple, field: str = "file", max_bytes: int = MAX_BYTES) -> tuple:
     """Returns (content type, suffix, original name without folders)."""
     if upload.size > max_bytes:
@@ -25,7 +34,7 @@ def check_upload(upload, allowed: tuple, field: str = "file", max_bytes: int = M
     upload.seek(0)
     for start, kind, suffix in SIGNATURES:
         if kind in allowed and head.startswith(start):
-            return kind, suffix, PurePosixPath(upload.name.replace("\\", "/")).name[:150]
+            return kind, suffix, safe_name(PurePosixPath(upload.name.replace("\\", "/")).name[:150], kind)
     wanted = "PDF, PNG and JPG" if PDF in allowed else "PNG and JPG"
     raise ValidationError({field: f"Only {wanted} files"})
 
@@ -42,7 +51,12 @@ def read_token(salt: str, token: str) -> dict:
 
 
 def download(stored, name: str, content_type: str) -> FileResponse:
-    response = FileResponse(stored.open("rb"), as_attachment=True, filename=name, content_type=content_type)
+    name = safe_name(name, content_type)
+    try:
+        content = stored.open("rb")
+    except FileNotFoundError:
+        raise Http404 from None
+    response = FileResponse(content, as_attachment=True, filename=name, content_type=content_type)
     response["X-Content-Type-Options"] = "nosniff"
     response["Cache-Control"] = "private, no-store"
     return response

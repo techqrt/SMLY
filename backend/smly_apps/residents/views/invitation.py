@@ -11,7 +11,8 @@ from rest_framework.response import Response
 
 from smly.constants import Constants
 from smly_apps.access.permission_registry import Perm
-from smly_apps.accounts.sender import get_sender
+from smly_apps.accounts.notices import require_allowance
+from smly_apps.accounts.sender import deliver
 from smly_apps.audit.writer import record_audit
 from smly_apps.common.exceptions import Conflict
 from smly_apps.common.mapper import map_rows
@@ -90,6 +91,7 @@ class InvitationView:
     def create_extract(self, params: CreateInvitationRequest, scope: TenantScope, actor) -> Response:
         with transaction.atomic():
             society, fields = getattr(self, f"_{params.kind}_target")(params, scope, actor)
+            self._check_allowance(scope, actor, params.kind, society.pk)
             self._check_message_limit(params.identifier)
             Invitation.objects.filter(
                 society=society, identifier=params.identifier,
@@ -112,6 +114,7 @@ class InvitationView:
             now = timezone.now()
             if invitation.send_count >= MAX_SENDS or invitation.sent_at > now - RESEND_AFTER:
                 raise Throttled(detail=Constants.invitation_wait)
+            self._check_allowance(scope, actor, invitation.kind, invitation.society_id)
             self._check_message_limit(invitation.identifier)
             invitation.status = Invitation.Status.PENDING
             invitation.expires_at = now + VALID_FOR
@@ -177,7 +180,10 @@ class InvitationView:
             )
             return
         sponsor = invitation.sponsor
-        if invitation.kind == Invitation.Kind.FAMILY and sponsor.end_date is not None:
+        if invitation.kind == Invitation.Kind.FAMILY and (
+            sponsor.end_date is not None
+            or (sponsor.relation == Occupancy.Relation.OWNER and not sponsor.lives_here)
+        ):
             raise Conflict(Constants.invitation_closed)
         resident, _ = Resident.objects.get_or_create(user=user, society=society)
         occupy(
@@ -262,6 +268,12 @@ class InvitationView:
         return Invitation.objects.get(pk=found.pk)
 
     @staticmethod
+    def _check_allowance(scope: TenantScope, actor, kind: str, society_id: int) -> None:
+        """A resident inviting family could otherwise text any number of strangers."""
+        if kind == Invitation.Kind.FAMILY and not allows(scope, Perm.resident_manage, society_id):
+            require_allowance(actor)
+
+    @staticmethod
     def _check_message_limit(identifier: str) -> None:
         """Revoking and inviting again must not get around the resend limit."""
         sent = Invitation.objects.filter(
@@ -273,7 +285,7 @@ class InvitationView:
     @staticmethod
     def _send(invitation: Invitation) -> None:
         what = "email" if "@" in invitation.identifier else "phone number"
-        get_sender().send(
+        deliver(
             invitation.identifier,
             f"You have been invited to {invitation.society.name} on SMLY. "
             f"Sign in or register with this {what} to accept.",

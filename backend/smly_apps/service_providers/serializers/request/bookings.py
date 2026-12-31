@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from smly_apps.common.fields import LocalDateTimeField
 from smly_apps.finance.models import Method
 from smly_apps.finance.serializers.request.finance import MoneyField
 from smly_apps.service_providers.dataclasses.request import (
@@ -8,6 +9,7 @@ from smly_apps.service_providers.dataclasses.request import (
     CompleteRequest,
     CreateBookingRequest,
     CreateInvoiceRequest,
+    HideReviewRequest,
     InvoiceExpenseRequest,
     InvoiceFileRequest,
     ReviewRequest,
@@ -33,7 +35,7 @@ def _date() -> serializers.DateField:
 class CreateBookingSerializer(serializers.Serializer):
     service_id = _id()
     flat_id = _id(required=False, allow_null=True, default=None)
-    preferred_at = serializers.DateTimeField(required=False, default=None)
+    preferred_at = LocalDateTimeField(required=False, default=None)
     notes = _optional(500)
 
     def create(self, validated_data: dict) -> CreateBookingRequest:
@@ -65,6 +67,7 @@ class BookingPaymentSerializer(serializers.Serializer):
     amount = MoneyField()
     method = serializers.ChoiceField(choices=Method.values)
     paid_on = _date()
+    confirm = serializers.BooleanField(required=False, default=False)
 
     def create(self, validated_data: dict) -> BookingPaymentRequest:
         return BookingPaymentRequest(**validated_data)
@@ -76,6 +79,13 @@ class ServiceReviewSerializer(serializers.Serializer):
 
     def create(self, validated_data: dict) -> ReviewRequest:
         return ReviewRequest(**validated_data)
+
+
+class HideReviewSerializer(serializers.Serializer):
+    reason = serializers.CharField(max_length=300)
+
+    def create(self, validated_data: dict) -> HideReviewRequest:
+        return HideReviewRequest(**validated_data)
 
 
 class CreateInvoiceSerializer(serializers.Serializer):

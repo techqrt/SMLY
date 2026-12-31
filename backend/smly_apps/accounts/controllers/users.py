@@ -1,4 +1,4 @@
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.request import Request
@@ -11,6 +11,7 @@ from smly_apps.common.pagination import get_all_serializer
 from smly_apps.common.permissions import by_method, has_permission
 from smly_apps.common.serializer_validations import SerializerValidations
 from smly_apps.common.swagger import SwaggerPage, envelope, page_of
+from smly_apps.organizations.serializers.request.society import ConfirmSerializer
 
 TAGS = ["users"]
 CanView = has_permission(Perm.user_view)
@@ -48,6 +49,11 @@ def _update(request: Request, user_id: int) -> Response:
     return UsersView().update_extract(request.params.changes, request.scope, request.user, user_id)
 
 
+@SerializerValidations(serializer=ConfirmSerializer).validate
+def _delete(request: Request, user_id: int) -> Response:
+    return UsersView().delete_extract(request.params.confirm, request.scope, request.user, user_id)
+
+
 class UsersController:
     @extend_schema(
         methods=["GET"],
@@ -67,12 +73,15 @@ class UsersController:
 
     @extend_schema(methods=["GET"], responses=AccountResponse, tags=TAGS)
     @extend_schema(methods=["PATCH"], request=UpdateUserSerializer, responses=AccountResponse, tags=TAGS)
-    @extend_schema(methods=["DELETE"], responses=envelope("AccountMessage"), tags=TAGS)
+    @extend_schema(
+        methods=["DELETE"], parameters=[OpenApiParameter("confirm", bool)],
+        responses=envelope("AccountMessage"), tags=TAGS,
+    )
     @api_view(["GET", "PATCH", "DELETE"])
     @permission_classes([by_method(GET=CanView, PATCH=CanEdit, DELETE=CanManage)])
     def detail(request: Request, user_id: int) -> Response:
         if request.method == "PATCH":
             return _update(request, user_id=user_id)
         if request.method == "DELETE":
-            return UsersView().delete_extract(request.scope, request.user, user_id)
+            return _delete(request, user_id=user_id)
         return UsersView().get_extract(request.scope, user_id)

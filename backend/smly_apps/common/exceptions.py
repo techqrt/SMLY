@@ -1,6 +1,11 @@
 import logging
 
-from django.core.exceptions import PermissionDenied, ValidationError as ModelValidationError
+from django.core.exceptions import (
+    PermissionDenied,
+    RequestDataTooBig,
+    TooManyFieldsSent,
+    ValidationError as ModelValidationError,
+)
 from django.db import IntegrityError
 from django.db.models import ProtectedError
 from django.http import Http404, HttpRequest, JsonResponse
@@ -24,6 +29,7 @@ MESSAGES = {
     status.HTTP_403_FORBIDDEN: Constants.forbidden,
     status.HTTP_404_NOT_FOUND: Constants.not_found,
     status.HTTP_409_CONFLICT: Constants.conflict,
+    status.HTTP_413_REQUEST_ENTITY_TOO_LARGE: Constants.too_large,
     status.HTTP_429_TOO_MANY_REQUESTS: Constants.too_many,
 }
 
@@ -35,6 +41,9 @@ def api_exception_handler(exc: Exception, context: dict) -> Response:
     if isinstance(exc, (IntegrityError, ProtectedError)):
         logger.warning("Integrity conflict: %s", type(exc).__name__)
         return _error(status.HTTP_409_CONFLICT, [Constants.conflict])
+
+    if isinstance(exc, (RequestDataTooBig, TooManyFieldsSent)):
+        return _error(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, [Constants.too_large])
 
     response = exception_handler(exc, context)
     if response is None:

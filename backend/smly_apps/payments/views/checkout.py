@@ -30,6 +30,10 @@ from smly_apps.payments.service import paise, settle
 from smly_apps.payments.views.common import MY_COLUMNS
 
 Status = GatewayTransaction.Status
+# How long another resident's started payment is warned about.
+OTHER_PAYER_WAIT = dt.timedelta(minutes=30)
+# Longer than Razorpay is waited for.
+ORDER_WAIT = dt.timedelta(seconds=30)
 
 
 class CheckoutView:
@@ -48,17 +52,27 @@ class CheckoutView:
         if currency_of(bill.society) != "INR":
             raise Conflict(Constants.currency_not_supported)
         gateway = gateway_for(account)
+        self._catch_up(gateway, account, bill.pk)
         with transaction.atomic():
             # The resident's scope was checked above; this lock is by the bill's own society.
             bill = lock_bill(scope, bill.pk)
             if bill.status == Bill.Status.CANCELLED:
                 raise Conflict(Constants.bill_cancelled)
+            if not bill.fund.is_active:
+                raise Conflict(Constants.fund_inactive)
             apply_late_fees(bill, today(bill.society), user)
             due = bill.due
             if due == 0:
                 raise Conflict(Constants.nothing_due)
             if due < 1:
                 raise Conflict(Constants.due_too_small)
+            started = GatewayTransaction.objects.filter(bill=bill, status=Status.CREATED, payment_id="")
+            others = started.exclude(payer=user).filter(created_at__gte=timezone.now() - OTHER_PAYER_WAIT)
+            if not params.confirm and others.exists():
+                raise Conflict(Constants.payment_in_progress)
+            # A second tap while the first is still asking Razorpay for its order.
+            if started.filter(payer=user, order_id="", created_at__gte=timezone.now() - ORDER_WAIT).exists():
+                raise Conflict(Constants.payment_starting)
             row = (
                 GatewayTransaction.objects.filter(
                     bill=bill, payer=user, account=account, amount=due, payment_id="",
@@ -93,6 +107,22 @@ class CheckoutView:
             "currency": "INR",
         }
         return success_response(self.data_order, data, status.HTTP_201_CREATED if new else status.HTTP_200_OK)
+
+    @staticmethod
+    def _catch_up(gateway, account: GatewayAccount, bill_id: int) -> None:
+        """Records money already taken on this bill's open orders, so it is not asked for twice."""
+        rows = GatewayTransaction.objects.filter(
+            bill_id=bill_id, account=account, payment_id="", status__in=(Status.CREATED, Status.FAILED)
+        ).exclude(order_id="")
+        for row in rows.order_by("-pk")[:5]:
+            try:
+                payments = gateway.order_payments(row.order_id)
+            except GatewayRejected:
+                continue
+            except GatewayUnavailable:
+                return
+            for payment in payments:
+                settle(row.pk, payment)
 
     def verify_extract(self, params: VerifyRequest, scope: TenantScope, user) -> Response:
         row = (

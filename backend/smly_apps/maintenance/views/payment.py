@@ -1,4 +1,5 @@
 """Money received against a bill. It goes into the plan's fund through the ledger."""
+import datetime as dt
 import hashlib
 import json
 
@@ -15,10 +16,10 @@ from smly_apps.common.exceptions import Conflict
 from smly_apps.common.pagination import GetAll, apply_list_params, paginate
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
-from smly_apps.finance.ledger import lock_funds, post
+from smly_apps.finance.ledger import lock_funds, post, require_held
 from smly_apps.finance.models import LedgerEntry
 from smly_apps.finance.views.common import money_rows
-from smly_apps.maintenance.notices import payment_received
+from smly_apps.maintenance.notices import payment_received, payment_reversed
 from smly_apps.maintenance.billing import apply_late_fees
 from smly_apps.maintenance.dataclasses.request import PaymentRequest, ReversePaymentRequest
 from smly_apps.maintenance.models import Bill, BillPayment
@@ -58,15 +59,25 @@ class PaymentView:
             if earlier:
                 if earlier.request_hash != digest:
                     raise Conflict(Constants.payment_key_reused)
+                if earlier.reversed_at:
+                    raise Conflict(Constants.payment_key_reversed)
                 return success_response(self.data_repeat, self._data(earlier))
             if bill.status == Bill.Status.CANCELLED:
                 raise Conflict(Constants.bill_cancelled)
             on = past_date(bill.society, params.paid_on, "paid_on")
+            if on < min(bill.period, bill.issue_date) - dt.timedelta(days=31):
+                raise ValidationError({"paid_on": "This is more than a month before the bill"})
             if on == today(bill.society):
                 # A fee the daily job has not added yet is already owed, and can be paid now.
                 apply_late_fees(bill, on, actor)
             if params.amount > bill.due:
                 raise Conflict(Constants.over_payment)
+            same = BillPayment.objects.filter(
+                bill=bill, amount=params.amount, paid_on=on, method=params.method,
+                reference=params.reference, reversed_at__isnull=True,
+            )
+            if not params.confirm and same.exists():
+                raise Conflict(Constants.payment_duplicate)
             fund = lock_funds(scope, [bill.fund_id])[bill.fund_id]
             entry = post(
                 fund, params.amount, LedgerEntry.Type.BILL_PAYMENT, on, actor, f"Bill {bill.number}"
@@ -101,6 +112,7 @@ class PaymentView:
             if on < payment.paid_on:
                 raise ValidationError({"entry_date": "A reversal cannot be dated before the payment"})
             fund = lock_funds(scope, [payment.ledger_entry.fund_id])[payment.ledger_entry.fund_id]
+            require_held(fund, payment.amount, on)
             post(
                 fund, -payment.amount, LedgerEntry.Type.REVERSAL, on, actor, params.reason,
                 reverses=payment.ledger_entry,
@@ -111,6 +123,7 @@ class PaymentView:
             bill.paid_total -= payment.amount
             self._audit("bill_payment_reversed", payment, actor, {"reason": params.reason})
             apply_late_fees(bill, today(bill.society), actor)
+            payment_reversed(bill, payment.amount)
         return success_response(self.data_reverse, self._data(payment), status.HTTP_201_CREATED)
 
     def receipt_extract(self, scope: TenantScope, user, permission: str, payment_id: int) -> HttpResponse:

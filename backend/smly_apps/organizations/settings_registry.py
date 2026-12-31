@@ -3,6 +3,8 @@ from zoneinfo import available_timezones
 
 from rest_framework import serializers
 
+from smly_apps.organizations.currencies import CURRENCIES
+
 
 class SettingsSerializer(serializers.Serializer):
     timezone = serializers.CharField(required=False, max_length=64)
@@ -20,6 +22,17 @@ class SettingsSerializer(serializers.Serializer):
     domestic_workers = serializers.BooleanField(required=False)
     common_chat = serializers.BooleanField(required=False)
 
+    # Settings to stop storing, so the organization's value (or the default) applies again.
+    # Not `null`: for the approval limit that already means "every work order".
+    reset = serializers.ListField(child=serializers.CharField(max_length=40), required=False, max_length=30)
+    # The `updatedAt` the client loaded. A newer save then gives 409 instead of being overwritten.
+    updated_at = serializers.DateTimeField(required=False)
+
+    def validate_currency(self, value: str) -> str:
+        if value not in CURRENCIES:
+            raise serializers.ValidationError("Unknown currency")
+        return value
+
     def validate_timezone(self, value: str) -> str:
         if value not in available_timezones():
             raise serializers.ValidationError("Unknown timezone")
@@ -29,7 +42,12 @@ class SettingsSerializer(serializers.Serializer):
         unknown = sorted(set(self.initial_data) - set(self.fields))
         if unknown:
             raise serializers.ValidationError({key: "Unknown setting" for key in unknown})
-        if not attrs:
+        reset = set(attrs.get("reset", ()))
+        if reset - set(DEFAULT_SETTINGS):
+            raise serializers.ValidationError({"reset": "Unknown setting"})
+        if reset & set(attrs):
+            raise serializers.ValidationError({"reset": "A setting cannot be set and reset at once"})
+        if not set(attrs) - {"updated_at", "reset"} and not reset:
             raise serializers.ValidationError("Nothing to update")
         return attrs
 
@@ -48,6 +66,16 @@ def effective_settings(*layers: dict) -> dict:
     for layer in layers:
         result.update({key: value for key, value in layer.items() if key in DEFAULT_SETTINGS})
     return result
+
+
+def merged_settings(stored: dict, changes: dict) -> dict:
+    """What is stored after a save."""
+    changes = dict(changes)
+    reset = changes.pop("reset", ())
+    merged = {**stored, **changes}
+    for key in reset:
+        merged.pop(key, None)
+    return merged
 
 
 def currency_of(society) -> str:

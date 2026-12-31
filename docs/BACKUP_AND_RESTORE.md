@@ -29,7 +29,10 @@ plus the databases.
 
 ## Check that it works
 `GET /api/v1/system/backup-status/` (RWP). `overdue` is true when nothing has succeeded for
-26 hours. A failed run also puts a "Backup failed" message in the RWP admins' inbox.
+26 hours, `filesMissing` when a kept copy is no longer in the folder, and `keyUsable` is false
+for a key that cannot be used. RWP's dashboard carries the same flags under `backup`, which is
+how a stopped scheduler shows. The web server has to see `BACKUP_DIR` for `filesMissing`.
+A failed run also puts a "Backup failed" message in the RWP admins' inbox.
 
 ## Restore
 Restore always goes into something empty; it refuses anything else.

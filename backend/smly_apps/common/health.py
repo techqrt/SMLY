@@ -2,7 +2,7 @@ import logging
 
 import redis
 from django.conf import settings
-from django.db import connection
+from django.db import connections
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
@@ -15,13 +15,13 @@ from smly.constants import Constants
 logger = logging.getLogger(__name__)
 
 
-def database_is_up() -> bool:
+def database_is_up(alias: str, query: str = "SELECT 1") -> bool:
     try:
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT 1")
+        with connections[alias].cursor() as cursor:
+            cursor.execute(query)
         return True
     except Exception:
-        logger.exception("Database health check failed")
+        logger.exception("Health check failed for the %s database", alias)
         return False
 
 
@@ -35,12 +35,17 @@ def redis_is_up() -> bool:
 
 
 class HealthController:
-    @extend_schema(description="Database and Redis status", responses=OpenApiTypes.OBJECT, auth=[])
-    @api_view(["GET"])
+    @extend_schema(description="Database, archive database and Redis status", responses=OpenApiTypes.OBJECT, auth=[])
+    @api_view(["GET", "HEAD"])  # some uptime monitors probe with HEAD
     @authentication_classes([])
     @permission_classes([AllowAny])
     def get(request: Request) -> Response:
-        checks = {"database": database_is_up(), "redis": redis_is_up()}
+        checks = {
+            "database": database_is_up("default"),
+            # The table too: a database that was never migrated answers a plain query.
+            "archive": database_is_up("archive", "SELECT 1 FROM archived_records LIMIT 1"),
+            "redis": redis_is_up(),
+        }
         healthy = all(checks.values())
         body = {
             "status": healthy,

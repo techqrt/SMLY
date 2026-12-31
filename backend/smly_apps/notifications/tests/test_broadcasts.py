@@ -79,7 +79,9 @@ class BroadcastTests(MessageTestCase):
         self.assertTrue(row["urgent"])
         self.assertIn("Ravi", Notification.objects.get(user=self.admin).body)
         self.assertNotIn("Ravi", Notification.objects.get(user=self.resident).body)
-        self.assertEqual(len(MemoryMessageSender.sent), 3)
+        self.assertEqual(self.received(self.watch), 0)
+        # The admin, the other guard and both residents; not the guard who raised it.
+        self.assertEqual(len(MemoryMessageSender.sent), 4)
         channels = set(
             NotificationDelivery.objects.filter(notification__user=self.resident).values_list("channel", flat=True)
         )
@@ -136,7 +138,7 @@ class OtpTests(MessageTestCase):
         body = {"channel": "sms", "sender": "SMLYIO", "password": "key", "otp_template_id": "OTP1", **changes}
         return self.nt(user or self.rwp, "post", "platform-accounts/", body, expected)
 
-    def test_the_societys_account_then_rwps(self):
+    def test_codes_go_through_rwps_account_only(self):
         self.platform(403, self.admin)
         self.platform()
         sender = AccountOtpSender()
@@ -144,7 +146,7 @@ class OtpTests(MessageTestCase):
         self.phone_account()
         sender.send("+919400000001", "Your SMLY code is 123456")
         sender.send("+919999999999", "Your SMLY code is 123456")
-        self.assertEqual([m["account"] for m in MemoryMessageSender.sent], ["SMLYIO", "GREENS", "SMLYIO"])
+        self.assertEqual([m["account"] for m in MemoryMessageSender.sent], ["SMLYIO", "SMLYIO", "SMLYIO"])
         self.assertEqual(Notification.objects.count(), 0)
 
     def test_email_codes_and_no_leak_on_failure(self):

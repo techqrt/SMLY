@@ -21,7 +21,7 @@ class ProviderTestCase(VisitorTestCase):
     def provider(self, expected=201, user=None, society=None, phone=PHONE, **changes):
         body = {
             "society_id": (society or self.green).pk, "business_name": "Raju Works",
-            "contact_person": "Raju", "phone": phone, **changes,
+            "contact_person": "Raju", "phone": phone, "confirm": True, **changes,
         }
         return self.sp(user or self.admin, "post", "", body, expected)
 

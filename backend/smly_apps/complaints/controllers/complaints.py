@@ -25,7 +25,7 @@ IsWorker = has_role(Roles.staff, Roles.guard, Roles.service_provider)
 CATEGORY_SORT = {"name": "name"}
 CATEGORY_FILTERS = {"societyId": "society_id__exact", "isActive": "is_active__exact"}
 CategoryList = get_all_serializer("ComplaintCategoryListSerializer", CATEGORY_SORT, CATEGORY_FILTERS)
-SORT = {"createdAt": "created_at", "number": "number"}
+SORT = {"createdAt": "created_at", "number": "number", "priority": "priority_rank"}
 FILTERS = {
     "societyId": "society_id__exact", "flatId": "flat_id__exact", "categoryId": "category_id__exact",
     "status": "status__iexact", "priority": "priority__iexact",
@@ -83,7 +83,8 @@ _all, _raised_list, _assigned_list = _listing(None), _listing("raised"), _listin
 
 @SerializerValidations(serializer=request_of.CreateComplaintSerializer).validate
 def _create(request: Request) -> Response:
-    return ComplaintView().create_extract(request.params, request.scope, request.user)
+    key = request.headers.get("Idempotency-Key", "")
+    return ComplaintView().create_extract(request.params, key, request.scope, request.user)
 
 
 @SerializerValidations(serializer=request_of.UpdateComplaintSerializer).validate
@@ -187,6 +188,8 @@ class ComplaintController:
     complete = _action(request_of.ComplaintNoteSerializer, "complete", IsMember)
     reopen = _action(request_of.ComplaintNoteSerializer, "reopen", IsMember)
     feedback = _action(request_of.ComplaintFeedbackSerializer, "feedback", IsMember)
+    hide = _action(request_of.ComplaintReasonSerializer, "hide", CanManage)
+    unhide = _action(request_of.ComplaintNoteSerializer, "unhide", CanManage)
 
 
 class FileController:
@@ -200,10 +203,13 @@ class FileController:
     def upload(request: Request, complaint_id: int) -> Response:
         return _upload(request, complaint_id=complaint_id)
 
-    @extend_schema(responses=envelope("ComplaintFileLink"), tags=TAGS)
-    @api_view(["GET"])
+    @extend_schema(methods=["GET"], responses=envelope("ComplaintFileLink"), tags=TAGS)
+    @extend_schema(methods=["DELETE"], responses=envelope("ComplaintFileMessage"), tags=TAGS)
+    @api_view(["GET", "DELETE"])
     @permission_classes([IsMember])
     def link(request: Request, complaint_id: int, file_id: int) -> Response:
+        if request.method == "DELETE":
+            return ComplaintFileView().remove_extract(request.scope, request.user, complaint_id, file_id)
         return ComplaintFileView().link_extract(request.scope, request.user, complaint_id, file_id)
 
     @extend_schema(responses={(200, "application/pdf"): OpenApiTypes.BINARY}, tags=TAGS)

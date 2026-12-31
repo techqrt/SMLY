@@ -1,6 +1,8 @@
 """Shapes of the dashboards, for the API schema only."""
 from rest_framework import serializers
 
+from smly_apps.system.serializers.response import BackupHealth
+
 
 class CountsField(serializers.DictField):
     child = serializers.IntegerField()
@@ -30,6 +32,8 @@ class Operations(serializers.Serializer):
 class SocietyOperations(Operations):
     societyId = serializers.IntegerField()
     name = serializers.CharField()
+    timezone = serializers.CharField()
+    date = serializers.DateField(help_text="Today where the society is")
 
 
 class DashboardFund(serializers.Serializer):
@@ -78,6 +82,8 @@ class Money(serializers.Serializer):
 class SocietyMoney(Money):
     societyId = serializers.IntegerField()
     name = serializers.CharField()
+    timezone = serializers.CharField()
+    date = serializers.DateField(help_text="Today where the society is")
 
 
 class Management(Operations):
@@ -87,11 +93,15 @@ class Management(Operations):
 class SocietyDashboard(Management):
     societyId = serializers.IntegerField()
     name = serializers.CharField()
+    timezone = serializers.CharField()
+    date = serializers.DateField(help_text="Today where the society is")
 
 
 class SocietyStatistics(serializers.Serializer):
     societyId = serializers.IntegerField()
     name = serializers.CharField()
+    timezone = serializers.CharField()
+    date = serializers.DateField(help_text="Today where the society is")
     flats = FlatCounts()
     residentsByRelation = CountsField()
     complaintsByStatus = CountsField()
@@ -119,6 +129,7 @@ class OrganizationDashboard(serializers.Serializer):
     societies = SocietyNumbers()
     totals = Operations(help_text="Empty when there is no society yet")
     money = CurrencyTotal(many=True)
+    backup = BackupHealth()
 
 
 class OrganizationMoney(serializers.Serializer):

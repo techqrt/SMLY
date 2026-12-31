@@ -2,6 +2,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from celery.schedules import crontab
+from kombu import Queue
 
 from smly.config import Configurations
 
@@ -154,10 +155,13 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "auth_ip": Configurations.throttle_auth_ip,
         "auth_identifier": Configurations.throttle_auth_identifier,
+        "auth_login": Configurations.throttle_auth_login,
+        "auth_login_total": Configurations.throttle_auth_login_total,
         "auth_password_change": Configurations.throttle_password_change,
         "payment": Configurations.throttle_payment,
         "webhook": Configurations.throttle_webhook,
         "visit_code": Configurations.throttle_visit_code,
+        "report_export": Configurations.throttle_report_export,
     },
 }
 
@@ -196,6 +200,11 @@ OTP_EXPIRY_SECONDS = Configurations.otp_expiry_seconds
 OTP_MAX_ATTEMPTS = Configurations.otp_max_attempts
 OTP_RESEND_SECONDS = Configurations.otp_resend_seconds
 OTP_MAX_SENDS_PER_HOUR = Configurations.otp_max_sends_per_hour
+OTP_MAX_REGISTRATIONS_PER_HOUR = Configurations.otp_max_registrations_per_hour
+COMPLAINT_MAX_PER_DAY = Configurations.complaint_max_per_day
+BROADCAST_MAX_PER_DAY = Configurations.broadcast_max_per_day
+# The reply must not wait for the SMS, or its timing shows which numbers have an account.
+OTP_SEND_IN_BACKGROUND = Configurations.otp_send_in_background
 
 REDIS_URL = Configurations.redis_url
 CACHES = {
@@ -203,11 +212,14 @@ CACHES = {
     if Configurations.cache_url == "locmem"
     else {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": Configurations.cache_url or REDIS_URL}
 }
+# A socket waits on Redis in 5 second blocks. The client must wait longer than that, or it gives up
+# first and the socket closes; redis-py's own default is also 5 seconds.
+REDIS_CHANNEL_HOST = {"address": REDIS_URL, "socket_timeout": 15}
 # In memory only reaches sockets held by the same process: local development and tests.
 CHANNEL_LAYERS = {
     "default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}
     if Configurations.cache_url == "locmem"
-    else {"BACKEND": "channels_redis.core.RedisChannelLayer", "CONFIG": {"hosts": [REDIS_URL]}}
+    else {"BACKEND": "channels_redis.core.RedisChannelLayer", "CONFIG": {"hosts": [REDIS_CHANNEL_HOST]}}
 }
 
 # Path to the Firebase service account key. Without it no push is sent.
@@ -221,16 +233,26 @@ CELERY_BROKER_TRANSPORT_OPTIONS = {"socket_connect_timeout": 1, "socket_timeout"
 CELERY_TASK_ALWAYS_EAGER = Configurations.celery_eager
 CELERY_TASK_EAGER_PROPAGATES = True
 CELERY_TIMEZONE = TIME_ZONE
+# A worker started without -Q takes all of them.
+CELERY_TASK_DEFAULT_QUEUE = "celery"
+CELERY_TASK_QUEUES = tuple(Queue(name, routing_key=name) for name in ("celery", "urgent", "chat"))
 CELERY_BEAT_SCHEDULE = {
     "archive-gate-records": {
         "task": "smly_apps.archive.tasks.archive_old_records",
         "schedule": crontab(hour=20, minute=30),  # UTC: 02:00 the next night in India
+    },
+    "close-forgotten-entries": {
+        "task": "smly_apps.visitors.tasks.close_forgotten_entries", "schedule": crontab(minute=15),
+    },
+    "cancel-unanswered-bookings": {
+        "task": "smly_apps.service_providers.tasks.cancel_unanswered_bookings", "schedule": crontab(minute=45),
     },
     "daily-backup": {  # UTC: 02:30 the next night in India, after the archive job
         "task": "smly_apps.system.tasks.daily_backup", "schedule": crontab(hour=21, minute=0),
     },
     "daily-billing": {"task": "smly_apps.maintenance.tasks.run_daily_billing", "schedule": crontab(hour=1, minute=0)},
     "meeting-reminders": {"task": "smly_apps.meetings.tasks.remind_meetings", "schedule": crontab(minute="*/15")},
+    "work-reminders": {"task": "smly_apps.work_orders.tasks.remind_work", "schedule": crontab(hour=5, minute=0)},
     "deliver-notifications": {"task": "smly_apps.notifications.tasks.sweep", "schedule": crontab(minute="*/5")},
     "due-reminders": {  # UTC: 10:00 in India
         "task": "smly_apps.maintenance.tasks.send_due_reminders", "schedule": crontab(hour=4, minute=30),

@@ -60,6 +60,7 @@ class Delivery(SocietyScopedModel):
         CHECKED_IN = "checked_in"
         CHECKED_OUT = "checked_out"
         LEFT_AT_GATE = "left_at_gate"
+        CANCELLED = "cancelled"
 
     flat = _flat()
     gate = _gate()
@@ -76,9 +77,20 @@ class Delivery(SocietyScopedModel):
     left_at_gate_at = models.DateTimeField(null=True, blank=True)
     received_by = _user(null=True, blank=True)
     received_at = models.DateTimeField(null=True, blank=True)
+    collected_by = models.CharField(max_length=150, blank=True, default="")
+    """Who took the parcel, as typed or as the society knows them."""
+    closed_automatically = models.BooleanField(default=False)
+    idempotency_key = models.CharField(max_length=80, blank=True, default="")
+    request_hash = models.CharField(max_length=64, blank=True, default="")
 
     class Meta:
         db_table = "deliveries"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["society", "registered_by", "idempotency_key"], condition=~Q(idempotency_key=""),
+                name="deliveries_key_unique",
+            )
+        ]
         indexes = [models.Index(fields=["flat", "created_at"], name="deliveries_flat_created")]
 
 
@@ -91,6 +103,7 @@ class VehicleEntry(SocietyScopedModel):
         PENDING = "pending"
         APPROVED = "approved"
         REJECTED = "rejected"
+        CANCELLED = "cancelled"
 
     flat = _flat()
     gate = _gate()
@@ -110,6 +123,8 @@ class VehicleEntry(SocietyScopedModel):
     checked_in_at = models.DateTimeField(null=True, blank=True)
     checked_out_at = models.DateTimeField(null=True, blank=True)
     registered_by = _user()
+    idempotency_key = models.CharField(max_length=80, blank=True, default="")
+    request_hash = models.CharField(max_length=64, blank=True, default="")
 
     class Meta:
         db_table = "vehicle_entries"
@@ -118,7 +133,11 @@ class VehicleEntry(SocietyScopedModel):
                 fields=["society", "plate"],
                 condition=Q(checked_in_at__isnull=False, checked_out_at__isnull=True),
                 name="vehicles_one_inside_per_plate",
-            )
+            ),
+            models.UniqueConstraint(
+                fields=["society", "registered_by", "idempotency_key"], condition=~Q(idempotency_key=""),
+                name="vehicles_key_unique",
+            ),
         ]
         indexes = [models.Index(fields=["flat", "created_at"], name="vehicles_flat_created")]
 
@@ -132,6 +151,7 @@ class MaterialMovement(SocietyScopedModel):
         PENDING = "pending"
         APPROVED = "approved"
         REJECTED = "rejected"
+        CANCELLED = "cancelled"
 
     flat = _flat()
     direction = models.CharField(max_length=3, choices=Direction.choices)
@@ -142,6 +162,16 @@ class MaterialMovement(SocietyScopedModel):
     registered_by = _user()
     decided_by = _user(null=True, blank=True)
     decided_at = models.DateTimeField(null=True, blank=True)
+    moved_at = models.DateTimeField(null=True, blank=True)
+    moved_by = _user(null=True, blank=True)
+    idempotency_key = models.CharField(max_length=80, blank=True, default="")
+    request_hash = models.CharField(max_length=64, blank=True, default="")
 
     class Meta:
         db_table = "material_movements"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["society", "registered_by", "idempotency_key"], condition=~Q(idempotency_key=""),
+                name="movements_key_unique",
+            )
+        ]

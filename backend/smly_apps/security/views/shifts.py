@@ -16,10 +16,11 @@ from smly_apps.common.pagination import GetAll, apply_list_params, paginate
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
 from smly_apps.notifications.events import publish_guard
-from smly_apps.organizations.dates import zone_of
+from smly_apps.organizations.dates import local_time, today, zone_of
 from smly_apps.security.dataclasses.request import CreateShiftRequest
 from smly_apps.security.models import GuardShift
 from smly_apps.security.views.common import (
+    CHECKOUT_GRACE,
     EARLY,
     audit,
     find_gate,
@@ -33,6 +34,12 @@ from smly_apps.staff.models import Staff
 from smly_apps.units.views.common import lock_society
 
 LATE_CORRECTION = dt.timedelta(hours=24)
+FURTHEST = dt.timedelta(days=365)
+
+
+def _not_too_far(society, day: dt.date, field: str = "date") -> None:
+    if day > today(society) + FURTHEST:
+        raise ValidationError({field: "Shifts are planned at most a year ahead"})
 
 
 def _period(society, day: dt.date, start: dt.time, end: dt.time) -> tuple:
@@ -93,6 +100,7 @@ class ShiftView:
             gate = find_gate(society.pk, params.gate_id)
             if not gate.is_active:
                 raise Conflict(Constants.gate_inactive)
+            _not_too_far(society, params.repeat_until or params.date, "repeat_until" if params.repeat_until else "date")
             ids = []
             days = ((params.repeat_until or params.date) - params.date).days + 1
             for offset in range(days):
@@ -126,7 +134,7 @@ class ShiftView:
                     raise Conflict(Constants.shift_started)
                 shift.cancelled_at = timezone.now()
             self._reschedule(society, shift, changes)
-            self._correct(shift, changes)
+            self._correct(society, shift, changes)
             new = {name: getattr(shift, name) for name in fields if getattr(shift, name) != old[name]}
             if new:
                 shift.save()
@@ -158,6 +166,8 @@ class ShiftView:
                 raise Conflict(Constants.not_checked_in)
             if shift.checked_out_at:
                 raise Conflict(Constants.already_checked_out)
+            if timezone.now() > shift.ends_at + CHECKOUT_GRACE:
+                raise Conflict(Constants.checkout_too_late)
             shift.checked_out_at = timezone.now()
             shift.save(update_fields=["checked_out_at", "updated_at"])
             audit("shift_check_out", shift, actor, {"checked_out_at": shift.checked_out_at})
@@ -177,6 +187,10 @@ class ShiftView:
             return
         if shift.checked_in_at or shift.cancelled_at:
             raise Conflict(Constants.shift_started)
+        if shift.ends_at <= timezone.now():
+            raise Conflict(Constants.shift_over)
+        if "date" in changes:
+            _not_too_far(society, changes["date"])
         if "guard_id" in changes:
             shift.staff = _guard(society.pk, changes["guard_id"])
         if "gate_id" in changes:
@@ -196,11 +210,14 @@ class ShiftView:
         _check_free(shift.staff_id, shift.starts_at, shift.ends_at, but=shift.pk)
 
     @staticmethod
-    def _correct(shift: GuardShift, changes: dict) -> None:
+    def _correct(society, shift: GuardShift, changes: dict) -> None:
         if "checked_in_at" not in changes and "checked_out_at" not in changes:
             return
         if shift.cancelled_at:
             raise Conflict(Constants.shift_cancelled)
+        for name in ("checked_in_at", "checked_out_at"):
+            if name in changes:
+                changes[name] = local_time(changes[name], society)
         checked_in = changes.get("checked_in_at", shift.checked_in_at)
         checked_out = changes.get("checked_out_at", shift.checked_out_at)
         if checked_in is None:

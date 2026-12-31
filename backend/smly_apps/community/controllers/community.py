@@ -1,5 +1,5 @@
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
 from rest_framework.decorators import api_view, parser_classes, permission_classes
 from rest_framework.parsers import MultiPartParser
@@ -49,9 +49,12 @@ LinkResponse = envelope("CommunityFileLink")
 MessageResponse = envelope("CommunityMessage")
 
 
-def _write(request, response, status_code: int = 200, method: str = "POST"):
+KEY_HEADER = OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER, required=False)
+
+
+def _write(request, response, status_code: int = 200, method: str = "POST", parameters: tuple = ()):
     return extend_schema(
-        methods=[method], request=request,
+        methods=[method], request=request, parameters=list(parameters),
         responses=SwaggerPage.response(response=response, status_code=status_code), tags=TAGS,
     )
 
@@ -70,7 +73,8 @@ class PostController:
 
         @SerializerValidations(serializer=create).validate
         def add(request: Request) -> Response:
-            return PostView(kind).create_extract(request.params, request.scope, request.user)
+            key = request.headers.get("Idempotency-Key", "")
+            return PostView(kind).create_extract(request.params, key, request.scope, request.user)
 
         @SerializerValidations(serializer=update).validate
         def change(request: Request, post_id: int) -> Response:
@@ -85,7 +89,7 @@ class PostController:
             parameters=SwaggerPage.get_all_parameters(tuple(sort), tuple(filters)),
             responses=PostListResponse, tags=TAGS,
         )
-        @_write(create, PostResponse, 201)
+        @_write(create, PostResponse, 201, parameters=(KEY_HEADER,))
         @api_view(["GET", "POST"])
         @permission_classes([by_method(GET=CanRead, POST=CanManage)])
         def collection(request: Request) -> Response:
@@ -181,12 +185,23 @@ def _polls(request: Request) -> Response:
 
 @SerializerValidations(serializer=request_of.CreatePollSerializer).validate
 def _create_poll(request: Request) -> Response:
-    return PollView().create_extract(request.params, request.scope, request.user)
+    key = request.headers.get("Idempotency-Key", "")
+    return PollView().create_extract(request.params, key, request.scope, request.user)
 
 
 @SerializerValidations(serializer=request_of.PollVoteSerializer).validate
 def _vote(request: Request, poll_id: int) -> Response:
     return PollView().vote_extract(request.params, request.scope, request.user, poll_id)
+
+
+@SerializerValidations(serializer=request_of.PollReasonSerializer).validate
+def _close(request: Request, poll_id: int) -> Response:
+    return PollView().close_extract(request.params, request.scope, request.user, poll_id)
+
+
+@SerializerValidations(serializer=request_of.PollReasonSerializer).validate
+def _withdraw(request: Request, poll_id: int) -> Response:
+    return PollView().withdraw_extract(request.params, request.scope, request.user, poll_id)
 
 
 class PollController:
@@ -195,7 +210,7 @@ class PollController:
         parameters=SwaggerPage.get_all_parameters(("createdAt", "closesAt"), tuple(FILTERS)),
         responses=PollListResponse, tags=TAGS,
     )
-    @_write(request_of.CreatePollSerializer, PollResponse, 201)
+    @_write(request_of.CreatePollSerializer, PollResponse, 201, parameters=(KEY_HEADER,))
     @api_view(["GET", "POST"])
     @permission_classes([by_method(GET=CanRead, POST=CanManage)])
     def collection(request: Request) -> Response:
@@ -219,11 +234,17 @@ class PollController:
     def vote(request: Request, poll_id: int) -> Response:
         return _vote(request, poll_id=poll_id)
 
-    @extend_schema(methods=["POST"], request=None, responses=PollResponse, tags=TAGS)
+    @_write(request_of.PollReasonSerializer, PollResponse)
     @api_view(["POST"])
     @permission_classes([CanManage])
     def close(request: Request, poll_id: int) -> Response:
-        return PollView().close_extract(request.scope, request.user, poll_id)
+        return _close(request, poll_id=poll_id)
+
+    @_write(request_of.PollReasonSerializer, PollResponse)
+    @api_view(["POST"])
+    @permission_classes([CanManage])
+    def withdraw(request: Request, poll_id: int) -> Response:
+        return _withdraw(request, poll_id=poll_id)
 
 
 class FileController:

@@ -6,7 +6,7 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from smly_apps.common.pdf import BOLD, cell, style, table_font
+from smly_apps.common.pdf import BOLD, cell, fitted, style, table_font
 from smly_apps.maintenance.models import Bill, BillPayment
 from smly_apps.organizations.settings_registry import currency_of
 
@@ -20,7 +20,7 @@ def _render(title: str, facts: list, rows: list | None = None) -> bytes:
         widths = (330, 150)
         cells = [
             [
-                cell(value, widths[column], bold=number in (0, len(rows) - 1), align=2 * column)
+                cell(fitted(value, widths[column]), widths[column], bold=number in (0, len(rows) - 1), align=2 * column)
                 for column, value in enumerate(row)
             ]
             for number, row in enumerate(rows)

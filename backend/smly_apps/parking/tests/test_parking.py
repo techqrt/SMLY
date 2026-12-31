@@ -1,4 +1,10 @@
+import datetime as dt
+
+from django.utils import timezone
+
+from smly_apps.amenities.models import Amenity, AmenityBooking
 from smly_apps.community.tests.test_posts import CommunityTestCase
+from smly_apps.maintenance.tests.test_maintenance import make_flats
 from smly_apps.residents.models import Occupancy
 
 BASE = "/api/v1/parking/"
@@ -73,3 +79,37 @@ class ParkingTests(CommunityTestCase):
         self.pk(self.admin, "delete", f"slots/{self.slot}/")
         self.allocate(expected=409)
         self.allocate(starts_on="2099-01-01", slot=self.new_slot("P4")["slotId"], expected=400)
+
+    def test_vehicles_fit_their_slot_once(self):
+        car = self.car()["residentVehicleId"]
+        bike = self.new_slot("B1", slot_type="bike")["slotId"]
+        self.allocate(slot=bike, resident_vehicle_id=car, expected=409)
+        self.allocate(resident_vehicle_id=car)
+        other = self.new_slot("P2")["slotId"]
+        self.allocate(slot=other, resident_vehicle_id=car, expected=409)
+        self.pk(self.admin, "patch", f"slots/{self.slot}/", {"slot_type": "bike"}, 409)
+        self.pk(self.tenant, "patch", f"vehicles/{car}/", {"vehicle_type": "bike"}, 409)
+
+    def test_one_plate_one_flat(self):
+        car = self.car()["residentVehicleId"]
+        body = {"flat_id": self.second.pk, "plate": "mh 12 ab 1234", "vehicle_type": "car"}
+        self.pk(self.neighbour, "post", "vehicles/", body, 409)
+        self.car(plate="--", expected=400)
+        for term in ("search_key=MH%2012-AB", "filter_key=plate&filter_value=mh-12-ab-1234"):
+            self.assertEqual(self.pk(self.watch, "get", f"vehicles/?{term}")["totalCount"], 1)
+        self.assertEqual(self.pk(self.watch, "get", "vehicles/?search_key=-")["totalCount"], 0)
+        self.pk(self.admin, "delete", f"vehicles/{car}/")
+        self.assertIn("vehicle_registration_removed", self.told(self.tenant))
+        self.pk(self.neighbour, "post", "vehicles/", body, 201)
+
+    def test_a_flat_with_a_booking_is_kept(self):
+        amenity = Amenity.objects.create(
+            society=self.green, name="Hall", opens_at=dt.time(9), closes_at=dt.time(21), max_minutes=60
+        )
+        flat = make_flats(self.green, ["E1"])[0]
+        start = timezone.now() + dt.timedelta(days=1)
+        AmenityBooking.objects.create(
+            society=self.green, amenity=amenity, flat=flat, booked_by=self.admin, status="approved",
+            starts_at=start, ends_at=start + dt.timedelta(hours=1),
+        )
+        self.data(self.call(self.admin, "delete", f"/api/v1/units/flats/{flat.pk}/"), 409)

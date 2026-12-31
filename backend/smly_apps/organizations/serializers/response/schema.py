@@ -8,6 +8,7 @@ class OrganizationData(serializers.Serializer):
     address = serializers.CharField()
     contactPhone = serializers.CharField()
     contactEmail = serializers.CharField()
+    updatedAt = serializers.DateTimeField()
 
 
 class SocietyData(serializers.Serializer):
@@ -22,6 +23,7 @@ class SocietyData(serializers.Serializer):
     contactEmail = serializers.CharField()
     isActive = serializers.BooleanField()
     createdAt = serializers.DateTimeField()
+    updatedAt = serializers.DateTimeField()
 
 
 class AdminData(serializers.Serializer):
@@ -45,3 +47,4 @@ class SettingsData(serializers.Serializer):
     due_reminders = serializers.BooleanField()
     reminder_days_before = serializers.IntegerField()
     reminder_repeat_days = serializers.IntegerField()
+    updatedAt = serializers.DateTimeField()

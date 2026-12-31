@@ -24,6 +24,7 @@ from smly_apps.security.models import GuardShift, Incident
 from smly_apps.service_providers.models import ServiceProvider
 from smly_apps.staff.models import Staff
 from smly_apps.units.models import Flat
+from smly_apps.visitors.expiry import waiting as waiting_visits
 from smly_apps.visitors.models import Visit
 from smly_apps.work_orders.models import WorkOrder
 
@@ -70,11 +71,13 @@ def _current(societies: dict):
     return Occupancy.objects.filter(society_id__in=societies, end_date__isnull=True, resident__is_active=True)
 
 
-def flat_counts(societies: dict) -> dict:
+def flat_counts(societies: dict, building_id: int | None = None) -> dict:
     """A flat is rented with a current tenant, else owner occupied with an owner living in it, else vacant."""
     active = Flat.objects.filter(society_id__in=societies, is_active=True)
-    total = _counts(active)
     here = _current(societies).filter(flat__is_active=True)
+    if building_id:
+        active, here = active.filter(building_id=building_id), here.filter(flat__building_id=building_id)
+    total = _counts(active)
     rented = here.filter(relation=Occupancy.Relation.TENANT)
     owned = here.filter(relation=Occupancy.Relation.OWNER, lives_here=True).exclude(
         flat_id__in=rented.values("flat_id")
@@ -95,7 +98,7 @@ def operational(societies: dict) -> dict:
     open_complaints = _counts(Complaint.objects.filter(society_id__in=societies, status__in=OPEN_COMPLAINTS))
     open_work = _counts(WorkOrder.objects.filter(society_id__in=societies).exclude(status__in=CLOSED_WORK))
     visitors_today = _counts(Visit.objects.filter(_since(societies, 1)))
-    visitors_waiting = _counts(Visit.objects.filter(society_id__in=societies, status=Visit.Status.PENDING))
+    visitors_waiting = _counts(Visit.objects.filter(waiting_visits(), society_id__in=societies))
     incidents = _counts(Incident.objects.filter(society_id__in=societies, status=Incident.Status.OPEN))
     on_duty = _counts(
         GuardShift.objects.filter(
