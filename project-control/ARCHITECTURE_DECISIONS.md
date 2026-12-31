@@ -406,3 +406,14 @@ archive, with access limited and audited.
 - A new version names the old one (`replaces_id`), which is archived in the same step. An
   archived document can be restored. Nothing is deleted.
 - Edits are announced only with `notify=true`; optional `Idempotency-Key` on upload.
+
+## ADR 121 — Booking and parking safeguards (2026-12-31, user approved)
+- A plate needs letters or digits. One plate belongs to one flat of a society (same account excepted).
+- A flat holds `per_flat_limit` (default 2) upcoming bookings per amenity and never two at one
+  time; a manager booking for a flat is held only to the second rule.
+- A person's stay ending cancels their upcoming bookings for that flat.
+- A cancelled booking's unpaid bill is cancelled. With money on it, the unpaid part is written off
+  as a correction and admins are asked to refund, then cancel the bill. No automatic refund.
+- An amenity change that strands upcoming bookings needs `confirm=true`; they stay unless cancelled.
+- Fund and charge category are copied onto the booking with the fee.
+- A bike goes on a bike slot and nothing else does; a vehicle holds one slot.

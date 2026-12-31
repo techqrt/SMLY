@@ -4,11 +4,13 @@ from dataclasses import dataclass
 
 from django.db import models, transaction
 from django.http import Http404
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from smly.constants import Constants
+from smly_apps.amenities.models import HELD, AmenityBooking
 from smly_apps.audit.writer import record_audit
 from smly_apps.common.exceptions import Conflict
 from smly_apps.common.mapper import map_rows
@@ -121,6 +123,8 @@ def _require_free(flat: Flat, confirmed: bool) -> None:
         raise Conflict(Constants.flat_occupied)
     if ParkingAllocation.objects.filter(flat=flat, ended_at__isnull=True).exists():
         raise Conflict(Constants.flat_has_parking)
+    if AmenityBooking.objects.filter(flat=flat, status__in=HELD, ends_at__gt=timezone.now()).exists():
+        raise Conflict(Constants.flat_has_bookings)
     unpaid = Bill.objects.filter(flat=flat, status__in=(Bill.Status.UNPAID, Bill.Status.PART_PAID)).count()
     if unpaid and not confirmed:
         raise Conflict(f"This flat has unpaid bills ({unpaid}). Send confirm=true to deactivate it anyway")

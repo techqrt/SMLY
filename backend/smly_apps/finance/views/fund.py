@@ -4,7 +4,7 @@ from rest_framework import status
 from rest_framework.response import Response
 
 from smly.constants import Constants
-from smly_apps.amenities.models import Amenity
+from smly_apps.amenities.models import Amenity, AmenityBooking
 from smly_apps.audit.writer import record_audit
 from smly_apps.common.exceptions import Conflict
 from smly_apps.common.pagination import GetAll, apply_list_params, paginate
@@ -108,6 +108,9 @@ class FundView:
             ("unpaid bill(s)", Bill.objects.filter(fund=fund, status__in=(Bill.Status.UNPAID, Bill.Status.PART_PAID))),
             ("active plan(s)", MaintenancePlan.objects.filter(fund=fund, is_active=True)),
             ("amenity(ies) charging a fee", Amenity.objects.filter(fund=fund, is_active=True, fee__gt=0)),
+            ("booking(s) waiting for approval", AmenityBooking.objects.filter(
+                fund=fund, status=AmenityBooking.Status.PENDING,
+            )),
             ("expense(s) waiting for approval", Expense.objects.filter(fund=fund, status=Expense.Status.SUBMITTED)),
         )
         used = [f"{rows.count()} {what}" for what, rows in users if rows.exists()]

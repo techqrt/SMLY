@@ -2049,51 +2049,117 @@ Checks after the fix: 730 tests pass. Live retest of 337 requests with no 500 an
 
 | API | OK | Refused | Invalid |
 |---|---|---|---|
-| GET `amenities/` | yes | **no** | **no** |
+| GET `amenities/` | yes | yes | yes |
 | POST `amenities/` | yes | yes | yes |
-| GET `amenities/{amenity_id}/` | yes | **no** | **no** |
-| PATCH `amenities/{amenity_id}/` | yes | **no** | **no** |
-| DELETE `amenities/{amenity_id}/` | yes | **no** | **no** |
-| GET `amenities/{amenity_id}/availability/` | yes | **no** | **no** |
-| GET `amenities/bookings/` | yes | **no** | **no** |
+| GET `amenities/{amenity_id}/` | yes | yes | yes |
+| PATCH `amenities/{amenity_id}/` | yes | yes | yes |
+| DELETE `amenities/{amenity_id}/` | yes | yes | yes |
+| GET `amenities/{amenity_id}/availability/` | yes | yes | yes |
+| GET `amenities/bookings/` | yes | yes | yes |
 | POST `amenities/bookings/` | yes | yes | yes |
-| GET `amenities/bookings/{booking_id}/` | **no** | **no** | **no** |
-| PATCH `amenities/bookings/{booking_id}/` | yes | yes | **no** |
+| GET `amenities/bookings/{booking_id}/` | yes | yes | yes |
+| PATCH `amenities/bookings/{booking_id}/` | yes | yes | yes |
 | POST `amenities/bookings/{booking_id}/approve/` | yes | yes | yes |
 | POST `amenities/bookings/{booking_id}/cancel/` | yes | yes | yes |
-| POST `amenities/bookings/{booking_id}/reject/` | yes | **no** | **no** |
-| GET `amenities/my-bookings/` | yes | **no** | **no** |
+| POST `amenities/bookings/{booking_id}/reject/` | yes | yes | yes |
+| GET `amenities/my-bookings/` | yes | yes | yes |
 
-1. [ ] Two flats grab the same slot
-2. [ ] Slot hoarding then no-show
-3. [ ] Fee bill paid then booking cancelled
-4. [ ] Opening hours changed with bookings in place
-5. [ ] Booking across midnight or daylight edges
+1. [x] Two flats grab the same slot
+2. [x] Slot hoarding then no-show
+3. [x] Fee bill paid then booking cancelled
+4. [x] Opening hours changed with bookings in place
+5. [x] Booking across midnight or daylight edges
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | Pass: eight requests at once for one place gave one booking; for two places, two. Back-to-back bookings work. |
+| 2 | **Gap 6:** one flat booked all 30 days in full and all 10 places of another amenity. Cancelling is free until the start. After the start nobody can cancel, and the bill stays. **Gap 5:** a request never answered stays pending for ever. |
+| 3 | The paid bill stays for a refund, as planned. **Gap 4:** admins are not told, and a part-paid bill still shows 400 of 500 due. |
+| 4 | **Gap 8:** hours shrunk, places reduced or amenity deactivated: nobody is told, and pending requests can still be approved. **Gap 9:** making it free and clearing the fund leaves a pending request that cannot be approved. |
+| 5 | Bookings past midnight are refused (one day only, as planned) and IST dates filter correctly. **Gap 14:** only for a society set to a daylight-saving time zone. |
 
 ### Parking
 
 | API | OK | Refused | Invalid |
 |---|---|---|---|
-| GET `parking/allocations/` | yes | **no** | **no** |
+| GET `parking/allocations/` | yes | yes | yes |
 | POST `parking/allocations/` | yes | yes | yes |
-| GET `parking/allocations/{allocation_id}/` | yes | yes | **no** |
-| PATCH `parking/allocations/{allocation_id}/` | **no** | **no** | **no** |
-| DELETE `parking/allocations/{allocation_id}/` | yes | **no** | yes |
-| GET `parking/slots/` | yes | yes | **no** |
+| GET `parking/allocations/{allocation_id}/` | yes | yes | yes |
+| PATCH `parking/allocations/{allocation_id}/` | yes | yes | yes |
+| DELETE `parking/allocations/{allocation_id}/` | yes | yes | yes |
+| GET `parking/slots/` | yes | yes | yes |
 | POST `parking/slots/` | yes | yes | yes |
-| GET `parking/slots/{slot_id}/` | **no** | **no** | **no** |
-| PATCH `parking/slots/{slot_id}/` | **no** | **no** | **no** |
-| DELETE `parking/slots/{slot_id}/` | yes | **no** | yes |
-| GET `parking/vehicles/` | yes | **no** | **no** |
-| POST `parking/vehicles/` | yes | yes | **no** |
-| PATCH `parking/vehicles/{vehicle_id}/` | yes | yes | **no** |
-| DELETE `parking/vehicles/{vehicle_id}/` | yes | yes | **no** |
+| GET `parking/slots/{slot_id}/` | yes | yes | yes |
+| PATCH `parking/slots/{slot_id}/` | yes | yes | yes |
+| DELETE `parking/slots/{slot_id}/` | yes | yes | yes |
+| GET `parking/vehicles/` | yes | yes | yes |
+| POST `parking/vehicles/` | yes | yes | yes |
+| PATCH `parking/vehicles/{vehicle_id}/` | yes | yes | yes |
+| DELETE `parking/vehicles/{vehicle_id}/` | yes | yes | yes |
 
-1. [ ] Two flats allocated one slot
-2. [ ] Allocation kept after move-out
-3. [ ] Second car parked in a neighbour's slot
-4. [ ] Slot deactivated while allocated
-5. [ ] Plate registered to the wrong flat
+1. [x] Two flats allocated one slot
+2. [x] Allocation kept after move-out
+3. [x] Second car parked in a neighbour's slot
+4. [x] Slot deactivated while allocated
+5. [x] Plate registered to the wrong flat
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | Pass: eight allocations at once for one slot gave one holder. **Gap 12:** one vehicle on two slots and a car on a bike slot are accepted. |
+| 2 | By design: the slot stays with the flat. The ex-resident loses access, their plate is hidden, and the flat cannot be deactivated while it holds a slot. |
+| 3 | A guard finds the holder by slot number. **Gap 11:** a plate typed with spaces or dashes finds nothing. |
+| 4 | Pass: a held slot cannot be deactivated, also when racing an allocation. Its type and number can still be changed (gap 12). |
+| 5 | **Gap 10:** two flats can register one plate, and a removed one can be added again at once. **Gap 1:** a plate of only punctuation is accepted. |
+
+M17 totals: about 1,000 live requests, every API tried as OK, refused and invalid, no 500.
+Other societies got 403 or 404. The amenities (11) and parking (5) tests pass.
+
+**Gaps found:**
+
+1. **A blank plate opens the gate (urgent).** A resident can register `--`, stored as empty. A
+   gate arrival typed `-.` for that flat is then approved without asking. The plate field is
+   shared with M11.
+2. A resident who moves out keeps their upcoming bookings. They hold the slot, and approving one
+   bills the next resident.
+3. `bookedBy`, `decidedBy`, `allocatedBy` and a vehicle's `addedBy` show the account name another
+   society typed.
+4. Cancelling a paid booking tells no admin. Cancelling a part-paid one leaves the rest due.
+5. A pending booking whose start has passed cannot be approved, rejected or cancelled.
+6. No limit per flat: one flat can take every slot and place, and a double tap with room to
+   spare makes five bookings and five bills.
+7. A vacant flat with an upcoming booking can be deactivated, and an admin can book for an
+   inactive flat.
+8. Changing hours or places, or deactivating, warns nobody, and approval does not check the new
+   rules.
+9. A pending charged booking cannot be approved (404) once the amenity's fund and category are
+   cleared.
+10. One plate can be registered by two flats. An admin's removal tells nobody.
+11. Plate search and filter need the stored form, without spaces or dashes.
+12. Allocation accepts a car on a bike slot and one vehicle on two slots, and a held slot's type
+    can change.
+13. Moving a charged booking, or cancelling its bill directly, leaves the two disagreeing: the
+    bill keeps the old date, or the booking stays approved.
+14. Daylight-saving time zones only: a skipped hour answers 409 "conflicts with existing data",
+    and the repeated hour allows twice the longest booking.
+
+**Fixed (ADR 121, 2026-12-31), all fourteen:** plates need letters or digits and blank
+registrations are removed; a stay ending cancels that person's upcoming bookings; names are the
+society's own on bookings, allocations and gate records; cancelling writes off what is still due
+and tells admins to refund; unanswered requests can be rejected or cancelled late; one flat holds
+2 upcoming bookings per amenity (`per_flat_limit`), never two at once; flats with upcoming
+bookings are kept, inactive flats cannot book; approval re-checks the rules and stranding changes
+need `confirm=true`; fund and category are copied onto the booking; one plate, one flat, and an
+admin's removal is told; plate search ignores spaces and dashes; vehicles fit their slot, one slot
+each; a move updates the bill line and an upcoming booking's bill cannot be cancelled by itself;
+skipped hours are refused and length is real time.
+
+Checks after the fix: 741 tests pass. Live retest of about 1,100 requests with no 500 and no
+traceback; both data migrations tried on old-style rows.
+
+Left as it is: a manager booking for a flat is not held to the limit; a shorter "days ahead" does
+not undo bookings already made; a plate goes to whichever flat registers it first; a removed
+registration can be added again while no other flat holds it; after a refund the admin cancels the
+bill.
 
 ## M18
 

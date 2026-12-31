@@ -43,3 +43,16 @@ def known_as(society_id: int, user_ids) -> dict:
         else:
             result[user_id] = (UNNAMED if user_id in elsewhere else name, own)
     return result
+
+
+def shown_names(rows: list, fields: tuple) -> None:
+    """Replaces each row's `<field>__name` with what its society typed. Rows need `<field>_id` too."""
+    by_society: dict = {}
+    for row in rows:
+        by_society.setdefault(row["society_id"], []).append(row)
+    for society_id, found in by_society.items():
+        people = known_as(society_id, [row[f"{field}_id"] for row in found for field in fields])
+        for row in found:
+            for field in fields:
+                pk = row[f"{field}_id"]
+                row[f"{field}__name"] = people[pk][0] if pk in people else None

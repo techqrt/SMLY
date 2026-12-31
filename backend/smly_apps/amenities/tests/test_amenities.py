@@ -3,15 +3,19 @@ import threading
 
 from django.db import connection
 from django.test import TransactionTestCase
+from django.utils import timezone
+
+from smly_apps.access.models import Membership, Role
 
 from smly_apps.amenities.models import AmenityBooking
 from smly_apps.amenities.slots import busy_times, free_times
 from smly_apps.community.tests.test_posts import CommunityTestCase
 from smly_apps.finance.models import Fund
-from smly_apps.maintenance.models import Bill, ChargeCategory
+from smly_apps.maintenance.models import Bill, BillLine, ChargeCategory
+from smly_apps.maintenance.tests.test_maintenance import make_flats
 from smly_apps.organizations.dates import today
 from smly_apps.payments.tests.test_payments import make_resident
-from smly_apps.residents.models import Occupancy
+from smly_apps.residents.models import Occupancy, Resident
 
 BASE = "/api/v1/amenities/"
 
@@ -129,8 +133,10 @@ class BookingTests(AmenityTestCase):
         self.do(first, "reject", body={"reason": "Painting"})
         self.book(self.resident, "10:00", "11:00")
         self.am(self.admin, "patch", f"{self.hall['amenityId']}/", {"capacity": 2})
-        self.book(start="10:30", end="11:00")
-        self.book(start="10:00", end="11:00", expected=409)
+        self.book(self.neighbour, "10:30", "11:00", flat=self.second)
+        third = make_flats(self.green, ["T3"])[0]
+        response = self.book(self.admin, "10:00", "11:00", flat=third, expected=409)
+        self.assertEqual(response, None)
 
     def test_the_admin_moves_a_booking(self):
         booking = self.book()
@@ -138,6 +144,93 @@ class BookingTests(AmenityTestCase):
         body = {"date": self.day, "start_time": "15:00", "end_time": "16:00"}
         self.am(self.tenant, "patch", path, body, 403)
         self.assertNotEqual(self.am(self.admin, "patch", path, body)["startsAt"], booking["startsAt"])
+
+    def test_one_flat_is_limited(self):
+        lawn = self.amenity(name="Lawn", capacity=10, needs_approval=False)
+        self.book(amenity=lawn)
+        self.book(amenity=lawn, expected=409)
+        self.book(self.resident, "12:00", "13:00", amenity=lawn)
+        self.book(amenity=lawn, start="14:00", end="15:00", expected=409)
+        # A manager booking for the flat is not held to the limit, only to the overlap.
+        self.book(self.admin, "14:00", "15:00", amenity=lawn)
+        self.book(self.admin, "14:30", "15:30", amenity=lawn, expected=409)
+
+    def test_moving_out_ends_the_bookings(self):
+        gym = self.amenity(name="Gym", needs_approval=False)
+        instant, waiting = self.book(amenity=gym), self.book(start="14:00", end="15:00")
+        resident = Resident.objects.get(user=self.tenant, society=self.green)
+        self.data(self.call(
+            self.admin, "post", f"/api/v1/users/residents/{resident.pk}/leave-flat/",
+            {"flat_id": self.flat.pk, "confirm": True},
+        ))
+        self.assertEqual(set(AmenityBooking.objects.values_list("status", flat=True)), {"cancelled"})
+        self.assertEqual(self.bill(instant).status, "cancelled")
+        self.do(waiting, "approve", expected=409)
+
+    def test_cancelling_a_part_paid_booking(self):
+        gym = self.amenity(name="Gym", needs_approval=False)
+        booking = self.book(amenity=gym)
+        self.data(self.call(
+            self.admin, "post", f"/api/v1/maintenance/bills/{booking['billId']}/payments/",
+            {"amount": "100.00", "method": "cash"}, HTTP_IDEMPOTENCY_KEY="part-1",
+        ), 201)
+        self.do(booking, "cancel", self.tenant)
+        bill = self.bill(booking)
+        self.assertEqual((bill.status, str(bill.due)), ("paid", "0.00"))
+        self.assertIn("booking_amenity_refund", self.told(self.admin))
+
+    def test_an_unanswered_request_can_be_closed_late(self):
+        booking = self.book()
+        AmenityBooking.objects.update(
+            starts_at=timezone.now() - dt.timedelta(hours=2), ends_at=timezone.now() - dt.timedelta(hours=1)
+        )
+        self.do(booking, "approve", expected=409)
+        self.do(booking, "reject", body={"reason": "Missed"})
+
+    def test_a_change_that_strands_bookings_is_confirmed(self):
+        booking = self.book()
+        path = f"{self.hall['amenityId']}/"
+        self.am(self.admin, "patch", path, {"name": "Big hall"})
+        self.am(self.admin, "patch", path, {"opens_at": "11:00"}, 409)
+        self.am(self.admin, "patch", path, {"opens_at": "11:00", "confirm": True})
+        self.do(booking, "approve", expected=409)
+        self.am(self.admin, "delete", path, expected=409)
+        self.am(self.admin, "delete", path + "?confirm=true")
+
+    def test_the_fee_target_is_kept_and_the_bill_follows(self):
+        booking = self.book()
+        self.am(self.admin, "patch", f"{self.hall['amenityId']}/", {"fee": "0", "fund_id": None, "category_id": None})
+        approved = self.do(booking, "approve")
+        self.data(self.call(
+            self.admin, "post", f"/api/v1/maintenance/bills/{approved['billId']}/cancel/", {"reason": "x"}
+        ), 409)
+        later = (today(self.green) + dt.timedelta(days=5))
+        self.am(self.admin, "patch", f"bookings/{booking['amenityBookingId']}/",
+                {"date": later.isoformat(), "start_time": "10:00", "end_time": "11:00"})
+        self.assertIn(f"{later:%d %b %Y}", BillLine.objects.get(bill_id=approved["billId"]).description)
+
+    def test_skipped_and_repeated_hours(self):
+        self.green.settings = {**(self.green.settings or {}), "timezone": "America/New_York"}
+        self.green.save()
+        year = today(self.green).year + 1
+        march = max(d for d in (dt.date(year, 3, n) for n in range(8, 15)) if d.weekday() == 6)
+        november = next(d for d in (dt.date(year, 11, n) for n in range(1, 8)) if d.weekday() == 6)
+        hall = self.amenity(name="Night", opens_at="00:00", closes_at="23:00", max_minutes=60, days_ahead=365)
+        self.book(amenity=hall, start="02:00", end="02:45", date=march.isoformat(), expected=400)
+        if november <= today(self.green) + dt.timedelta(days=365):
+            self.book(amenity=hall, start="01:00", end="02:00", date=november.isoformat(), expected=400)
+
+    def test_names_are_the_societys_own(self):
+        self.tenant.name = "Elsewhere Name"
+        self.tenant.save()
+        Membership.objects.create(
+            user=self.tenant, organization=self.blue.organization, society=self.blue,
+            role=Role.objects.get(code="tenant"),
+        )
+        Occupancy.objects.filter(resident__user=self.tenant).update(entered_name="Typed Here")
+        booking = self.book()
+        found = self.am(self.admin, "get", f"bookings/{booking['amenityBookingId']}/")
+        self.assertEqual(found["bookedBy"], "Typed Here")
 
     def test_amenity_setup_is_checked(self):
         self.amenity(user=self.tenant, expected=403)

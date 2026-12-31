@@ -7,6 +7,7 @@ from django.utils import timezone
 from smly.constants import Constants
 from smly_apps.common.exceptions import Conflict
 from smly_apps.common.mapper import map_rows
+from smly_apps.common.names import shown_names
 from smly_apps.common.pagination import GetAll, apply_list_params, paginate
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope, build_scope
@@ -56,7 +57,15 @@ class GateRecords:
         everything = {**self.columns, **self.staff_columns}
         extra = ("photo",) if hasattr(self.model, "photo") else ()
         state = ("status", "created_at", self.entry_field) if self.entry_field else ()
-        found = {r["id"]: r for r in self.model.objects.filter(pk__in=ids).values(*everything, *extra, *state)}
+        named = tuple(column.removesuffix("__name") for column in self.staff_columns if column.endswith("_by__name"))
+        fields = [column for column in everything if column.removesuffix("__name") not in named]
+        found = {
+            r["id"]: r
+            for r in self.model.objects.filter(pk__in=ids).values(
+                *fields, *extra, *state, *(f"{name}_id" for name in named)
+            )
+        }
+        shown_names([row for row in found.values() if row["society_id"] in staff_of], named)
         result = []
         for pk in ids:
             row = found[pk]

@@ -8,6 +8,7 @@ from rest_framework.exceptions import ValidationError
 from smly.constants import Constants
 from smly_apps.amenities.access import full_societies, visible_amenities
 from smly_apps.amenities.models import HELD, Amenity, AmenityBooking
+from smly_apps.amenities.rules import SHAPE, misfits
 from smly_apps.amenities.slots import free_times
 from smly_apps.audit.writer import record_audit
 from smly_apps.common.exceptions import Conflict
@@ -31,6 +32,7 @@ COLUMNS = {
     "max_minutes": "maxMinutes",
     "days_ahead": "daysAhead",
     "needs_approval": "needsApproval",
+    "per_flat_limit": "perFlatLimit",
     "fee": "fee",
     "is_active": "isActive",
 }
@@ -126,11 +128,22 @@ class AmenityView:
                 raise Http404
             lock_society(scope, row.society_id)
             row.refresh_from_db()
+            confirmed = changes.pop("confirm", False)
             old = {name: getattr(row, name) for name, value in changes.items() if getattr(row, name) != value}
             if old:
+                shaped = any(name in SHAPE for name in old)
+                before = misfits(row) if shaped else set()
                 for name in old:
                     setattr(row, name, changes[name])
                 _check(row)
+                # Closing the amenity strands every booking, also ones that already broke a rule.
+                closing = "is_active" in old and not row.is_active
+                stranded = len(misfits(row) - (set() if closing else before)) if shaped else 0
+                if stranded and not confirmed:
+                    raise Conflict(
+                        f"{stranded} upcoming booking(s) would no longer fit. They stay booked unless you "
+                        "cancel them. Send confirm=true to save anyway"
+                    )
                 row.save()
                 _audit(
                     "amenity_updated", row, actor,

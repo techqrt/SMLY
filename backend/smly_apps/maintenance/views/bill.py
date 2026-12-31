@@ -5,12 +5,14 @@ import json
 
 from django.db import transaction
 from django.db.models import F
+from django.utils import timezone
 from django.http import Http404, HttpResponse
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from smly.constants import Constants
+from smly_apps.amenities.models import HELD, AmenityBooking
 from smly_apps.audit.writer import record_audit
 from smly_apps.common.exceptions import Conflict
 from smly_apps.common.pagination import GetAll, apply_list_params, paginate
@@ -194,6 +196,9 @@ class BillView:
             self._open(bill)
             if self.has_money(bill):
                 raise Conflict(Constants.bill_has_payments)
+            upcoming = AmenityBooking.objects.filter(bill=bill, status__in=HELD, starts_at__gt=timezone.now())
+            if upcoming.exists():
+                raise Conflict(Constants.bill_for_booking)
             self.cancel(bill, params.reason, actor)
         return success_response(self.data_cancel, bill_detail(bill))
 
@@ -221,6 +226,17 @@ class BillView:
     @staticmethod
     def has_money(bill: Bill) -> bool:
         return bill.payments.filter(reversed_at__isnull=True, refunded_amount__lt=F("amount")).exists()
+
+    def write_off(self, bill: Bill, reason: str, actor) -> None:
+        """A locked, open bill: what is still due is no longer asked for."""
+        adjustment = BillAdjustment.objects.create(
+            society=bill.society, bill=bill, amount=-bill.due, kind=BillAdjustment.Kind.CORRECTION,
+            reason=reason, created_by=actor,
+        )
+        bill.adjustment_total += adjustment.amount
+        bill.refresh_status()
+        bill.save(update_fields=["adjustment_total", "status", "updated_at"])
+        self._audit("bill_adjusted", bill, actor, new={"amount": adjustment.amount, "reason": reason})
 
     def cancel(self, bill: Bill, reason: str, actor) -> None:
         """A locked, open bill on which no money has been taken."""

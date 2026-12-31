@@ -2,6 +2,7 @@ import re
 
 from rest_framework import serializers
 
+from smly_apps.common.plates import plate_form
 from smly_apps.gate_operations.dataclasses.request import (
     CreateDeliveryRequest,
     CreateMovementRequest,
@@ -29,8 +30,9 @@ class PlateField(serializers.CharField):
         super().__init__(max_length=20, **kwargs)
 
     def to_internal_value(self, data) -> str:
-        plate = re.sub(r"[\s\-.]", "", super().to_internal_value(data)).upper()
-        if plate and not re.fullmatch(r"[A-Z0-9]{3,15}", plate):
+        # A blank value never gets here, so nothing left means only punctuation was sent.
+        plate = plate_form(super().to_internal_value(data))
+        if not re.fullmatch(r"[A-Z0-9]{3,15}", plate):
             raise serializers.ValidationError("Letters and digits only, such as MH12AB1234")
         return plate
 

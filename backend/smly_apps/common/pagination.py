@@ -13,6 +13,7 @@ from rest_framework import serializers
 
 from smly.config import Configurations
 from smly.constants import Constants
+from smly_apps.common.plates import plate_form
 
 
 @dataclass
@@ -98,8 +99,11 @@ def apply_list_params(
     if params.search_key and search_fields:
         query = Q()
         for field in search_fields:
-            query |= Q(**{f"{field}__icontains": params.search_key})
-        queryset = queryset.filter(query)
+            # A plate is stored without spaces or dashes; a term of only those matches no plate.
+            term = plate_form(params.search_key) if field.endswith("plate") else params.search_key
+            if term:
+                query |= Q(**{f"{field}__icontains": term})
+        queryset = queryset.filter(query) if query else queryset.none()
     if params.from_date or params.to_date:
         queryset = _between(queryset, params, date_field)
     if params.sort_by:
@@ -150,7 +154,7 @@ def _filter_lookup(field: str, value: str) -> dict:
         # The public name says "has a value", the lookup asks "is empty".
         return {field: value == "false"}
     if field.endswith("__iexact"):
-        return {field: value}
+        return {field: plate_form(value) if field == "plate__iexact" else value}
     if not field.endswith("__exact"):
         return {f"{field}__icontains": value}
     if value in ("true", "false"):

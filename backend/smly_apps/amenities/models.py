@@ -16,6 +16,8 @@ class Amenity(SocietyScopedModel):
     """How many bookings may overlap."""
     max_minutes = models.PositiveSmallIntegerField()
     days_ahead = models.PositiveSmallIntegerField(default=30)
+    per_flat_limit = models.PositiveSmallIntegerField(default=2)
+    """Upcoming bookings one flat may hold; a manager booking for a flat is not held to it."""
     needs_approval = models.BooleanField(default=True)
     fee = money(default=0)
     """Per booking; nothing is billed when it is zero."""
@@ -53,6 +55,11 @@ class AmenityBooking(SocietyScopedModel):
     """Why it was rejected or cancelled."""
     fee = money(default=0)
     """Copied when booked, so a later price change does not reach it."""
+    fund = models.ForeignKey("finance.Fund", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    category = models.ForeignKey(
+        "maintenance.ChargeCategory", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    """Copied with the fee, so a later change to the amenity does not leave it unbillable."""
     bill = models.ForeignKey("maintenance.Bill", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
 
     class Meta:

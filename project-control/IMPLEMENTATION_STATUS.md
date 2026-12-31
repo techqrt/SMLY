@@ -1,9 +1,11 @@
 # Implementation Status
 
-**Active module:** `TEST.md` break tests, M07 tested and fixed (ADR 111), committed on `Rayyan` · **Next:** M08 tested and fixed (ADR 112), committed on `Rayyan`; M09 tested and fixed (ADR 113), committed on `Rayyan`; M10 tested and fixed 2026-12-30 (ADR 114), committed on `Rayyan`; M11 tested and fixed 2026-12-30 (ADR 115), committed on `Rayyan`; M12 tested and fixed 2026-12-30 (ADR 116), committed on `Rayyan`; M13 tested and fixed 2026-12-30 (ADR 117), committed on `Rayyan`; M14 tested and fixed 2026-12-30 (ADR 118), committed on `Rayyan`; M15 tested and fixed 2026-12-31 (ADR 119), committed on `Rayyan`; M16 tested and fixed 2026-12-31 (ADR 120), committed on `Rayyan`; open items in `STILL_OPEN.md`; M08 test-mode run still open
+**Active module:** `TEST.md` break tests, M07 tested and fixed (ADR 111), committed on `Rayyan` · **Next:** M08 tested and fixed (ADR 112), committed on `Rayyan`; M09 tested and fixed (ADR 113), committed on `Rayyan`; M10 tested and fixed 2026-12-30 (ADR 114), committed on `Rayyan`; M11 tested and fixed 2026-12-30 (ADR 115), committed on `Rayyan`; M12 tested and fixed 2026-12-30 (ADR 116), committed on `Rayyan`; M13 tested and fixed 2026-12-30 (ADR 117), committed on `Rayyan`; M14 tested and fixed 2026-12-30 (ADR 118), committed on `Rayyan`; M15 tested and fixed 2026-12-31 (ADR 119), committed on `Rayyan`; M16 tested and fixed 2026-12-31 (ADR 120), committed on `Rayyan`; M17 tested and fixed 2026-12-31 (ADR 121), committed on `Rayyan`; open items in `STILL_OPEN.md`; M08 test-mode run still open
 
 ## Log
 
+- 2026-12-31: M17 gaps fixed (ADR 121, migrations `amenities/0002`, `gate_operations/0003`), 741 tests pass, retested live. Committed on `Rayyan`. Next: M18 break tests.
+- 2026-12-31: M17 break tests run live: 14 gaps recorded in `TEST.md`, no code changed. Gap 1: a blank plate opens the gate. Next: the user's decision on the fixes.
 - 2026-12-31: M16 gaps fixed (ADR 120, migration `documents/0002`), 730 tests pass, retested live. Committed on `Rayyan`. Next: M17 break tests.
 - 2026-12-31: M16 break tests run live: 8 gaps recorded in `TEST.md`, no code changed. Gap 1: a hidden document is still announced. Next: the user's decision on the fixes.
 - 2026-12-31: M15 gaps fixed (ADR 119, migration `community/0003`), 722 tests pass, retested live. Committed on `Rayyan`. Next: M16 break tests.

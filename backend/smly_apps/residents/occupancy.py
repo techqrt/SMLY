@@ -5,6 +5,7 @@ Call inside a transaction that holds the society lock.
 from datetime import date
 
 from smly.constants import Constants, Roles
+from smly_apps.amenities.release import release as release_amenities
 from smly_apps.attendance.release import release_empty_flat
 from smly_apps.access.models import Membership, Role
 from smly_apps.audit.writer import record_audit
@@ -52,6 +53,7 @@ def end(occupancy: Occupancy, on: date, actor) -> None:
     )
     if not stays.exists():
         cancel_bookings(occupancy, actor)
+        release_amenities(occupancy.flat_id, occupancy.resident.user_id, actor)
 
 
 def cancel_bookings(occupancy: Occupancy, actor) -> None:

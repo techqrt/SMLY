@@ -8,7 +8,7 @@ _FIELD = re.compile(r"\{([^{}]*)\}")
 _FAMILIES = {
     "visit": "registered updated cancelled approved rejected checked_in checked_out",
     "delivery": "registered approved rejected cancelled checked_in checked_out left_at_gate received",
-    "vehicle": "registered approved rejected cancelled checked_in checked_out",
+    "vehicle": "registered approved rejected cancelled checked_in checked_out registration_removed",
     "movement": "registered approved rejected cancelled moved",
     "worker": "entered",
     "bill": "issued skipped reminder_before reminder_due reminder_overdue",
@@ -19,7 +19,7 @@ _FAMILIES = {
     "work_order": "complaint_closed on_hold changed cancelled approved increase_rejected rejected "
                   "unassigned assigned in_review sent_back needs_approval overdue",
     "booking": "requested accepted declined completed cancelled",
-    "booking_amenity": "requested changed approved rejected cancelled",
+    "booking_amenity": "requested changed approved rejected cancelled refund",
     "broadcast": "message withdrawn",
     "emergency": "alert withdrawn sos",
     "announcement": "published cancelled updated",
