@@ -1,4 +1,5 @@
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -29,6 +30,8 @@ FILTERS = {
 }
 AssetList = get_all_serializer("AssetListSerializer", SORT, FILTERS)
 HistoryList = get_all_serializer("AssetMaintenanceListSerializer")
+OVERDUE_FILTERS = {"societyId": "society_id__exact", "assetId": "asset_id__exact"}
+OverdueList = get_all_serializer("AssetOverdueListSerializer", {}, OVERDUE_FILTERS)
 
 CategoryResponse = envelope("AssetCategory", schema.AssetCategoryData())
 CategoryListResponse = envelope("AssetCategoryList", page_of("AssetCategory", schema.AssetCategoryData))
@@ -101,6 +104,25 @@ def _done(request: Request, asset_id: int, maintenance_id: int) -> Response:
     )
 
 
+@SerializerValidations(serializer=OverdueList).validate
+def _overdue(request: Request) -> Response:
+    return MaintenanceView().overdue_extract(request.params, request.scope)
+
+
+@SerializerValidations(serializer=request_of.UpdateMaintenanceSerializer).validate
+def _update_job(request: Request, asset_id: int, maintenance_id: int) -> Response:
+    return MaintenanceView().update_extract(
+        request.params.changes, request.scope, request.user, asset_id, maintenance_id
+    )
+
+
+@SerializerValidations(serializer=request_of.CancelMaintenanceSerializer).validate
+def _cancel_job(request: Request, asset_id: int, maintenance_id: int) -> Response:
+    return MaintenanceView().cancel_extract(
+        request.params, request.scope, request.user, asset_id, maintenance_id
+    )
+
+
 class CategoryController:
     @_list_schema("asset_categories_list", CATEGORY_SORT, CATEGORY_FILTERS, CategoryListResponse)
     @_write(request_of.CreateAssetCategorySerializer, CategoryResponse, 201)
@@ -126,7 +148,10 @@ class AssetController:
 
     @extend_schema(methods=["GET"], responses=AssetResponse, tags=TAGS)
     @_write(request_of.UpdateAssetSerializer, AssetResponse, method="PATCH")
-    @extend_schema(methods=["DELETE"], responses=AssetResponse, tags=TAGS)
+    @extend_schema(
+        methods=["DELETE"], responses=AssetResponse, tags=TAGS,
+        parameters=[OpenApiParameter("confirm", OpenApiTypes.BOOL)],
+    )
     @api_view(["GET", "PATCH", "DELETE"])
     @permission_classes([by_method(GET=CanRead, PATCH=CanManage, DELETE=CanManage)])
     def detail(request: Request, asset_id: int) -> Response:
@@ -134,9 +159,8 @@ class AssetController:
             return _update(request, asset_id=asset_id)
         view = AssetView()
         if request.method == "DELETE":
-            return view.update_extract(
-                {"is_active": False}, request.scope, request.user, asset_id, view.data_delete
-            )
+            changes = {"is_active": False, "confirm": request.query_params.get("confirm") == "true"}
+            return view.update_extract(changes, request.scope, request.user, asset_id, view.data_delete)
         return view.get_extract(request.scope, asset_id)
 
 
@@ -159,15 +183,33 @@ class MaintenanceController:
     def done(request: Request, asset_id: int, maintenance_id: int) -> Response:
         return _done(request, asset_id=asset_id, maintenance_id=maintenance_id)
 
-    @extend_schema(request=None, responses=MaintenanceResponse, tags=TAGS)
+    @_write(request_of.CancelMaintenanceSerializer, MaintenanceResponse)
     @api_view(["POST"])
     @permission_classes([CanManage])
     def cancel(request: Request, asset_id: int, maintenance_id: int) -> Response:
-        return MaintenanceView().cancel_extract(request.scope, request.user, asset_id, maintenance_id)
+        return _cancel_job(request, asset_id=asset_id, maintenance_id=maintenance_id)
+
+    @_write(request_of.UpdateMaintenanceSerializer, MaintenanceResponse, method="PATCH")
+    @api_view(["PATCH"])
+    @permission_classes([CanManage])
+    def detail(request: Request, asset_id: int, maintenance_id: int) -> Response:
+        return _update_job(request, asset_id=asset_id, maintenance_id=maintenance_id)
+
+    @extend_schema(request=None, responses=MaintenanceResponse, tags=TAGS)
+    @api_view(["POST"])
+    @permission_classes([CanManage])
+    def reopen(request: Request, asset_id: int, maintenance_id: int) -> Response:
+        return MaintenanceView().reopen_extract(request.scope, request.user, asset_id, maintenance_id)
+
+    @_list_schema("assets_maintenance_overdue", {}, OVERDUE_FILTERS, MaintenanceListResponse)
+    @api_view(["GET"])
+    @permission_classes([CanRead])
+    def overdue(request: Request) -> Response:
+        return _overdue(request)
 
 
 ITEM_SORT = {"name": "name", "quantity": "quantity"}
-ITEM_FILTERS = {"societyId": "society_id__exact", "isActive": "is_active__exact"}
+ITEM_FILTERS = {"societyId": "society_id__exact", "isActive": "is_active__exact", "isLow": "is_low__exact"}
 ItemList = get_all_serializer("InventoryItemListSerializer", ITEM_SORT, ITEM_FILTERS)
 TRANSACTION_FILTERS = {
     "societyId": "society_id__exact", "itemId": "item_id__exact", "assetId": "asset_id__exact",
@@ -202,17 +244,30 @@ def _transactions(request: Request) -> Response:
     return InventoryView().transactions_extract(request.params, request.scope)
 
 
+@SerializerValidations(serializer=request_of.AdjustStockSerializer).validate
+def _adjust(request: Request, item_id: int) -> Response:
+    return InventoryView().adjust_extract(request.params, request.scope, request.user, item_id)
+
+
 def _stock(direction: str, permission: type):
     @SerializerValidations(serializer=request_of.StockSerializer).validate
     def call(request: Request, item_id: int) -> Response:
-        return InventoryView().move_extract(request.params, request.scope, request.user, item_id, direction)
+        key = request.headers.get("Idempotency-Key", "")
+        return InventoryView().move_extract(
+            request.params, key, request.scope, request.user, item_id, direction
+        )
 
     @api_view(["POST"])
     @permission_classes([permission])
     def view(request: Request, item_id: int) -> Response:
         return call(request, item_id=item_id)
 
-    return _write(request_of.StockSerializer, ItemResponse, 201)(view)
+    described = extend_schema(
+        methods=["POST"], request=request_of.StockSerializer, tags=TAGS,
+        parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER, required=True)],
+        responses=SwaggerPage.response(response=ItemResponse, status_code=201),
+    )
+    return described(view)
 
 
 class InventoryController:
@@ -237,6 +292,12 @@ class InventoryController:
     @permission_classes([has_permission(Perm.asset_view, Perm.asset_manage)])
     def transactions(request: Request) -> Response:
         return _transactions(request)
+
+    @_write(request_of.AdjustStockSerializer, ItemResponse, 201)
+    @api_view(["POST"])
+    @permission_classes([CanManage])
+    def adjust(request: Request, item_id: int) -> Response:
+        return _adjust(request, item_id=item_id)
 
     stock_in = _stock("in", CanManage)
     stock_out = _stock("out", CanRecord)

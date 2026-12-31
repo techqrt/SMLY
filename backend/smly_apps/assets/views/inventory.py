@@ -1,10 +1,14 @@
 """Stock. A quantity changes only through a transaction, taken with the item locked."""
+import hashlib
 import logging
+from decimal import Decimal
 
 from django.db import transaction
+from django.db.models import BooleanField, Case, F, Value, When
 from django.http import Http404
 from django.utils import timezone
 from rest_framework import status
+from rest_framework.exceptions import ValidationError
 
 from smly.constants import Constants
 from smly_apps.access.holders import holders_of
@@ -13,12 +17,14 @@ from smly_apps.assets.access import full_societies, recording_societies
 from smly_apps.assets.models import Asset, InventoryItem, InventoryTransaction
 from smly_apps.audit.writer import record_audit
 from smly_apps.common.exceptions import Conflict
+from smly_apps.common.names import shown_names
 from smly_apps.common.pagination import GetAll, apply_list_params, paginate
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
 from smly_apps.finance.views.common import money_rows
 from smly_apps.notifications.events import publish
 from smly_apps.units.views.common import lock_society
+from smly_apps.visitors.views.common import request_digest
 
 logger = logging.getLogger(__name__)
 
@@ -45,8 +51,11 @@ TRANSACTION_COLUMNS = {
     "note": "note",
     "asset_id": "assetId",
     "recorded_by__name": "recordedBy",
+    "is_adjustment": "isAdjustment",
     "created_at": "createdAt",
 }
+MOST = Decimal("9999999999.99")
+"""The largest quantity the column holds."""
 
 
 def _is_low(item: InventoryItem) -> bool:
@@ -107,10 +116,16 @@ class InventoryView:
     data_update = "Item updated successfully"
     data_in = "Stock received"
     data_out = "Stock issued"
+    data_adjust = "Stock corrected"
+    data_repeat = "This was already recorded"
 
     def get_all_extract(self, params: GetAll, scope: TenantScope):
+        low = Case(
+            When(minimum_quantity__isnull=False, quantity__lte=F("minimum_quantity"), then=Value(True)),
+            default=Value(False), output_field=BooleanField(),
+        )
         queryset = apply_list_params(
-            _visible(scope).order_by("name", "pk"), params, search_fields=("name", "place")
+            _visible(scope).annotate(is_low=low).order_by("name", "pk"), params, search_fields=("name", "place")
         )
         found, meta = paginate(queryset.values_list("pk", flat=True), params)
         return success_response(self.data_get, {"data": _rows(found, params.values), **meta})
@@ -126,12 +141,16 @@ class InventoryView:
             society = lock_society(scope, params.society_id)
             item = InventoryItem.objects.create(society=society, **params.values)
             _audit("inventory_item_added", item, actor, new={"name": item.name})
+            item.refresh_from_db()
+            _tell_if_low(item)
         return success_response(self.data_create, _rows([item.pk])[0], status.HTTP_201_CREATED)
 
     def update_extract(self, changes: dict, scope: TenantScope, actor, item_id: int):
         with transaction.atomic():
             item = self._locked(scope.society_ids, item_id)
             old = {name: getattr(item, name) for name, value in changes.items() if getattr(item, name) != value}
+            if "unit" in old and InventoryTransaction.objects.filter(item=item).exists():
+                raise Conflict(Constants.inventory_unit_used)
             if old:
                 for name in old:
                     setattr(item, name, changes[name])
@@ -145,11 +164,20 @@ class InventoryView:
                     _tell_if_low(item)
         return success_response(self.data_update, _rows([item.pk])[0])
 
-    def move_extract(self, params, scope: TenantScope, actor, item_id: int, direction: str):
+    def move_extract(self, params, key: str, scope: TenantScope, actor, item_id: int, direction: str):
         """`scope` is narrowed to who may receive, or to who may issue."""
+        if not key:
+            raise ValidationError({"Idempotency-Key": "Send this header, at most 80 characters"})
         societies = full_societies(scope) | recording_societies(scope)
+        asked = f"{item_id}:{direction}:{request_digest(key, params)}"
+        digest = hashlib.sha256(asked.encode()).hexdigest()
         with transaction.atomic():
             item = self._locked(societies, item_id)
+            earlier = InventoryTransaction.objects.filter(society=item.society, idempotency_key=key).first()
+            if earlier:
+                if earlier.request_hash != digest or earlier.recorded_by_id != actor.pk:
+                    raise Conflict(Constants.request_key_reused)
+                return success_response(self.data_repeat, _rows([item.pk])[0])
             if not item.is_active:
                 raise Conflict(Constants.inventory_inactive)
             asset = None
@@ -157,22 +185,48 @@ class InventoryView:
                 asset = Asset.objects.filter(pk=params.asset_id, society_id=item.society_id).first()
                 if asset is None:
                     raise Http404
+                if not asset.is_active:
+                    raise Conflict(Constants.asset_inactive)
+            if item.society_id not in full_societies(scope) and not (asset or params.note):
+                raise ValidationError({"note": "Say what it was used for, or name the asset"})
             change = params.quantity if direction == Direction.IN else -params.quantity
-            if item.quantity + change < 0:
-                raise Conflict(Constants.inventory_not_enough)
-            item.quantity += change
-            item.save(update_fields=["quantity", "updated_at"])
-            row = InventoryTransaction.objects.create(
-                society=item.society, item=item, direction=direction, quantity=params.quantity,
-                balance_after=item.quantity, note=params.note, asset=asset, recorded_by=actor,
+            self._record(
+                item, change, actor, note=params.note, asset=asset, idempotency_key=key, request_hash=digest
             )
-            _audit(
-                f"inventory_stock_{direction}", item, actor,
-                new={"quantity": str(params.quantity), "balance": str(item.quantity), "transaction": row.pk},
-            )
-            _tell_if_low(item)
         message = self.data_in if direction == Direction.IN else self.data_out
         return success_response(message, _rows([item.pk])[0], status.HTTP_201_CREATED)
+
+    def adjust_extract(self, params, scope: TenantScope, actor, item_id: int):
+        """A stock count: the quantity found replaces the recorded one. `scope` is who may manage."""
+        with transaction.atomic():
+            item = self._locked(scope.society_ids, item_id)
+            if not item.is_active:
+                raise Conflict(Constants.inventory_inactive)
+            change = params.quantity - item.quantity
+            if not change:
+                raise Conflict(Constants.inventory_no_change)
+            self._record(item, change, actor, note=params.note, is_adjustment=True)
+        return success_response(self.data_adjust, _rows([item.pk])[0], status.HTTP_201_CREATED)
+
+    @staticmethod
+    def _record(item: InventoryItem, change: Decimal, actor, **fields) -> None:
+        """One transaction on a locked item."""
+        if item.quantity + change < 0:
+            raise Conflict(Constants.inventory_not_enough)
+        if item.quantity + change > MOST:
+            raise Conflict(Constants.inventory_too_much)
+        item.quantity += change
+        item.save(update_fields=["quantity", "updated_at"])
+        direction = Direction.IN if change > 0 else Direction.OUT
+        row = InventoryTransaction.objects.create(
+            society=item.society, item=item, direction=direction, quantity=abs(change),
+            balance_after=item.quantity, recorded_by=actor, **fields,
+        )
+        _audit(
+            f"inventory_stock_{'adjust' if row.is_adjustment else direction}", item, actor,
+            new={"quantity": str(row.quantity), "balance": str(item.quantity), "transaction": row.pk},
+        )
+        _tell_if_low(item)
 
     def transactions_extract(self, params: GetAll, scope: TenantScope):
         queryset = apply_list_params(
@@ -181,8 +235,11 @@ class InventoryView:
             ),
             params, search_fields=("item__name", "note"),
         )
-        found, meta = paginate(queryset.values(*TRANSACTION_COLUMNS), params)
-        data = money_rows(list(found), TRANSACTION_COLUMNS, params.values)
+        fields = [column for column in TRANSACTION_COLUMNS if column != "recorded_by__name"]
+        found, meta = paginate(queryset.values(*fields, "recorded_by_id"), params)
+        rows = list(found)
+        shown_names(rows, ("recorded_by",))
+        data = money_rows(rows, TRANSACTION_COLUMNS, params.values)
         return success_response(self.data_get, {"data": data, **meta})
 
     @staticmethod

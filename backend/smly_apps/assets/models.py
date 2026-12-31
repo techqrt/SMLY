@@ -48,6 +48,8 @@ class AssetMaintenance(SocietyScopedModel):
     marked_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
+    follows = models.ForeignKey("self", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    """The job whose completion or cancellation made this one."""
     cancelled_at = models.DateTimeField(null=True, blank=True)
     reminded_at = models.DateTimeField(null=True, blank=True)
 
@@ -99,7 +101,16 @@ class InventoryTransaction(SocietyScopedModel):
     note = models.CharField(max_length=300, blank=True, default="")
     asset = models.ForeignKey(Asset, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
     recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    is_adjustment = models.BooleanField(default=False)
+    """A correction to a counted quantity, not stock received or used."""
+    idempotency_key = models.CharField(max_length=80, blank=True, default="")
+    request_hash = models.CharField(max_length=64, blank=True, default="")
 
     class Meta:
         db_table = "inventory_transactions"
         indexes = [models.Index(fields=["item", "-created_at"], name="inventory_history")]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["society", "idempotency_key"], condition=~Q(idempotency_key=""), name="inventory_key"
+            )
+        ]

@@ -4,6 +4,8 @@
 
 ## Log
 
+- 2026-12-31: M18 gaps fixed (ADR 122, migration `assets/0003`), 747 tests pass, retested live. Committed on `Rayyan`. Next: M19 break tests.
+- 2026-12-31: M18 break tests run live: 13 gaps recorded in `TEST.md`, no code changed. Gap 1: stock-in can return 500. Next: the user's decision on the fixes.
 - 2026-12-31: M17 gaps fixed (ADR 121, migrations `amenities/0002`, `gate_operations/0003`), 741 tests pass, retested live. Committed on `Rayyan`. Next: M18 break tests.
 - 2026-12-31: M17 break tests run live: 14 gaps recorded in `TEST.md`, no code changed. Gap 1: a blank plate opens the gate. Next: the user's decision on the fixes.
 - 2026-12-31: M16 gaps fixed (ADR 120, migration `documents/0002`), 730 tests pass, retested live. Committed on `Rayyan`. Next: M17 break tests.

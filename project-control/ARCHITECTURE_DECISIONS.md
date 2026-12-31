@@ -417,3 +417,13 @@ archive, with access limited and audited.
 - An amenity change that strands upcoming bookings needs `confirm=true`; they stay unless cancelled.
 - Fund and charge category are copied onto the booking with the fee.
 - A bike goes on a bike slot and nothing else does; a vehicle holds one slot.
+
+## ADR 122 — Asset and stock safeguards (2026-12-31, user approved)
+- Staff mark only jobs due within 30 days, dated at most 7 days back; admins are told and may
+  reopen. Reopening cancels the job that followed, unless that one is already done.
+- Cancelling one turn of a repeating job keeps the series; `stop_series=true` ends it.
+- Disposing of an asset cancels its open jobs after `confirm=true`.
+- One asset in use per serial number, or per name and place without one; one open job per title.
+- Stock-in and stock-out require an `Idempotency-Key`. A count is a separate admin adjustment
+  with a reason. An item's unit is fixed once stock has moved.
+- Overdue jobs are reminded weekly.

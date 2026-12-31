@@ -2167,42 +2167,97 @@ bill.
 
 | API | OK | Refused | Invalid |
 |---|---|---|---|
-| GET `assets/` | **no** | yes | **no** |
-| POST `assets/` | yes | yes | **no** |
-| GET `assets/{asset_id}/` | yes | yes | **no** |
-| PATCH `assets/{asset_id}/` | **no** | yes | **no** |
-| DELETE `assets/{asset_id}/` | yes | **no** | **no** |
+| GET `assets/` | yes | yes | yes |
+| POST `assets/` | yes | yes | yes |
+| GET `assets/{asset_id}/` | yes | yes | yes |
+| PATCH `assets/{asset_id}/` | yes | yes | yes |
+| DELETE `assets/{asset_id}/` | yes | yes | yes |
 | POST `assets/{asset_id}/maintenance/` | yes | yes | yes |
-| GET `assets/{asset_id}/maintenance-history/` | yes | **no** | **no** |
-| POST `assets/{asset_id}/maintenance/{maintenance_id}/cancel/` | yes | yes | **no** |
+| GET `assets/{asset_id}/maintenance-history/` | yes | yes | yes |
+| POST `assets/{asset_id}/maintenance/{maintenance_id}/cancel/` | yes | yes | yes |
 | POST `assets/{asset_id}/maintenance/{maintenance_id}/done/` | yes | yes | yes |
-| GET `assets/categories/` | **no** | **no** | **no** |
-| POST `assets/categories/` | yes | **no** | **no** |
-| PATCH `assets/categories/{category_id}/` | **no** | **no** | **no** |
+| GET `assets/categories/` | yes | yes | yes |
+| POST `assets/categories/` | yes | yes | yes |
+| PATCH `assets/categories/{category_id}/` | yes | yes | yes |
 
-1. [ ] Marked done without doing it
-2. [ ] Repeating job cancelled and never recreated
-3. [ ] Asset disposed with jobs pending
-4. [ ] Duplicate assets
-5. [ ] Due reminders ignored for months
+1. [x] Marked done without doing it
+2. [x] Repeating job cancelled and never recreated
+3. [x] Asset disposed with jobs pending
+4. [x] Duplicate assets
+5. [x] Due reminders ignored for months
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | **Gap 3:** staff marked a job due in 90 days done with no note, and another with a date in year 1. Admins are not told and it cannot be undone. |
+| 2 | **Gap 4:** cancelling a repeating job ends the series without a word, and a job's date cannot be changed. |
+| 3 | No reminder is sent for a disposed asset. **Gap 5:** its jobs stay open and staff can still mark them done. |
+| 4 | **Gap 6:** the same name and serial number twice, and five on a repeated tap. |
+| 5 | **Gap 7:** one reminder, then nothing 120 days later, and no overdue mark. |
 
 ### Inventory
 
 | API | OK | Refused | Invalid |
 |---|---|---|---|
-| GET `assets/inventory/` | yes | yes | **no** |
+| GET `assets/inventory/` | yes | yes | yes |
 | POST `assets/inventory/` | yes | yes | yes |
-| GET `assets/inventory/{item_id}/` | **no** | yes | **no** |
-| PATCH `assets/inventory/{item_id}/` | yes | **no** | **no** |
+| GET `assets/inventory/{item_id}/` | yes | yes | yes |
+| PATCH `assets/inventory/{item_id}/` | yes | yes | yes |
 | POST `assets/inventory/{item_id}/stock-in/` | yes | yes | yes |
 | POST `assets/inventory/{item_id}/stock-out/` | yes | yes | yes |
-| GET `assets/inventory/transactions/` | yes | yes | **no** |
+| GET `assets/inventory/transactions/` | yes | yes | yes |
 
-1. [ ] Request sent twice is recorded twice (no idempotency)
-2. [ ] Stock taken without recording
-3. [ ] Wrong unit, boxes versus pieces
-4. [ ] Low-stock alert once then forgotten
-5. [ ] Staff issue stock to themselves
+1. [x] Request sent twice is recorded twice (no idempotency)
+2. [x] Stock taken without recording
+3. [x] Wrong unit, boxes versus pieces
+4. [x] Low-stock alert once then forgotten
+5. [x] Staff issue stock to themselves
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | **Gap 8:** every repeat is recorded. Stock never went below zero, also with eight issues at once. |
+| 2 | **Gap 9:** there is no stock count or adjustment; a loss looks like an ordinary issue. |
+| 3 | **Gap 10:** changing boxes to pieces relabels the quantity and the whole history. |
+| 4 | Pass: told once as it falls, and again only after a top-up above the minimum. **Gap 11:** an item added already low is not announced, and low items cannot be listed. |
+| 5 | **Gap 12:** housekeeping staff issued all the stock with no note; admins were not told. Staff who leave lose access at once. |
+
+M18 totals: about 640 live requests, every API tried as OK, refused and invalid, one 500 (gap 1).
+Other societies got 403 or 404, guards and residents got 403, and staff saw no costs. The assets
+tests (10) pass.
+
+**Gaps found:**
+
+1. **Server error on large stock (500).** The eleventh receipt of 999999999 overflows the quantity.
+2. `doneBy`, `markedBy` and `recordedBy` show the account name another society typed.
+3. A job can be marked done far early or with any past date, admins are not told and there is no
+   undo. The next job is dated from it, also in year 1.
+4. Cancelling a repeating job ends the series silently; a job's date cannot be edited.
+5. Disposing an asset leaves its jobs open; they can still be marked done (the series then ends),
+   and stock can still be issued against it.
+6. Duplicate assets (same serial number) and duplicate open jobs are accepted, also on a double tap.
+7. A due job is reminded once. There is no overdue mark and no list of due jobs across assets.
+8. A stock request sent twice is recorded twice; `Idempotency-Key` is ignored.
+9. There is no way to record a stock count or correction with its reason.
+10. An item's unit can be changed after stock has moved, which relabels the history.
+11. An item added below its minimum is not announced, and there is no low-stock filter.
+12. Staff can issue any quantity with no note or asset.
+13. Due dates of year 1 or 9999, a future purchase date and a warranty ending before purchase are
+    accepted.
+
+**Fixed (ADR 122, 2026-12-31), all thirteen:** stock cannot pass the largest quantity (409);
+names are the society's own; staff mark only jobs due within 30 days, dated at most 7 days back,
+admins are told and can reopen; cancelling a repeating job keeps the series unless `stop_series`,
+and open jobs can be edited; disposal cancels open jobs after `confirm=true` and nothing more is
+recorded against the asset; one asset in use per serial number (without one, per name and place)
+and one open job per title; weekly reminders, `isOverdue`, `GET assets/maintenance/overdue/`;
+`Idempotency-Key` required on stock-in and stock-out; `inventory/{id}/adjust/` with a reason; the
+unit is fixed once stock has moved; a new low item is told and `isLow` filters; staff name a
+reason or an asset; dates are bounded.
+
+Checks after the fix: 747 tests pass. Live retest of about 800 requests with no 500 and no
+traceback; the data migration tried on an old-style row.
+
+Left as it is: admins are not held to the staff date limits; assets and jobs already duplicated
+stay; a low item is told once until topped up.
 
 ## M19
 

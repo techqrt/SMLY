@@ -44,3 +44,14 @@ class StockRequest:
     quantity: Decimal
     note: str
     asset_id: int | None
+
+
+@dataclass
+class CancelJobRequest:
+    stop_series: bool
+
+
+@dataclass
+class AdjustRequest:
+    quantity: Decimal
+    note: str

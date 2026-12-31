@@ -1,6 +1,8 @@
 import datetime as dt
 from unittest import mock
 
+from django.utils import timezone
+
 from smly_apps.assets.models import AssetMaintenance
 from smly_apps.assets.tasks import remind_due_maintenance
 from smly_apps.complaints.tests.test_complaints import ComplaintTestCase
@@ -53,6 +55,11 @@ class AssetTests(ComplaintTestCase):
         self.assertEqual((following["doneOn"], following["everyMonths"]), (None, 3))
         self.assertGreater(following["dueOn"], (self.now + dt.timedelta(days=80)).isoformat())
         self.assertEqual(self.done(following, action="cancel")["cancelledAt"] is None, False)
+        # Cancelling one turn keeps the series; stopping it is asked for.
+        after = self.history()[0]
+        self.assertIsNone(after["doneOn"])
+        self.done(after, action="cancel", stop_series=True)
+        self.assertEqual(sum(1 for r in self.history() if not (r["doneOn"] or r["cancelledAt"])), 0)
 
     def test_staff_read_without_costs_and_mark_done(self):
         row = self.schedule()
@@ -78,20 +85,57 @@ class AssetTests(ComplaintTestCase):
             self.done(row, user, 403)
         self.register(society_id=self.blue.pk, expected=404)
         self.register(category_id=999999, expected=404)
-        self.schedule(expected=404, work_order_id=999999)
+        self.schedule(expected=404, work_order_id=999999, title="Linked")
         self.done(row, expected=400, done_on="2099-01-01")
-        self.ap(self.admin, "delete", f"{self.asset}/")
+        self.ap(self.admin, "delete", f"{self.asset}/?confirm=true")
         self.schedule(409)
 
-    def test_reminders_are_sent_once(self):
+    def test_reminders_repeat_weekly(self):
         self.schedule()
-        self.schedule(due=30)
+        self.schedule(due=30, title="Ropes")
         self.assertEqual(remind_due_maintenance(), 1)
         self.assertEqual(remind_due_maintenance(), 0)
         self.assertEqual(
             list(Notification.objects.filter(event="asset_maintenance_due").values_list("user_id", flat=True)),
             [self.admin.pk],
         )
+        AssetMaintenance.objects.update(reminded_at=timezone.now() - dt.timedelta(days=7))
+        self.assertEqual(remind_due_maintenance(), 1)
+        self.assertTrue(
+            Notification.objects.filter(event="asset_maintenance_due", title__startswith="Overdue").exists()
+        )
+
+    def test_staff_dates_and_reopening(self):
+        far = self.schedule(due=60, title="Far")
+        self.done(far, self.worker, 409)
+        row = self.schedule(every_months=1, due=-10)
+        overdue = self.ap(self.worker, "get", "maintenance/overdue/")["data"]
+        self.assertEqual([r["maintenanceId"] for r in overdue], [row["maintenanceId"]])
+        self.assertNotIn("cost", overdue[0])
+        self.done(row, self.worker, 400, done_on=(self.now - dt.timedelta(days=8)).isoformat())
+        self.done(row, self.worker)
+        self.assertTrue(Notification.objects.filter(event="asset_maintenance_done", user=self.admin).exists())
+        self.done(row, self.worker, 403, action="reopen")
+        self.assertIsNone(self.done(row, action="reopen")["doneOn"])
+        open_jobs = [r for r in self.history() if not (r["doneOn"] or r["cancelledAt"])]
+        self.assertEqual(len(open_jobs), 2)
+        path = f"{self.asset}/maintenance/{row['maintenanceId']}/"
+        moved = (self.now + dt.timedelta(days=3)).isoformat()
+        self.assertEqual(self.ap(self.admin, "patch", path, {"due_on": moved})["dueOn"], moved)
+        self.ap(self.admin, "patch", path, {"due_on": "0001-01-01"}, 400)
+
+    def test_duplicates_dates_and_disposal(self):
+        self.register(expected=409)
+        self.register(serial_number="S1", name="Pump")
+        self.register(serial_number="s1", name="Other", expected=409)
+        self.register(name="Gate", bought_on="2099-01-01", expected=400)
+        self.register(name="Gate", bought_on="2020-01-01", warranty_until="2019-01-01", expected=400)
+        row = self.schedule()
+        self.schedule(409)
+        self.ap(self.admin, "delete", f"{self.asset}/", expected=409)
+        self.ap(self.admin, "delete", f"{self.asset}/?confirm=true")
+        self.done(row, expected=409)
+        self.done(row, self.worker, 409)
 
     def test_a_reminder_that_cannot_be_stored_is_tried_again(self):
         self.schedule()
