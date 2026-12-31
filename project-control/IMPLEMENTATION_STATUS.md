@@ -1,9 +1,11 @@
 # Implementation Status
 
-**Active module:** `TEST.md` break tests, M07 tested and fixed (ADR 111), committed on `Rayyan` · **Next:** M08 tested and fixed (ADR 112), committed on `Rayyan`; M09 tested and fixed (ADR 113), committed on `Rayyan`; M10 tested and fixed 2026-12-30 (ADR 114), committed on `Rayyan`; M11 tested and fixed 2026-12-30 (ADR 115), committed on `Rayyan`; M12 tested and fixed 2026-12-30 (ADR 116), committed on `Rayyan`; M13 tested and fixed 2026-12-30 (ADR 117), committed on `Rayyan`; M14 tested and fixed 2026-12-30 (ADR 118), committed on `Rayyan`; open items in `STILL_OPEN.md`; M08 test-mode run still open
+**Active module:** `TEST.md` break tests, M07 tested and fixed (ADR 111), committed on `Rayyan` · **Next:** M08 tested and fixed (ADR 112), committed on `Rayyan`; M09 tested and fixed (ADR 113), committed on `Rayyan`; M10 tested and fixed 2026-12-30 (ADR 114), committed on `Rayyan`; M11 tested and fixed 2026-12-30 (ADR 115), committed on `Rayyan`; M12 tested and fixed 2026-12-30 (ADR 116), committed on `Rayyan`; M13 tested and fixed 2026-12-30 (ADR 117), committed on `Rayyan`; M14 tested and fixed 2026-12-30 (ADR 118), committed on `Rayyan`; M15 tested and fixed 2026-12-31 (ADR 119), committed on `Rayyan`; open items in `STILL_OPEN.md`; M08 test-mode run still open
 
 ## Log
 
+- 2026-12-31: M15 gaps fixed (ADR 119, migration `community/0003`), 722 tests pass, retested live. Committed on `Rayyan`. Next: M16 break tests.
+- 2026-12-31: M15 break tests run live: 13 gaps recorded in `TEST.md`, no code changed. Gap 1 lets one event edit break a society's event list. Next: the user's decision on the fixes.
 - 2026-12-30: M14 gaps fixed (ADR 118, migration `notifications/0004`), 710 tests pass, retested live. Committed on `Rayyan`. Next: M15 break tests.
 - 2026-12-30: M14 break tests run live: 14 gaps recorded in `TEST.md`, no code changed. Gap 1 is an account takeover through society mail servers. Next: the user's decision on the fixes.
 

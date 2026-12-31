@@ -13,7 +13,7 @@ society and added at onboarding. In the database, encrypted, not in server env f
 | Email (SMTP) | Yes | Society admin | A send to a real mail server |
 | SMS | Yes (account details) | Society admin | **Provider not chosen; no sender code.** Template approval: confirm with the provider |
 | WhatsApp | Yes (account details) | Society admin | **Provider not chosen; no sender code.** Template approval: confirm with the provider |
-| OTP codes | Society account, else RWP's | Admin or RWP | Needs `OTP_SENDER=smly_apps.notifications.otp.AccountOtpSender` and a working SMS or email account |
+| OTP codes | RWP's account only | RWP | Needs `OTP_SENDER=smly_apps.notifications.otp.AccountOtpSender` and a working SMS or email account |
 | Push (Firebase) | No, one for the platform | Server setup | Service-account key; decide whether per society is needed |
 
 Not built:
@@ -32,5 +32,5 @@ To decide:
 - A deactivated society: RWP cannot read its bills or record cash until reactivating.
 - One-off bill creation and stock in/out have no idempotency key.
 - No limit on how often a guard raises an emergency. Uploaded files are not virus-scanned.
-- Break tests in `TEST.md`: M00 to M02 done; M03 done; M04 done; M05 tested and fixed; M06 tested and fixed; M07 tested and fixed; M08 tested and fixed; M09 tested and fixed; M10 tested and fixed; M11 tested and fixed; M12 tested and fixed; M13 tested and fixed; M14 tested and fixed; M15 onwards not started.
+- Break tests in `TEST.md`: M00 to M02 done; M03 done; M04 done; M05 tested and fixed; M06 tested and fixed; M07 tested and fixed; M08 tested and fixed; M09 tested and fixed; M10 tested and fixed; M11 tested and fixed; M12 tested and fixed; M13 tested and fixed; M14 tested and fixed; M15 tested and fixed; M16 onwards not started.
 - Production checks: the unticked lines in `RELEASE_CHECKLIST.md`.

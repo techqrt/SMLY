@@ -27,6 +27,10 @@ class Post(SocietyScopedModel):
     ends_at = models.DateTimeField(null=True, blank=True)
     place = models.CharField(max_length=150, blank=True, default="")
     notified = models.BooleanField(default=False)
+    edited_at = models.DateTimeField(null=True, blank=True)
+    """Last change to what a reader sees, after publishing."""
+    idempotency_key = models.CharField(max_length=80, blank=True, default="")
+    request_hash = models.CharField(max_length=64, blank=True, default="")
     published_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
     removed_at = models.DateTimeField(null=True, blank=True)
     """Removed, or for an event cancelled."""
@@ -36,7 +40,11 @@ class Post(SocietyScopedModel):
         constraints = [
             models.UniqueConstraint(
                 fields=["society", "number"], condition=Q(kind="notice"), name="community_posts_notice_number"
-            )
+            ),
+            models.UniqueConstraint(
+                fields=["society", "kind", "published_by", "idempotency_key"],
+                condition=~Q(idempotency_key=""), name="community_posts_key",
+            ),
         ]
         indexes = [models.Index(fields=["society", "kind", "-created_at"], name="community_posts_list")]
 
@@ -85,6 +93,15 @@ class Poll(SocietyScopedModel):
     closes_at = models.DateTimeField()
     closed_at = models.DateTimeField(null=True, blank=True)
     """Set when closed by hand before its time."""
+    close_reason = models.CharField(max_length=300, blank=True, default="")
+    withdrawn_at = models.DateTimeField(null=True, blank=True)
+    """A mistaken poll: residents no longer see it."""
+    withdrawn_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    withdraw_reason = models.CharField(max_length=300, blank=True, default="")
+    idempotency_key = models.CharField(max_length=80, blank=True, default="")
+    request_hash = models.CharField(max_length=64, blank=True, default="")
     closed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
@@ -92,6 +109,12 @@ class Poll(SocietyScopedModel):
 
     class Meta:
         db_table = "polls"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["society", "published_by", "idempotency_key"],
+                condition=~Q(idempotency_key=""), name="polls_key",
+            )
+        ]
         indexes = [models.Index(fields=["society", "-created_at"], name="polls_list")]
 
 

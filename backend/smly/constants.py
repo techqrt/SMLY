@@ -159,6 +159,8 @@ class Constants:
     community_post_removed = "This post has been removed"
     community_event_closed = "This event no longer takes replies"
     community_file_limit = "A post can have at most 5 files"
+    community_event_over = "This event is over"
+    poll_withdrawn = "This poll was already withdrawn"
     poll_closed = "This poll is closed"
     poll_voted = "This flat has already voted"
     parking_slot_held = "This slot is already allocated"

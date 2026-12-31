@@ -70,7 +70,7 @@ def _open(meeting: Meeting) -> Meeting:
 
 def _local(values: dict, zone) -> None:
     for name in ("starts_at", "ends_at"):
-        if values.get(name):
+        if values.get(name) and values[name].tzinfo is None:
             values[name] = values[name].replace(tzinfo=zone)
 
 

@@ -42,7 +42,7 @@ def _posts(scope: TenantScope, user, kind: str, query: Q) -> QuerySet:
 def visible_polls(scope: TenantScope, user) -> QuerySet:
     query = Q(society_id__in=full_societies(scope))
     for row in _homes(scope, user):
-        query |= _addressed(row)
+        query |= _addressed(row) & Q(withdrawn_at__isnull=True)
     return Poll.objects.filter(query)
 
 

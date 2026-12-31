@@ -1880,56 +1880,109 @@ real mail server on the pinned address, the socket badge update.
 
 | API | OK | Refused | Invalid |
 |---|---|---|---|
-| GET `community/announcements/` | yes | yes | **no** |
-| POST `community/announcements/` | yes | yes | **no** |
-| GET `community/announcements/{post_id}/` | yes | yes | **no** |
-| PATCH `community/announcements/{post_id}/` | yes | **no** | **no** |
-| DELETE `community/announcements/{post_id}/` | **no** | **no** | **no** |
-| POST `community/announcements/{post_id}/files/` | **no** | **no** | **no** |
-| GET `community/announcements/{post_id}/files/{file_id}/` | **no** | **no** | **no** |
-| DELETE `community/announcements/{post_id}/files/{file_id}/` | **no** | **no** | **no** |
-| GET `community/community-files/{token}/` | yes | yes | **no** |
-| GET `community/events/` | **no** | **no** | **no** |
-| POST `community/events/` | yes | **no** | yes |
-| GET `community/events/{post_id}/` | yes | **no** | **no** |
-| PATCH `community/events/{post_id}/` | **no** | **no** | yes |
-| DELETE `community/events/{post_id}/` | yes | **no** | **no** |
-| POST `community/events/{post_id}/files/` | **no** | **no** | **no** |
-| GET `community/events/{post_id}/files/{file_id}/` | **no** | **no** | **no** |
-| DELETE `community/events/{post_id}/files/{file_id}/` | **no** | **no** | **no** |
-| GET `community/events/{post_id}/replies/` | yes | yes | **no** |
+| GET `community/announcements/` | yes | yes | yes |
+| POST `community/announcements/` | yes | yes | yes |
+| GET `community/announcements/{post_id}/` | yes | yes | yes |
+| PATCH `community/announcements/{post_id}/` | yes | yes | yes |
+| DELETE `community/announcements/{post_id}/` | yes | yes | yes |
+| POST `community/announcements/{post_id}/files/` | yes | yes | yes |
+| GET `community/announcements/{post_id}/files/{file_id}/` | yes | yes | yes |
+| DELETE `community/announcements/{post_id}/files/{file_id}/` | yes | yes | yes |
+| GET `community/community-files/{token}/` | yes | yes | yes |
+| GET `community/events/` | yes | yes | yes |
+| POST `community/events/` | yes | yes | yes |
+| GET `community/events/{post_id}/` | yes | yes | yes |
+| PATCH `community/events/{post_id}/` | yes | yes | yes |
+| DELETE `community/events/{post_id}/` | yes | yes | yes |
+| POST `community/events/{post_id}/files/` | yes | yes | yes |
+| GET `community/events/{post_id}/files/{file_id}/` | yes | yes | yes |
+| DELETE `community/events/{post_id}/files/{file_id}/` | yes | yes | yes |
+| GET `community/events/{post_id}/replies/` | yes | yes | yes |
 | POST `community/events/{post_id}/reply/` | yes | yes | yes |
-| GET `community/notices/` | **no** | **no** | **no** |
-| POST `community/notices/` | yes | **no** | **no** |
-| GET `community/notices/{post_id}/` | yes | yes | **no** |
-| PATCH `community/notices/{post_id}/` | **no** | **no** | yes |
-| DELETE `community/notices/{post_id}/` | yes | **no** | **no** |
+| GET `community/notices/` | yes | yes | yes |
+| POST `community/notices/` | yes | yes | yes |
+| GET `community/notices/{post_id}/` | yes | yes | yes |
+| PATCH `community/notices/{post_id}/` | yes | yes | yes |
+| DELETE `community/notices/{post_id}/` | yes | yes | yes |
 | POST `community/notices/{post_id}/files/` | yes | yes | yes |
-| GET `community/notices/{post_id}/files/{file_id}/` | yes | yes | **no** |
-| DELETE `community/notices/{post_id}/files/{file_id}/` | yes | yes | **no** |
+| GET `community/notices/{post_id}/files/{file_id}/` | yes | yes | yes |
+| DELETE `community/notices/{post_id}/files/{file_id}/` | yes | yes | yes |
 
-1. [ ] Wrong wing chosen, private notice seen widely
-2. [ ] Event cancelled but reminders or memories remain
-3. [ ] Attendance replied for a flat by a child
-4. [ ] Edited notice after people read it
-5. [ ] Past start time or end before start
+1. [x] Wrong wing chosen, private notice seen widely
+2. [x] Event cancelled but reminders or memories remain
+3. [x] Attendance replied for a flat by a child
+4. [x] Edited notice after people read it
+5. [x] Past start time or end before start
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | Pass for another society's wing (404) and for the page and file link after correcting it. **Gap 4:** already queued push still goes to the wrong wing, and the inbox keeps it. |
+| 2 | Pass: replies are refused after cancelling. **Gap 4:** the "published" push still goes out. **Gap 8** for unannounced events. There are no event reminders. |
+| 3 | By design: anyone living in the flat answers, one answer per flat; the admin sees who. Ten at once gave one row. |
+| 4 | **Gap 7:** no marker and nobody told. Files can be swapped the same way. |
+| 5 | Pass on create. **Gaps 1, 2, 5 and 6.** |
 
 ### Polls
 
 | API | OK | Refused | Invalid |
 |---|---|---|---|
-| GET `community/polls/` | **no** | yes | **no** |
+| GET `community/polls/` | yes | yes | yes |
 | POST `community/polls/` | yes | yes | yes |
-| GET `community/polls/{poll_id}/` | yes | **no** | **no** |
+| GET `community/polls/{poll_id}/` | yes | yes | yes |
 | POST `community/polls/{poll_id}/close/` | yes | yes | yes |
-| GET `community/polls/{poll_id}/results/` | yes | yes | **no** |
+| GET `community/polls/{poll_id}/results/` | yes | yes | yes |
 | POST `community/polls/{poll_id}/vote/` | yes | yes | yes |
 
-1. [ ] One flat's two members race to vote
-2. [ ] Owner elsewhere and tenant disagree over who votes
-3. [ ] Live results sway late voters
-4. [ ] Poll closed early by the person who set it
-5. [ ] Tiny wing poll reveals who voted what
+1. [x] One flat's two members race to vote
+2. [x] Owner elsewhere and tenant disagree over who votes
+3. [x] Live results sway late voters
+4. [x] Poll closed early by the person who set it
+5. [x] Tiny wing poll reveals who voted what
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | Pass: ten votes at once from one flat, one counted. |
+| 2 | Pass: owners-only and residents-only polls let in exactly the right person. |
+| 3 | By design (approved plan): counts show while voting is open. |
+| 4 | **Gap 12.** The closing time and time closed are shown; no reason, nobody told. |
+| 5 | **Gap 13:** a one-flat wing shows that flat's choice. |
+
+M15 totals: about 950 live requests, every API tried as OK, refused and invalid. The only 500s came
+from gap 1. Other societies got 403 or 404, a moved-out resident lost access at once, uploads held
+the 5-file limit under 10 parallel requests, and 10 notices at once got 10 different numbers.
+The 15 community tests pass.
+
+**Gaps found:**
+
+1. **One edit breaks a society's events (urgent).** Changing an event's start to year 1 answers 500
+   but saves. From then on the event list is 500 for its admins and residents, and the event cannot
+   be opened, fixed or cancelled through the API.
+2. A time sent with a zone is read as India time: `10:00Z` is stored as 10:00 IST, 5.5 hours early
+   (events and poll closing). Meetings use the same field (from code, not run).
+3. `publishedBy` and `repliedBy` show the account name another society typed (posts, replies, polls).
+4. A removed notice, a notice whose wing was corrected, and a cancelled event are still pushed as
+   "published" by the next sweep, and stay in the inbox.
+5. Moving an event or changing its place tells nobody, and old replies keep counting.
+6. An event can be moved into the past, and one already over can be cancelled.
+7. An edited notice shows no sign of it.
+8. Cancelling an event published with `notify=false` does not tell the flats that replied.
+9. An announcement with a past `shows_until` is accepted and notifies everyone of something none
+   can open.
+10. A double press publishes five announcements or polls, each notifying everyone.
+11. A poll published by mistake cannot be removed or corrected.
+12. A publisher can close a poll early with no reason, and nobody is told.
+13. A poll to a one-flat wing reveals that flat's vote.
+
+**Fixed (ADR 119, 2026-12-31), all thirteen:** years outside 2000 to 2100 are refused and edited
+times must be ahead; a stated timezone is kept (meetings too); names are as this society typed
+them; removing, cancelling or moving to another wing stops unsent messages and, where the reader
+loses access, hides the entry; a moved event is announced; a finished event cannot be moved or
+cancelled; `editedAt` shows, with `notify` on edit; cancelling tells repliers of an unannounced
+event; a past `shows_until` is refused; `Idempotency-Key` on posts and polls; `polls/{id}/withdraw/`;
+closing early takes a reason and is announced; a poll needs 3 eligible flats and hides counts
+until 3 have voted.
+
+Checks after the fix: 722 tests pass. Live retest with no 500 and no traceback.
 
 ## M16
 

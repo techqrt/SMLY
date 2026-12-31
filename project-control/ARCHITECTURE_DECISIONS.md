@@ -384,3 +384,17 @@ archive, with access limited and audited.
 - Accounts have a test send, and admins are told once a day when sending fails.
 - Templates name a known event and only its placeholders. Devices are removed at sign-out.
 - Mail connects to the address that was checked, with TLS still verifying the host name.
+
+## ADR 119 — Community safeguards (2026-12-31, user approved)
+- Typed times are limited to 2000 to 2100: a year-1 time saved as a date the database could not
+  read back. A time without a zone is the society's clock; a stated zone is kept.
+- Removing or cancelling a post, or changing its wings, stops unsent messages; entries are hidden
+  from those who can no longer see it. Unsent messages take the corrected words.
+- A moved event or a changed place is announced. A finished event keeps its time and place and
+  cannot be cancelled.
+- Edits show `editedAt`; other edits are announced only with `notify=true`. This replaces "edits
+  do not notify again" in the M15 plan.
+- Optional `Idempotency-Key` on posts and polls.
+- A mistaken poll is withdrawn with a reason; closing early takes a reason and is announced.
+- A poll needs 3 flats that may vote, and counts stay hidden until 3 have voted. This limits the
+  live results the M15 plan accepted.
