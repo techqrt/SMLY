@@ -18,11 +18,14 @@ from smly_apps.access.permission_registry import Perm
 from smly_apps.accounts.models.user import User
 from smly_apps.audit.models import AuditLog
 from smly_apps.audit.writer import redact
+from smly_apps.common.names import known_as
 from smly_apps.common.pagination import paginate
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
-from smly_apps.organizations.models import Organization
+from smly_apps.organizations.dates import zone_of
+from smly_apps.organizations.models import Organization, Society
 from smly_apps.organizations.settings_registry import effective_settings
+from smly_apps.organizations.views.society import visible_societies
 from smly_apps.system.dataclasses.request import ActivityQuery, AuditQuery, LogQuery
 
 SIGN_IN_ACTIONS = (
@@ -48,7 +51,8 @@ def _whole_organizations(scope: TenantScope) -> frozenset:
 def _narrow_to_society(scope: TenantScope, params: LogQuery) -> int | None:
     """The society asked for, by parameter or header. One the caller cannot read is not found."""
     society_id = params.society_id or scope.selected_society_id
-    if society_id and society_id not in scope.society_ids:
+    # RWP also reaches its deactivated societies, which are the ones likely to be looked into.
+    if society_id and not visible_societies(scope).filter(pk=society_id).exists():
         raise Http404
     return society_id
 
@@ -61,17 +65,25 @@ def _visible(scope: TenantScope) -> QuerySet:
     return AuditLog.objects.filter(query)
 
 
-def _between(queryset: QuerySet, scope: TenantScope, params: LogQuery) -> QuerySet:
-    """Dates are the organization's own days."""
+def _zone(scope: TenantScope, society_id: int | None) -> ZoneInfo:
+    """The society's own when one society is being read, otherwise the organization's."""
+    if society_id is None and not _whole_organizations(scope) and len(scope.society_ids) == 1:
+        society_id = next(iter(scope.society_ids))
+    if society_id:
+        return zone_of(Society.objects.select_related("organization").get(pk=society_id))
+    organization = Organization.objects.filter(pk__in=scope.organization_ids).order_by("pk").first()
+    return ZoneInfo(effective_settings(organization.settings)["timezone"])
+
+
+def _between(queryset: QuerySet, scope: TenantScope, params: LogQuery, society_id: int | None) -> QuerySet:
     if not (params.from_date or params.to_date):
         return queryset
-    organization = Organization.objects.filter(pk__in=scope.organization_ids).order_by("pk").first()
-    zone = effective_settings(organization.settings)["timezone"]
+    zone = _zone(scope, society_id)
     if params.from_date:
-        first = dt.datetime.combine(params.from_date, dt.time.min, ZoneInfo(zone))
+        first = dt.datetime.combine(params.from_date, dt.time.min, zone)
         queryset = queryset.filter(created_at__gte=first)
     if params.to_date:
-        after = dt.datetime.combine(params.to_date + dt.timedelta(days=1), dt.time.min, ZoneInfo(zone))
+        after = dt.datetime.combine(params.to_date + dt.timedelta(days=1), dt.time.min, zone)
         queryset = queryset.filter(created_at__lt=after)
     return queryset
 
@@ -79,6 +91,38 @@ def _between(queryset: QuerySet, scope: TenantScope, params: LogQuery) -> QueryS
 def _entry(row: dict, columns: dict) -> dict:
     return {
         public: redact(row[name]) if name in SECRET_VALUES else row[name] for name, public in columns.items()
+    }
+
+
+def _name_actors(rows: list, scope: TenantScope) -> None:
+    """RWP sees the account's name. A society sees the name it typed itself (ADR 035)."""
+    if _whole_organizations(scope):
+        return
+    by_society: dict = {}
+    for row in rows:
+        if row["actor_id"]:
+            by_society.setdefault(row["society_id"], []).append(row)
+    for society_id, found in by_society.items():
+        people = known_as(society_id, [row["actor_id"] for row in found])
+        for row in found:
+            row["actor__name"] = people[row["actor_id"]][0]
+
+
+def _person_names(users: list, scope: TenantScope, societies) -> dict:
+    """{user id: name} for sign-ins, which belong to no society of their own."""
+    if _whole_organizations(scope):
+        return dict(User.objects.filter(pk__in=users).values_list("pk", "name"))
+    home = dict(
+        Membership.objects.filter(user_id__in=users, society_id__in=societies, is_active=True)
+        .order_by("-society_id").values_list("user_id", "society_id")
+    )
+    by_society: dict = {}
+    for user, society_id in home.items():
+        by_society.setdefault(society_id, []).append(user)
+    return {
+        user: name
+        for society_id, found in by_society.items()
+        for user, (name, _) in known_as(society_id, found).items()
     }
 
 
@@ -93,12 +137,13 @@ class LogsView:
             "entity_type": params.record_type, "entity_id": params.record_id,
         }
         queryset = queryset.filter(**{name: value for name, value in wanted.items() if value})
-        return self._page(_between(queryset, scope, params), params, AUDIT_COLUMNS)
+        return self._page(_between(queryset, scope, params, society_id), scope, params, AUDIT_COLUMNS)
 
     def audit_entry_extract(self, scope: TenantScope, log_id: int) -> Response:
         row = _visible(scope).filter(pk=log_id).values(*DETAIL_COLUMNS).first()
         if row is None:
             raise Http404
+        _name_actors([row], scope)
         return success_response(self.data_get, _entry(row, DETAIL_COLUMNS))
 
     def activity_extract(self, params: ActivityQuery, scope: TenantScope) -> Response:
@@ -106,14 +151,12 @@ class LogsView:
         organizations = _whole_organizations(scope) if society_id is None else frozenset()
         societies = scope.restrict_to_permissions((Perm.audit_view,)).society_ids
         if society_id:
-            societies = societies & {society_id}
-            if not societies:
-                raise Http404
+            societies = frozenset({society_id})
         queryset = AuditLog.objects.filter(action__in=SIGN_IN_ACTIONS)
         queryset = queryset.filter(self._of(self._people(societies, organizations, params.person_id)))
         if params.action:
             queryset = queryset.filter(action=params.action)
-        queryset = _between(queryset, scope, params).order_by("-created_at", "-pk")
+        queryset = _between(queryset, scope, params, society_id).order_by("-created_at", "-pk")
         rows, meta = paginate(
             queryset.values(
                 "pk", "action", "actor_id", "entity_id", "new_values", "ip_address", "user_agent", "created_at"
@@ -121,7 +164,7 @@ class LogsView:
             params,
         )
         users = [row["actor_id"] or int(row["entity_id"]) for row in rows]
-        names = dict(User.objects.filter(pk__in=users).values_list("pk", "name"))
+        names = _person_names(users, scope, societies)
         data = [
             {
                 "logId": row["pk"], "action": row["action"], "userId": user, "userName": names.get(user, ""),
@@ -153,6 +196,7 @@ class LogsView:
             actor__isnull=True, entity_type=User._meta.label_lower, entity_id__in=as_text
         )
 
-    def _page(self, queryset: QuerySet, params: AuditQuery, columns: dict) -> Response:
+    def _page(self, queryset: QuerySet, scope: TenantScope, params: AuditQuery, columns: dict) -> Response:
         rows, meta = paginate(queryset.order_by("-created_at", "-pk").values(*columns), params)
+        _name_actors(rows, scope)
         return success_response(self.data_get, {"data": [_entry(row, columns) for row in rows], **meta})

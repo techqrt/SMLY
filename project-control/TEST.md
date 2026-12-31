@@ -2349,25 +2349,62 @@ Also seen, not counted: a visit that lapsed after 12 hours still reads `pending`
 
 | API | OK | Refused | Invalid |
 |---|---|---|---|
-| GET `super-admin/audit-logs/` | yes | yes | **no** |
-| GET `system/activity-logs/` | yes | yes | **no** |
+| GET `super-admin/audit-logs/` | yes | yes | yes |
+| GET `system/activity-logs/` | yes | yes | yes |
 | GET `system/audit-logs/` | yes | yes | yes |
-| GET `system/audit-logs/{log_id}/` | yes | yes | **no** |
+| GET `system/audit-logs/{log_id}/` | yes | yes | yes |
 
-1. [ ] Table grows for years and filters slow
-2. [ ] Society admin sees a member's sign-ins from private life
-3. [ ] Contact details visible inside old values
-4. [ ] Shared admin login makes entries meaningless
-5. [ ] Dates misread across timezones
+1. [x] Table grows for years and filters slow
+2. [x] Society admin sees a member's sign-ins from private life
+3. [x] Contact details visible inside old values
+4. [x] Shared admin login makes entries meaningless
+5. [x] Dates misread across timezones
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | Holds at 2,000,000 rows (777 MB): first pages and filters 0.2 s or less, page 15,000 0.5 s, sign-in list 0.3 s. |
+| 2 | As designed (M20 answer 2): an admin sees every sign-in of a current member, including ones from before they joined or for another society, with address and device. Past members are hidden. |
+| 3 | No password, token or code is stored. An emergency contact's name and phone sit in old and new values, readable by the same admin who can see the resident. |
+| 4 | Confirmed limit: two people on one login write entries with the same actor, address and device. |
+| 5 | Times are returned in UTC with `Z`. The date filter uses the organization's days, so a society in another timezone gets the wrong day (gap 8). |
 
 ### Backup status
 
 | API | OK | Refused | Invalid |
 |---|---|---|---|
-| GET `system/backup-status/` | yes | yes | **no** |
+| GET `system/backup-status/` | yes | yes | yes |
 
-1. [ ] Backup never configured and nobody looks
-2. [ ] Disk fills
-3. [ ] Encryption key lost
-4. [ ] Beat stopped so nothing runs or alerts
-5. [ ] Restore never practised
+1. [x] Backup never configured and nobody looks
+2. [x] Disk fills
+3. [x] Encryption key lost
+4. [x] Beat stopped so nothing runs or alerts
+5. [x] Restore never practised
+
+| # | Result (tested 2026-12-31) |
+|---|---|
+| 1 | Confirmed. With nothing set the daily task says "not configured", records nothing and tells nobody; only the status shows `overdue` (gap 6). |
+| 2 | A write that fails part way is recorded, told to RWP and leaves no file. A folder that cannot be created is neither recorded nor told (gap 5). No free-space check. |
+| 3 | Without the key nothing opens, with a clear message; an old key listed after a new one still works. Status says `configured` for an unusable key until a run fails (gap 7). |
+| 4 | Confirmed. After 3 days without a run `overdue` is true, but nobody is told (gap 6). |
+| 5 | A full drill passed: both databases and the uploads restored into empty targets, 109 tables with the same row counts, sign-in and a bill worked on the copy. Non-empty targets, a wrong key and a cut file were refused. |
+
+M20 totals: all 5 APIs called live for OK, refused and invalid cases, plus a backup and restore drill. A society admin could not read another society's entries. The 19 system tests pass. No product code changed.
+
+**Gaps found:**
+
+1. The audit and sign-in lists show a person's account name, which can be the one another society typed (`BlueOnlyName` shown to Green instead of Green's name).
+2. `to_date=9999-12-31` gives 500 on `system/audit-logs/`, `super-admin/audit-logs/` and `system/activity-logs/`.
+3. A society admin renaming a person is not in their society's audit log unless the `X-Society-Id` header is sent (deactivation uses the same call; read in code, not run).
+4. A backup stopped half way leaves its `.part` file for good, and shows `running` until the next run.
+5. A backup folder that cannot be created fails with no run recorded and nobody told.
+6. Nobody is told when backups are not set up or have stopped running.
+7. Backup status looks healthy when the files have been removed from disk, and says `configured` for an unusable key.
+8. Log date filters use the organization's timezone, not the society's.
+9. RWP gets 404 when filtering the logs by a deactivated society.
+10. A wrong sign-in code is not recorded as a failed sign-in; a wrong password is.
+
+**Fixed (ADR 124, 2026-12-31):** all ten; 768 tests pass; retested live, no 5xx or traceback.
+1: a society reads the name it typed; RWP reads the account's. 2: dates must be in 2000–2100. 3: a rename or deactivation is recorded in each of the caller's societies the person belongs to, with that society's old name. 4: the next run keeps a complete set left by a stopped run and removes a partial one. 5: an unusable folder is a recorded, reported failure. 6: RWP's dashboard carries `backup` flags. 7: status says `filesMissing` and `keyUsable`. 8: one society is read in its own timezone. 9: RWP can filter by a deactivated society. 10: a wrong sign-in code is `login_failed`, counted tries only.
+
+Also seen, not counted: a society admin sees the address and device of an RWP admin on entries about their society.
+

@@ -16,12 +16,12 @@ from smly_apps.audit.writer import record_audit
 from smly_apps.complaints.release import release as release_complaints
 from smly_apps.common.exceptions import Conflict
 from smly_apps.common.mapper import map_rows
+from smly_apps.common.names import known_as
 from smly_apps.common.pagination import GetAll, apply_list_params, paginate
 from smly_apps.common.responses import success_response
 from smly_apps.common.tenancy import TenantScope
 from smly_apps.organizations.dates import past_date
 from smly_apps.organizations.models import Society
-from smly_apps.organizations.views.common import apply_changes
 from smly_apps.residents.models import Occupancy, Resident
 from smly_apps.service_providers.models import ServiceProvider
 from smly_apps.service_providers.views.providers import end_provider
@@ -130,20 +130,51 @@ class UsersView:
                 raise PermissionDenied(Constants.forbidden)
             if not _is_rwp(scope) and (self._is_rwp_account(user) or self._belongs_elsewhere(user, scope)):
                 raise PermissionDenied(Constants.forbidden)
+            # Taken first: a deactivation ends the links and a rename replaces the typed names.
+            known = self._known_in(user, scope)
             if changes.get("is_active") is False:
                 self._deactivate(user, actor, confirmed)
             if "name" in changes:
                 self._rename_records(user, changes["name"], scope)
-            apply_changes(user, changes, actor, "user_updated", **self._audit_scope(scope))
+            self._apply(user, changes, actor, "user_updated", scope, known)
         return success_response(self.data_update, self._data(user, scope))
 
     def delete_extract(self, confirmed: bool, scope: TenantScope, actor, user_id: int) -> Response:
         with transaction.atomic():
             self._lock_societies(user_id)
             user = self._find(scope, user_id, lock=True)
+            known = self._known_in(user, scope)
             self._deactivate(user, actor, confirmed)
-            apply_changes(user, {"is_active": False}, actor, "user_deactivated", **self._audit_scope(scope))
+            self._apply(user, {"is_active": False}, actor, "user_deactivated", scope, known)
         return success_response(self.data_delete)
+
+    @staticmethod
+    def _known_in(user: User, scope: TenantScope) -> dict:
+        """{society id: the name it shows} for the caller's societies the person belongs to."""
+        linked = set()
+        for links in _links(user=user):
+            linked.update(links.filter(society_id__in=scope.society_ids).values_list("society_id", flat=True))
+        return {society_id: known_as(society_id, [user.pk])[user.pk][0] for society_id in sorted(linked)}
+
+    def _apply(self, user: User, changes: dict, actor, action: str, scope: TenantScope, known: dict) -> None:
+        """Saves, and records it in each society's log with only that society's old name."""
+        old = {field: getattr(user, field) for field, value in changes.items() if getattr(user, field) != value}
+        if old:
+            for field in old:
+                setattr(user, field, changes[field])
+            user.save(update_fields=[*old, "updated_at"])
+        where = self._audit_scope(scope)
+        for society_id, name in known.items() or [(where["society_id"], None)]:
+            before = dict(old)
+            if "name" in changes and name is not None:
+                before.pop("name", None)
+                if name != changes["name"]:
+                    before["name"] = name
+            if before:
+                record_audit(
+                    action, user, actor, organization_id=where["organization_id"], society_id=society_id,
+                    old_values=before, new_values={field: changes[field] for field in before},
+                )
 
     @staticmethod
     def _lock_societies(user_id: int) -> None:

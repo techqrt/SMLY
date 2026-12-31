@@ -135,20 +135,21 @@ def _alone():
 
 def back_up() -> BackupRun:
     """One full backup. A fault is recorded, told to RWP, and raised."""
-    folder = _folder()
+    if not configured():
+        raise BackupNotConfigured("Set BACKUP_DIR and BACKUP_KEY")
     with _alone():
         # Nothing else is running, so a run still marked so was stopped half way.
         BackupRun.objects.filter(status=BackupRun.Status.RUNNING).update(
             status=BackupRun.Status.FAILED, finished_at=timezone.now(), error_type="Interrupted"
         )
         run = BackupRun.objects.create()
-        stamp = f"smly-{run.started_at:%Y%m%d-%H%M%S}-{run.pk}"
         written: list = []
         try:
+            folder = _folder()
+            _settle_interrupted(folder)
             key = read_key(settings.BACKUP_KEYS[0])
-            parts = [(f"{stamp}-{alias}.dump.enc", lambda writer, a=alias: _dump(a, writer)) for alias in DATABASES]
-            parts.append((f"{stamp}-files.tar.enc", _files))
-            for name, fill in parts:
+            fills = [lambda writer, a=alias: _dump(a, writer) for alias in DATABASES] + [_files]
+            for name, fill in zip(_names(run), fills, strict=True):
                 with _encrypted(folder / name, key) as writer:
                     fill(writer)
                 written.append(name)
@@ -163,6 +164,28 @@ def back_up() -> BackupRun:
         run.save()
         _prune(folder)
     return run
+
+
+def _names(run: BackupRun) -> list:
+    """The files of one run, in the order they are written."""
+    stamp = f"smly-{run.started_at:%Y%m%d-%H%M%S}-{run.pk}"
+    return [*(f"{stamp}-{alias}.dump.enc" for alias in DATABASES), f"{stamp}-files.tar.enc"]
+
+
+def _settle_interrupted(folder: Path) -> None:
+    """What a stopped run left behind. A complete set is kept: that run only missed saying so, and a
+    restored database shows the very run it was taken from as unfinished. Part of a set is removed."""
+    for run in BackupRun.objects.filter(error_type="Interrupted", removed_at__isnull=True):
+        names = _names(run)
+        if all((folder / name).is_file() for name in names):
+            run.files, run.size = names, sum((folder / name).stat().st_size for name in names)
+            run.status, run.error_type = BackupRun.Status.COMPLETED, ""
+        else:
+            for name in names:
+                (folder / name).unlink(missing_ok=True)
+                (folder / f"{name}.part").unlink(missing_ok=True)
+            run.removed_at = timezone.now()
+        run.save()
 
 
 def _prune(folder: Path) -> None:

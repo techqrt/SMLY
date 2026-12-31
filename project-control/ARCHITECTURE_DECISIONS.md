@@ -439,3 +439,13 @@ archive, with access limited and audited.
   many are built at once.
 - `lives_here` is required when adding, assigning or inviting an owner; clients must send it.
 - RWP rows say their timezone and date or period; files say who exported them and when.
+
+## ADR 124 — Log and backup visibility (2026-12-31, user approved)
+- In logs a society reads the name it typed for a person; RWP reads the account's name.
+- A rename or deactivation is recorded once in each of the caller's societies the person belongs
+  to, each with only that society's old name.
+- Log dates are between 2000 and 2100, read in the society's timezone when one society is read.
+- Backup problems show on RWP's dashboard, because a stopped scheduler cannot send anything.
+- A stopped run's complete set is kept and marked completed (a restored database shows the run it
+  came from as unfinished); a partial set is removed.
+- A wrong sign-in code is recorded as `login_failed`, once per counted try.

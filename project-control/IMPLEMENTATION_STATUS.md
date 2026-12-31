@@ -4,6 +4,9 @@
 
 ## Log
 
+- 2026-12-31: M20 fixes committed on `Rayyan`. M21 and M22 have no break-test list.
+- 2026-12-31: M20 gaps fixed (ADR 124), 768 tests pass, retested live. Not committed. Next: commit when asked; M21 and M22 have no break-test list.
+- 2026-12-31: M20 break tests run: 10 gaps recorded in `TEST.md`, backup and restore drill passed, 19 system tests pass, no code changed. Next: the user's decision on the fixes.
 - 2026-12-31: M19 fixes and the bill PDF fix committed on `Rayyan`. Next: M20 break tests.
 - 2026-12-31: Bill PDF 500 on line breaks fixed, 757 tests pass, retested live. Not committed. Next: commit when asked, then M20 break tests.
 - 2026-12-31: M19 gaps fixed (ADR 123), 756 tests pass, retested live. Not committed. The app must send `lives_here` for owners. Open: bill PDF 500 on line breaks. Next: commit when asked, then M20 break tests.

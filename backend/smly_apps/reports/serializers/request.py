@@ -1,9 +1,7 @@
-import datetime as dt
-
-from django.core.validators import MaxValueValidator, MinValueValidator
 from rest_framework import serializers
 
 from smly.config import Configurations
+from smly_apps.common.fields import bounded_date
 from smly_apps.reports.catalog import CONSOLIDATED, REPORTS
 from smly_apps.reports.dataclasses.request import ReportQuery
 
@@ -11,24 +9,13 @@ LONGEST = 365
 """Days between the two dates: one year, both ends included."""
 
 
-YEARS = (dt.date(2000, 1, 1), dt.date(2100, 12, 31))
-"""Outside these, adding a day or changing timezone can leave the calendar."""
-
-
-def _date():
-    return serializers.DateField(
-        input_formats=["%Y-%m-%d"], required=False, default=None,
-        validators=[MinValueValidator(YEARS[0]), MaxValueValidator(YEARS[1])],
-    )
-
-
 def _building():
     return serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False, default=None)
 
 
 class PeriodSerializer(serializers.Serializer):
-    from_date = _date()
-    to_date = _date()
+    from_date = bounded_date()
+    to_date = bounded_date()
 
     def validate(self, attrs: dict) -> dict:
         start, end = attrs.get("from_date"), attrs.get("to_date")

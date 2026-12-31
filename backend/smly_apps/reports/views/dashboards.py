@@ -27,6 +27,7 @@ from smly_apps.reports.figures import (
 )
 from smly_apps.residents.access import current_occupancies
 from smly_apps.security.models import Incident
+from smly_apps.system.views.backup import backup_health
 from smly_apps.visitors.access import resident_visits, viewer_occupancies
 from smly_apps.visitors.expiry import waiting as waiting_visits
 from smly_apps.visitors.models import Visit
@@ -98,6 +99,7 @@ class DashboardView:
                 "societies": {"active": len(societies), "inactive": len(every) - len(societies)},
                 "totals": totals,
                 "money": currency_totals(money),
+                "backup": backup_health(),
             }
         )
 

@@ -203,6 +203,7 @@ repeated stock request is recorded twice.
 - [x] M17 gaps in `TEST.md` fixed or accepted (ADR 121)
 - [x] M18 gaps in `TEST.md` fixed or accepted (ADR 122)
 - [x] M19 gaps in `TEST.md` fixed or accepted (ADR 123)
+- [x] M20 gaps in `TEST.md` fixed or accepted (ADR 124)
 - [ ] A worker takes the `urgent` queue (one without `-Q` does; a second with `-Q urgent` recommended)
 - [ ] The proxy limits the request body size
 - [ ] After an update that adds permissions, RWP reviews the custom roles

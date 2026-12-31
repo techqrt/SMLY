@@ -10,6 +10,7 @@ from smly.constants import Constants
 from smly_apps.accounts.exceptions import OtpLimit
 from smly_apps.accounts.models import OtpChallenge, User
 from smly_apps.accounts.sender import deliver
+from smly_apps.audit.writer import record_audit
 
 class OtpService:
     @staticmethod
@@ -51,6 +52,9 @@ class OtpService:
             if matched:
                 challenge.used_at = timezone.now()
             challenge.save(update_fields=["attempts", "used_at"])
+            # Counted tries only, so a challenge cannot fill the log past its limit.
+            if not matched and challenge.purpose == OtpChallenge.Purpose.LOGIN and challenge.user:
+                record_audit("login_failed", challenge.user, new_values={"method": "otp"})
         return challenge if matched else None
 
     @staticmethod

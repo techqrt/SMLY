@@ -1,6 +1,8 @@
 """Shapes of the dashboards, for the API schema only."""
 from rest_framework import serializers
 
+from smly_apps.system.serializers.response import BackupHealth
+
 
 class CountsField(serializers.DictField):
     child = serializers.IntegerField()
@@ -127,6 +129,7 @@ class OrganizationDashboard(serializers.Serializer):
     societies = SocietyNumbers()
     totals = Operations(help_text="Empty when there is no society yet")
     money = CurrencyTotal(many=True)
+    backup = BackupHealth()
 
 
 class OrganizationMoney(serializers.Serializer):
